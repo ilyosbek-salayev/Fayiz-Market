@@ -1,6 +1,6 @@
 EMULATOR (qa-android16, Android 16) — NOT a physical phone — debug apps against an ISOLATED local Worker (fresh D1, local R2); production not contacted
-2026-11-27T15:15:14.322Z
-INFO device — EMULATOR (qa-android16, Android 16) — NOT a physical phone; installed 1.2.3/10 (customer), 1.2.3/10 (admin)
+2026-11-29T19:54:35.034Z
+INFO device — EMULATOR (qa-android16, Android 16) — NOT a physical phone; installed 1.2.4/11 (customer), 1.2.4/11 (admin)
 PASS A01: wrong password → «Yana N ta urinish qoldi», not signed in
 PASS A01: email typed with capitals and a trailing space → signed in
 PASS A01: «Hisobdan chiqish» → sign in with the correct password, 3 times in a row

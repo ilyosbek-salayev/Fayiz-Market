@@ -7,6 +7,7 @@ import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
 import { MapView, directionsLink, formatCoords, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
 import { keepScreenOn, openExternal } from '../../../packages/ui/src/native';
 import { agoText, deliveryNames } from '../../../packages/ui/src/stages';
+import { pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { EmptyState, Field } from './components';
 import { PasswordPanel, useNotifications, type Request } from './expansion';
@@ -24,14 +25,16 @@ const actions: Record<string, [string, string, 'navigation' | 'box' | 'pin' | 'c
   picked_up: [['depart', 'Yoʻlga chiqdim', 'courier']], on_the_way: [['arrive', 'Manzilga yetib keldim', 'pin']], arrived: [['handover', 'Mijozga topshirdim', 'check']],
 };
 
-export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode }) {
+export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; syncVersion?: number; latestNotice?: number }) {
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
   const [banner, setBanner] = useState('');
   const load = useCallback(async () => { try { const r = await request<{ deliveries: Row[] }>('/courier/deliveries'); setRows(r.deliveries); setError(''); } catch (e) { setError(friendlyError(e)); } }, []);
   useEffect(() => { void load(); const t = setInterval(() => document.visibilityState === 'visible' && load(), 30000); return () => clearInterval(t); }, [load]);
-  useNotifications(request, 'courier', true, fresh => { setBanner(fresh[0].title); void load(); });
-  useEffect(() => { const open = (e: Event) => { const id = Number((e as CustomEvent).detail); if (id) { setTab('active'); setOpenId(id); } }; window.addEventListener('fayz-open-order', open); return () => window.removeEventListener('fayz-open-order', open); }, []);
+  useNotifications(request, 'courier', latestNotice, fresh => { setBanner(fresh[0].title); void load(); });
+  // Live: a new assignment or a change by the shop refreshes the list without pulling down to refresh.
+  useEffect(() => { if (syncVersion !== undefined) void load(); }, [syncVersion]);
+  useEffect(() => { const open = (e: Event) => { const id = Number((e as CustomEvent).detail); if (Number.isSafeInteger(id) && id > 0) { acknowledgeNativeOrder(id); setTab('active'); setOpenId(id); } }; window.addEventListener('fayz-open-order', open); const pending = pendingNativeOrder(); if (pending) open(new CustomEvent('fayz-open-order', { detail: pending })); return () => window.removeEventListener('fayz-open-order', open); }, []);
   const sharing = (rows || []).filter(r => SHARE.includes(r.status));
   const tracker = useLocationSharing(request, sharing.map(r => r.id));
   const list = (rows || []).filter(r => tab === 'active' ? ACTIVE.includes(r.status) || r.status === 'handed_over' : !ACTIVE.includes(r.status) && r.status !== 'handed_over');

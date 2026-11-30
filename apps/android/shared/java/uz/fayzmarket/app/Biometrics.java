@@ -58,7 +58,8 @@ final class Biometrics {
     KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(ALIAS);
     KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
       .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-      .setUserAuthenticationRequired(true).setInvalidatedByBiometricEnrollment(true);
+      .setUserAuthenticationRequired(true);
+    if (Build.VERSION.SDK_INT >= 24) spec.setInvalidatedByBiometricEnrollment(true);
     if (Build.VERSION.SDK_INT >= 30) spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
     KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
     generator.init(spec.build());
@@ -91,6 +92,7 @@ final class Biometrics {
 
   private interface Step { String run(Cipher cipher) throws Exception; }
   private void prompt(String title, Cipher cipher, Step step, Result result) {
+    if (Build.VERSION.SDK_INT < 28) { result.done(false, "unavailable"); return; }
     BiometricPrompt prompt = new BiometricPrompt.Builder(activity).setTitle(title).setSubtitle("Barmoq izingizni tasdiqlang")
       .setNegativeButton("Bekor qilish", activity.getMainExecutor(), (d, w) -> result.done(false, "cancelled")).build();
     prompt.authenticate(new BiometricPrompt.CryptoObject(cipher), new CancellationSignal(), activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {

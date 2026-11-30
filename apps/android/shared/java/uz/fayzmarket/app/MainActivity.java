@@ -44,10 +44,9 @@ public final class MainActivity extends Activity {
   private File captureFile;
   private GeolocationPermissions.Callback geoCallback;
   private String geoOrigin;
-  private String pendingOrderId;
+  private volatile String pendingOrderId;
   private Biometrics biometrics;
   private static final int PICK_FILE = 41, CAPTURE_PHOTO = 42, LOCATION_PERMISSION = 43;
-  private static final String CHANNEL_OPERATIONS = "operations", CHANNEL_ORDERS = "orders";
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
@@ -128,6 +127,7 @@ public final class MainActivity extends Activity {
     });
     pendingOrderId = getIntent().getStringExtra("orderId");
     openApp();
+    Push.init(this, this::deliverPushToken);
   }
 
   @Override protected void onNewIntent(Intent intent) {
@@ -137,8 +137,10 @@ public final class MainActivity extends Activity {
   }
   private void deliverPendingOrder() {
     if (pendingOrderId == null || web == null) return;
-    String id = pendingOrderId; pendingOrderId = null;
-    web.postDelayed(() -> web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fayz-open-order',{detail:" + org.json.JSONObject.quote(id) + "}))", null), 800);
+    Uri current = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
+    if (!sameOrigin(current) || !"/__app/index.html".equals(current.getPath()) || !pendingOrderId.matches("\\d{1,12}")) return;
+    // Keep the intent until the signed-in page acknowledges it (cold start / biometric unlock may take time).
+    web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fayz-open-order',{detail:" + org.json.JSONObject.quote(pendingOrderId) + "}))", null);
   }
 
   private String defaultApiUrl() { return getString(getResources().getIdentifier("default_api_url", "string", getPackageName())); }
@@ -205,26 +207,18 @@ public final class MainActivity extends Activity {
   }
 
   // ---------- Notifications ----------
-  private void createChannels() {
-    if (Build.VERSION.SDK_INT < 26) return;
-    NotificationManager manager = getSystemService(NotificationManager.class);
-    manager.createNotificationChannel(new NotificationChannel(CHANNEL_OPERATIONS, "Ish jarayoni", NotificationManager.IMPORTANCE_HIGH));
-    manager.createNotificationChannel(new NotificationChannel(CHANNEL_ORDERS, "Buyurtmalar", NotificationManager.IMPORTANCE_DEFAULT));
+  private void createChannels() { Notifier.channels(this); }
+  private void showNotification(String key, String title, String body, String orderId) { Notifier.show(this, key, title, body, orderId); }
+  /** FCM token issued or rotated: hand it to the page, which registers it for the signed-in session. */
+  private void deliverPushToken(String token) {
+    runOnUiThread(() -> {
+      if (web == null) return;
+      Uri current = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
+      if (!sameOrigin(current) || !"/__app/index.html".equals(current.getPath())) return;
+      web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fayz-push-token',{detail:" + org.json.JSONObject.quote(token) + "}))", null);
+    });
   }
-  private void showNotification(String key, String title, String body, String orderId) {
-    Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    if (orderId != null && orderId.matches("\\d{1,12}")) open.putExtra("orderId", orderId);
-    PendingIntent tap = PendingIntent.getActivity(this, key.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    String channel = getPackageName().endsWith(".admin") ? CHANNEL_OPERATIONS : CHANNEL_ORDERS;
-    Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, channel) : new Notification.Builder(this);
-    builder.setSmallIcon(getResources().getIdentifier("ic_stat_fayz", "drawable", getPackageName()))
-      .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
-      .setAutoCancel(true).setContentIntent(tap).setColor(Color.parseColor("#F0B800"))
-      .setVisibility(Notification.VISIBILITY_PRIVATE)
-      .setPublicVersion(new Notification.Builder(this).setSmallIcon(getResources().getIdentifier("ic_stat_fayz", "drawable", getPackageName())).setContentTitle("Fayz Market").setContentText("Yangi bildirishnoma").build());
-    if (Build.VERSION.SDK_INT < 26) builder.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-    getSystemService(NotificationManager.class).notify(key.hashCode(), builder.build());
-  }
+  @Override protected void onDestroy() { Push.detach(); super.onDestroy(); }
 
   // ---------- Menu / debug API address ----------
   @Override public boolean onCreateOptionsMenu(Menu menu) { if (debuggable()) menu.add("API manzili"); menu.add("Yangilash"); return true; }
@@ -250,6 +244,7 @@ public final class MainActivity extends Activity {
       if (web.canGoBack()) web.goBack(); else MainActivity.super.onBackPressed();
     });
   }
+  private void openAppSettings() { try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException ignored) { } }
   private boolean debuggable() { return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
   private void applySystemBars(String color, boolean light) {
     try {
@@ -289,5 +284,31 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void biometricEnable(String secret, String id) { runOnUiThread(() -> biometrics.enable(secret, (ok, value) -> callback(id, ok, value))); }
     @JavascriptInterface public void biometricUnlock(String id) { runOnUiThread(() -> biometrics.unlock((ok, value) -> callback(id, ok, value))); }
     @JavascriptInterface public void biometricDisable() { biometrics.disable(); }
+    // 1.2.4: push + notification health for the «Bildirishnomalar» panel.
+    @JavascriptInterface public String pushToken() { return Push.token(MainActivity.this); }
+    @JavascriptInterface public String pendingOrder() { return pendingOrderId == null ? "" : pendingOrderId; }
+    @JavascriptInterface public void acknowledgeOrder(String id) { if (id != null && id.equals(pendingOrderId)) pendingOrderId = null; }
+    @JavascriptInterface public void pushSignedIn(boolean on) {
+      getSharedPreferences("fayz_push", MODE_PRIVATE).edit().putBoolean("signed_in", on).apply();
+      if (!on) getSystemService(NotificationManager.class).cancelAll();
+    }
+    /** unconfigured (no Firebase in this build) · denied (notifications off) · pending (no token yet) · ready */
+    @JavascriptInterface public String pushStatus() {
+      if (!Notifier.enabled(MainActivity.this)) return "denied";
+      if (!Push.configured(MainActivity.this)) return "unconfigured";
+      return Push.token(MainActivity.this).isEmpty() ? "pending" : "ready";
+    }
+    @JavascriptInterface public boolean notificationsEnabled() { return Notifier.enabled(MainActivity.this); }
+    @JavascriptInterface public boolean batteryRestricted() {
+      if (Build.VERSION.SDK_INT < 23) return false;
+      android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+      return pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+    @JavascriptInterface public void openNotificationSettings() {
+      runOnUiThread(() -> { if (Build.VERSION.SDK_INT < 26) { openAppSettings(); return; } try { startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())); } catch (ActivityNotFoundException e) { openAppSettings(); } });
+    }
+    @JavascriptInterface public void openBatterySettings() {
+      runOnUiThread(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (ActivityNotFoundException e) { openAppSettings(); } });
+    }
   }
 }

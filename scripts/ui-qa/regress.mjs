@@ -148,6 +148,8 @@ const api = async (p, init) => (await fetch(API + p, init)).json();
   await click(page, 'Tasdiqlangan', '.status-actions button'); await pause(1200);
   const custOrder = await api(`/orders/${globalThis.__order.id}`, { headers: { Authorization: `Order ${globalThis.__order.accessToken}` } });
   check(custOrder.order.status === 'confirmed', 'status change persisted', custOrder.order.status);
+  await click(page, 'Qisman yoki boshqa summa qayd etish', '.pay-confirm button');
+  await page.waitForSelector('.pay-form input');
   await page.evaluate(() => document.querySelector('.pay-form input').setAttribute('data-q', 'amt'));
   await setValue(page, '[data-q=amt]', '50000'); await click(page, 'Toʻlovni qayd etish', '.pay-form button'); await pause(1200);
   check(/50[,\s\u00a0]000/.test(await text(page)), 'payment recorded and listed'); // money() groups with no-break spaces since 1.2.1

@@ -114,8 +114,8 @@ try {
   check((await text(a)).includes('Kunlik savdo') && (await text(a)).includes('Integratsiyalar'), 'owner sees dashboard + Integrations menu');
   await pause(1500); // first poll sets the baseline
   r = await call('/orders', { method: 'POST', body: { customerName: 'Guest Xaridor', phone: '+998907770000', address: 'Toshkent, Mirobod 1', note: '', items: [{ productId, quantity: 1 }] } });
-  await pause(22000);
-  check((await text(a)).includes(`Yangi buyurtma ${r.data.order.orderNumber}`), 'admin receives in-app new-order notification (polling)');
+  const notified = await a.waitForFunction(number => [...document.querySelectorAll('.notice-stack .notice')].some(n => n.textContent.includes('Yangi buyurtma!') && n.textContent.includes(number)), { timeout: 35000 }, r.data.order.orderNumber).then(() => true, () => false);
+  check(notified, 'admin receives in-app new-order notification with the matching order (polling)');
   await shot(a, 'a-notification-1280');
   await click(a, 'Buyurtmalar', '.side-nav button'); await pause(1200);
   await a.evaluate(n => [...document.querySelectorAll('.table tbody tr')].find(x => x.textContent.includes(n)).click(), placed); await pause(1500);

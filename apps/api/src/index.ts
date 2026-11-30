@@ -14,10 +14,21 @@ import { withManagedSecrets } from './secrets';
 import { registerStorefront } from './storefront';
 import { availableStockSql, productSelect, relatedProducts, rowProduct, saveVariants, withVariants } from './catalog';
 import { isOwnImageUrl } from './lib';
+import { OrderHub, publishSync, realtimeUpgrade } from './realtime';
+import { registerSync } from './sync';
+
+export { OrderHub };
 
 const app = new Hono<Env>();
 app.use('*', (c, next) => bodyLimit({ maxSize: c.req.path === '/admin/images' ? 5_000_000 : c.req.path === '/admin/branding/logo' ? 1_100_000 : 65_536, onError: c => c.json({ error: { code: 'BODY_TOO_LARGE', message: 'Soʻrov hajmi juda katta' } }, 413) })(c, next));
 const ctxOf = (c: { executionCtx: unknown }) => { try { return c.executionCtx as { waitUntil(p: Promise<unknown>): void }; } catch { return undefined; } };
+// Realtime: after any successful change, every open dashboard is told to refresh (see realtime.ts). Sign-in and
+// code requests change no shop data and are left out.
+const QUIET = /^\/(auth|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime)(\/|$)/;
+app.use('*', async (c, next) => {
+  await next();
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS' && c.res.status < 400 && !QUIET.test(c.req.path)) publishSync(c.env, ctxOf(c));
+});
 const pageFrom = (raw: string | undefined) => Math.min(1000, Math.max(1, Number(raw) || 1));
 const limitFrom = (raw: string | undefined) => Math.min(50, Math.max(1, Number(raw) || 20));
 
@@ -179,7 +190,7 @@ app.post('/orders', async c => {
   await orderEvent(c.env.DB, order!.id, 'customer', customer?.id ?? null, 'order_created', { location: !!location, fulfillment: input.fulfillment, payment: paymentMethod });
   // Lock-screen safe: order reference, item count and total only — no name, phone or address.
   const units = lines.reduce((a, l) => a + l.quantity, 0);
-  await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order!.id, kind: 'new_order', title: `Yangi buyurtma ${orderNumber}`, body: `${units} dona · ${money(total)}${pickup ? ' · olib ketish' : ''}` });
+  await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order!.id, kind: 'new_order', title: 'Yangi buyurtma!', body: `Fayz Market'ga yangi buyurtma kelib tushdi. ${orderNumber} · ${units} dona · ${money(total)}${pickup ? ' · olib ketish' : ''}` });
   return c.json({ order: { id: order!.id, orderNumber, total, status: 'new', accessToken: token, fulfillment: input.fulfillment, paymentMethod, paymentStatus: 'pending', deliveryFee, deliveryFeePending, discountTotal } }, 201);
 });
 app.get('/orders/:id', async c => {
@@ -195,7 +206,7 @@ async function requireAdmin(c: any, next: () => Promise<void>) {
   c.set('admin', row); await next();
 }
 /** Couriers share the admin app but may only reach their own account endpoints under /admin. */
-const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token']);
+const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync']);
 async function confineCourier(c: any, next: () => Promise<void>) {
   if (c.get('admin').role === 'courier' && !COURIER_ADMIN_PATHS.has(c.req.path)) fail(403, 'FORBIDDEN', 'Kuryer uchun ruxsat yoʻq');
   await next();
@@ -232,11 +243,13 @@ app.post('/admin/login', async c => {
   await c.env.DB.prepare("INSERT INTO sessions(token_hash,admin_id,expires_at) VALUES(?,?,datetime('now','+7 days'))").bind(await sha256(token), admin!.id).run();
   return c.json({ token, admin: { id: admin!.id, email: admin!.email, role: admin!.role, name: admin!.name } });
 });
+// WebSocket upgrades cannot send an Authorization header: the session token comes as a subprotocol instead.
+app.get('/admin/realtime', c => realtimeUpgrade(c.req.raw, c.env));
 app.use('/admin/*', requireAdmin);
 app.use('/admin/*', confineCourier);
 app.use('/courier/*', requireAdmin);
 app.use('/courier/*', courierOnly);
-app.post('/admin/logout', async c => { const token = c.req.header('Authorization')!.slice(7); await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256(token)).run(); return c.json({ ok: true }); });
+app.post('/admin/logout', async c => { const token = c.req.header('Authorization')!.slice(7), hash = await sha256(token); await c.env.DB.batch([c.env.DB.prepare('DELETE FROM push_tokens WHERE session_hash=?').bind(hash), c.env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash)]); return c.json({ ok: true }); });
 app.get('/admin/me', async c => {
   const me = await c.env.DB.prepare('SELECT id,email,role,name,phone FROM admins WHERE id=?').bind(c.get('admin').id).first();
   return c.json({ admin: me });
@@ -336,7 +349,7 @@ app.post('/admin/images', async c => {
   return c.json({ url: `${c.env.PUBLIC_BASE_URL}/images/${key}` }, 201);
 });
 
-function orderView(row: Record<string, unknown>, items: unknown[]) { return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note, status: row.status, total: row.total, createdAt: row.created_at, items, location: row.delivery_lat != null ? { lat: row.delivery_lat, lng: row.delivery_lng, details: row.delivery_details } : null, deliveryStatus: row.delivery_status ?? null, courierName: row.courier_name ?? null, fulfillment: row.fulfillment ?? 'delivery', paymentMethod: row.payment_method ?? 'cash', paymentStatus: row.payment_status ?? 'pending', paidAt: row.paid_at ?? null, paymentNote: row.payment_note ?? '', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0) }; }
+function orderView(row: Record<string, unknown>, items: unknown[]) { return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note, status: row.status, total: row.total, createdAt: row.created_at, items, location: row.delivery_lat != null ? { lat: row.delivery_lat, lng: row.delivery_lng, details: row.delivery_details } : null, deliveryStatus: row.delivery_status ?? null, courierName: row.courier_name ?? null, fulfillment: row.fulfillment ?? 'delivery', paymentMethod: row.payment_method ?? 'cash', paymentStatus: row.payment_status ?? 'pending', paidAt: row.paid_at ?? null, paymentNote: row.payment_note ?? '', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0), ...(row.seen !== undefined ? { seen: Boolean(row.seen) } : {}) }; }
 app.get('/admin/orders', async c => {
   const page = pageFrom(c.req.query('page')), limit = limitFrom(c.req.query('limit')), status = c.req.query('status'), payment = c.req.query('payment');
   if (status && !statusSchema.safeParse({ status }).success) fail(400, 'INVALID_STATUS', 'Holat notoʻgʻri');
@@ -345,7 +358,7 @@ app.get('/admin/orders', async c => {
   if (status) { where.push('o.status=?'); binds.push(status); }
   if (payment) { where.push('o.payment_status=?'); binds.push(payment); }
   const sqlWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id DESC LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit).all();
+  const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id DESC LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
   const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>();
   return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total: count?.total || 0 });
 });
@@ -425,6 +438,7 @@ app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(
 registerCustomers(app);
 registerDelivery(app);
 registerStaff(app);
+registerSync(app);
 registerStorefront(app);
 registerPayments(app);
 

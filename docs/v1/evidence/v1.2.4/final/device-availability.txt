@@ -1,0 +1,4 @@
+2026-11-30 Asia/Tashkent
+Connected physical Android device count: 0
+Samsung A17 acceptance: NOT TESTED on this run.
+Windows runtime: unavailable on this Mac; installation/runtime acceptance NOT TESTED.

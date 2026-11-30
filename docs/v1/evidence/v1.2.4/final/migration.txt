@@ -1,0 +1,8 @@
+PASS 0010 preserves existing synthetic orders rows
+PASS 0010 preserves existing synthetic payments rows
+PASS 0010 preserves existing synthetic admins rows
+PASS 0010 preserves existing synthetic settings rows
+PASS legacy token retained with nullable session binding (must re-register)
+PASS old column-list writes remain valid; no automatic paid backfill
+PASS foreign keys and SQLite integrity after upgrade
+7 PASS / 0 FAIL (synthetic SQLite; local D1 separately covered by server suites)

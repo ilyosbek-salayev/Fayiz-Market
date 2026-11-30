@@ -30,7 +30,7 @@ let code = 1;
 try {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   setApiUrl(C, API); setApiUrl(A, API);
-  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true }); // evidence of this run only
+  mkdirSync(OUT, { recursive: true }); // Keep earlier timestamped run artifacts; only the summary is replaced.
   // Screenshots from takeScreenshot land in the working directory → run inside OUT.
   execFileSync('maestro', ['--device', SERIAL, 'test', '--format', 'junit', '--output', path.join(OUT, 'report.xml'), '--test-output-dir', path.join(OUT, 'artifacts'), ...flows], { cwd: OUT, stdio: 'inherit', env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1' } });
   code = 0;

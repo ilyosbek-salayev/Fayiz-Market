@@ -1,0 +1,11 @@
+TARGET emulator-5554 · EMULATOR qa-android16 · Android 16 (API 36)
+adb: error: listener 'tcp:9431' not found
+PASS precondition: fingerprint login is on (from native-qa.mjs) — {"stored":true,"flag":"1"}
+PASS a new fingerprint was enrolled on the device
+PASS app still starts on the lock screen
+PASS no biometric prompt: the invalidated key cannot be used
+PASS app explains it, removes the encrypted session and turns the lock off — {"stored":false,"flag":null}
+PASS password sign-in offered as the only way back (dead fingerprint button hidden)
+PASS next launch does not show the dead lock screen again
+
+7/7 passed (Android 16 emulator — not a physical device)

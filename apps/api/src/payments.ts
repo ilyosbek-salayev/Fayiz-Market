@@ -359,6 +359,39 @@ export function registerPayments(app: App) {
   });
 
   // ---------- Staff ----------
+  // «Toʻlovni tasdiqlash»: the staff member received the whole remaining amount (cash, terminal or bank transfer).
+  // One ledger row for the remainder + paid status in one transaction. Safe to press twice or from two devices: the
+  // database refuses a second row (ALREADY_PAID / OVERPAYMENT triggers) and the call answers «already paid».
+  // Order status is untouched — confirming the order and receiving the money are separate steps.
+  app.post('/admin/orders/:id/payment/confirm', async c => {
+    staffOnly(c);
+    const id = idFrom(c.req.param('id')), me = c.get('admin'), db = c.env.DB;
+    const input = await parse(c, z.object({ reference: z.string().trim().max(120).default(''), note: z.string().trim().max(300).default('') }).strict());
+    const read = () => db.prepare("SELECT o.total,o.status,o.payment_method AS method,o.payment_status AS paymentStatus,o.delivery_fee_pending AS feePending,(SELECT COALESCE(SUM(amount),0) FROM payments WHERE order_id=o.id) AS ledger,(SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE order_id=o.id AND state='performed') AS online FROM orders o WHERE o.id=?").bind(id).first<{ total: number; status: string; method: string; paymentStatus: string; feePending: number; ledger: number; online: number }>();
+    const order = await read();
+    if (!order) fail(404, 'NOT_FOUND', 'Buyurtma topilmadi');
+    if (order!.paymentStatus === 'paid') return c.json({ ok: true, alreadyPaid: true, paymentStatus: 'paid' });
+    if (order!.status === 'cancelled' || !['pending', 'verifying', 'failed'].includes(order!.paymentStatus)) fail(409, 'PAYMENT_CLOSED', 'Bu buyurtma uchun toʻlov tasdiqlanmaydi (bekor qilingan yoki qaytarilgan)');
+    if (order!.method === 'payme' || order!.method === 'click') fail(409, 'ONLINE_PAYMENT', `${PAYMENT_LABELS[order!.method as PaymentMethod]} toʻlovi faqat provayder tasdigʻi bilan yopiladi`);
+    if (order!.feePending) fail(409, 'DELIVERY_FEE_PENDING', 'Avval yetkazish narxini kiriting — buyurtma summasi hali yakuniy emas');
+    const method = (['cash', 'card_terminal', 'bank_transfer'] as const).find(m => m === order!.method) ?? 'cash';
+    const amount = order!.total - order!.ledger - order!.online;
+    try {
+      await db.batch([
+        ...(amount > 0 ? [db.prepare('INSERT INTO payments(order_id,amount,method,reference,note,recorded_by) VALUES(?,?,?,?,?,?)').bind(id, amount, method, input.reference, input.note || 'Toʻlov tasdiqlandi', me.id)] : []),
+        settleFromLedger(db, id),
+      ]);
+    } catch (error) {
+      // Another device confirmed it a moment earlier: the database refused the second row.
+      if (!/ALREADY_PAID|OVERPAYMENT|DUPLICATE_PAYMENT/.test(String(error))) throw error;
+      if ((await read())?.paymentStatus === 'paid') return c.json({ ok: true, alreadyPaid: true, paymentStatus: 'paid' });
+      fail(409, 'PAYMENT_STATE', String(error).includes('DUPLICATE_PAYMENT') ? 'Bu chek raqami avval qayd etilgan' : 'Toʻlov holati oʻzgargan — sahifani yangilang');
+    }
+    if ((await read())?.paymentStatus !== 'paid') fail(409, 'PAYMENT_NOT_RECEIVED', 'Toʻlov summasi buyurtma summasiga yetmadi — sahifani yangilang');
+    await orderEvent(db, id, 'admin', me.id, 'payment_confirmed', { amount: Math.max(0, amount), method });
+    await audit(db, me.id, 'payment.confirm', `order:${id}`, { amount: Math.max(0, amount), method, reference: input.reference ? 'set' : '' });
+    return c.json({ ok: true, alreadyPaid: false, paymentStatus: 'paid', amount: Math.max(0, amount), method });
+  });
   app.patch('/admin/orders/:id/payment', async c => {
     staffOnly(c);
     const id = idFrom(c.req.param('id')), me = c.get('admin');

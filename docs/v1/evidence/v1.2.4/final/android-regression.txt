@@ -1,0 +1,19 @@
+Fayz Market 1.2.4 — Android QA regression on the EMULATOR (qa-android16; NOT a physical phone). Local Workers only.
+code ff42ebf+dirty · finished 2026-11-30 05:48:13
+
+install        PASS  26s
+e2e            PASS  141s
+plan           PASS  264s
+maestro        PASS  45s
+uiautomator    PASS  38s
+web            PASS  137s
+release-check  PASS  20s
+native         PASS  98s
+
+APKs (sha256):
+  8877a1f3dc06aeb2244005929eac773b5b95b1243b55884251b456e7d7668e68  dist/apk/v1.2.4/fayz-market-admin.apk
+  98e79cde50eb713871a7eba69625c1331acd50742daea48077b4eec2d055438b  dist/apk/v1.2.4/fayz-market-customer.apk
+  6ae3d59729f030b38c56ecf9d8cb5be5dbb168014edcc5e76d2d3afb4ebd9745  apps/android/admin/build/outputs/apk/debug/admin-debug.apk
+  a38b209b40657bf5af8e146f554cfe8284f1e181799293f278d8fe2684a2b382  apps/android/customer/build/outputs/apk/debug/customer-debug.apk
+
+Mac resources during this run: samples 10 · qemu RSS avg 3803 MB, max 4816 MB · qemu CPU avg 48%, max 175% (100% = 1 core of 10) · Mac free memory min 51% · swap max 84 MB · disk free 148Gi

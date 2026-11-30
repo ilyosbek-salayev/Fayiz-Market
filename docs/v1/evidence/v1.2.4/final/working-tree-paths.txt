@@ -1,0 +1,171 @@
+.DS_Store
+apps/.DS_Store
+apps/admin/src/courier.tsx
+apps/admin/src/expansion.tsx
+apps/admin/src/live.ts
+apps/admin/src/main.tsx
+apps/admin/src/notification-settings.tsx
+apps/admin/src/push-register.test.ts
+apps/admin/src/push-register.ts
+apps/admin/src/storefront-admin.tsx
+apps/admin/src/style.css
+apps/android/admin/build.gradle
+apps/android/admin/src/main/AndroidManifest.xml
+apps/android/admin/src/push/java/uz/fayzmarket/app/FcmService.java
+apps/android/admin/src/push/java/uz/fayzmarket/app/Push.java
+apps/android/customer/build.gradle
+apps/android/customer/src/main/AndroidManifest.xml
+apps/android/customer/src/nopush/java/uz/fayzmarket/app/Push.java
+apps/android/shared/java/uz/fayzmarket/app/Biometrics.java
+apps/android/shared/java/uz/fayzmarket/app/MainActivity.java
+apps/android/shared/java/uz/fayzmarket/app/Notifier.java
+apps/api/migrations/0010_realtime_push_reads.sql
+apps/api/src/index.ts
+apps/api/src/lib.ts
+apps/api/src/payments.ts
+apps/api/src/push.ts
+apps/api/src/realtime.ts
+apps/api/src/staff.ts
+apps/api/src/sync.ts
+apps/api/wrangler.toml
+apps/customer/src/main.tsx
+apps/desktop/main.cjs
+apps/desktop/package.json
+apps/desktop/preload.cjs
+docs/v1/RELEASE_CANDIDATE-1.2.4.md
+docs/v1/RELEASE_MANIFEST-1.2.4.md
+docs/v1/V124_FINAL_REPORT.md
+docs/v1/V124_OWNER_ACCEPTANCE.md
+docs/v1/evidence/emulator-android16/e2e-isolated.txt
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Admin login screen (read-only)/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Admin login screen (read-only)/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Admin login screen (read-only)/takeScreenshot/maestro-admin-login.png
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer Android Back/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer Android Back/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer read-only smoke/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer read-only smoke/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer read-only smoke/takeScreenshot/maestro-customer-catalog.png
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-27_202146/Customer read-only smoke/takeScreenshot/maestro-customer-home.png
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Admin login screen (read-only)/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Admin login screen (read-only)/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Admin login screen (read-only)/takeScreenshot/maestro-admin-login.png
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer Android Back/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer Android Back/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer read-only smoke/commands.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer read-only smoke/manifest.json
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer read-only smoke/takeScreenshot/maestro-customer-catalog.png
+docs/v1/evidence/emulator-android16/maestro/artifacts/2026-11-30_005826/Customer read-only smoke/takeScreenshot/maestro-customer-home.png
+docs/v1/evidence/emulator-android16/maestro/report.xml
+docs/v1/evidence/emulator-android16/native-qa.txt
+docs/v1/evidence/emulator-android16/plan-qa.txt
+docs/v1/evidence/emulator-android16/regression-1.2.4.txt
+docs/v1/evidence/emulator-android16/regression/typecheck-unit.txt
+docs/v1/evidence/emulator-android16/regression/ui-verify.txt
+docs/v1/evidence/emulator-android16/release-1.2.4-over-debug.txt
+docs/v1/evidence/emulator-android16/uiautomator-qa.txt
+docs/v1/evidence/real-device-fixes/api-verify.txt
+docs/v1/evidence/v1.2.4/api-verify.txt
+docs/v1/evidence/v1.2.4/desktop-dashboard.png
+docs/v1/evidence/v1.2.4/final/SHA256SUMS
+docs/v1/evidence/v1.2.4/final/android-regression.txt
+docs/v1/evidence/v1.2.4/final/apk-api-url.txt
+docs/v1/evidence/v1.2.4/final/apk-metadata.json
+docs/v1/evidence/v1.2.4/final/artifacts.json
+docs/v1/evidence/v1.2.4/final/biometric-invalidation.txt
+docs/v1/evidence/v1.2.4/final/desktop-config.json
+docs/v1/evidence/v1.2.4/final/device-availability.txt
+docs/v1/evidence/v1.2.4/final/dmg-signature.txt
+docs/v1/evidence/v1.2.4/final/fcm-blocker.txt
+docs/v1/evidence/v1.2.4/final/legacy-expansion-ui.txt
+docs/v1/evidence/v1.2.4/final/legacy-regression-ui.txt
+docs/v1/evidence/v1.2.4/final/migration.txt
+docs/v1/evidence/v1.2.4/final/modified-source-files.txt
+docs/v1/evidence/v1.2.4/final/payment-investigation.txt
+docs/v1/evidence/v1.2.4/final/production-get.txt
+docs/v1/evidence/v1.2.4/final/source-hashes.json
+docs/v1/evidence/v1.2.4/final/typecheck.txt
+docs/v1/evidence/v1.2.4/final/unit.txt
+docs/v1/evidence/v1.2.4/final/working-tree-paths.txt
+docs/v1/evidence/v1.2.4/migration.txt
+docs/v1/evidence/v1.2.4/ui-desktop.txt
+docs/v1/evidence/v1.2.4/web-order.png
+docs/v1/screenshots/emulator-android16/40-e2e-c-home.png
+docs/v1/screenshots/emulator-android16/41-e2e-c-phone-login.png
+docs/v1/screenshots/emulator-android16/42-e2e-c-search.png
+docs/v1/screenshots/emulator-android16/43-e2e-c-product.png
+docs/v1/screenshots/emulator-android16/44-e2e-c-product-oq.png
+docs/v1/screenshots/emulator-android16/45-e2e-c-cart.png
+docs/v1/screenshots/emulator-android16/46-e2e-c-checkout.png
+docs/v1/screenshots/emulator-android16/47-e2e-c-address-keyboard.png
+docs/v1/screenshots/emulator-android16/48-e2e-c-order-placed.png
+docs/v1/screenshots/emulator-android16/50-e2e-a-login-typed.png
+docs/v1/screenshots/emulator-android16/51-e2e-a-dashboard.png
+docs/v1/screenshots/emulator-android16/52-e2e-a-order.png
+docs/v1/screenshots/emulator-android16/53-e2e-a-order-delivered.png
+docs/v1/screenshots/emulator-android16/53b-e2e-a-image-uploaded.png
+docs/v1/screenshots/emulator-android16/54-e2e-a-variant-editor.png
+docs/v1/screenshots/emulator-android16/55-e2e-a-settings.png
+docs/v1/screenshots/emulator-android16/56-e2e-a-dark.png
+docs/v1/screenshots/emulator-android16/57-e2e-a-integrations.png
+docs/v1/screenshots/emulator-android16/58-e2e-c-order-delivered.png
+docs/v1/screenshots/emulator-android16/59-e2e-c-dark.png
+docs/v1/screenshots/emulator-android16/60-e2e-c-offline.png
+docs/v1/screenshots/emulator-android16/native/a-camera-app.png
+docs/v1/screenshots/emulator-android16/native/a-camera-uploaded.png
+docs/v1/screenshots/emulator-android16/native/a-notification-shade.png
+docs/v1/screenshots/emulator-android16/native/a-order-opened.png
+docs/v1/screenshots/emulator-android16/native/c-after-submit.png
+docs/v1/screenshots/emulator-android16/native/c-biometric-prompt.png
+docs/v1/screenshots/emulator-android16/native/c-gps-located.png
+docs/v1/screenshots/emulator-android16/native/c-map-openfreemap.png
+docs/v1/screenshots/emulator-android16/native/c-unlocked.png
+docs/v1/screenshots/emulator-android16/native/k-sharing.png
+docs/v1/screenshots/emulator-android16/plan/a01-biometric-prompt.png
+docs/v1/screenshots/emulator-android16/plan/a01-locked.png
+docs/v1/screenshots/emulator-android16/plan/a01-wrong-password.png
+docs/v1/screenshots/emulator-android16/plan/a06-stock-variant.png
+docs/v1/screenshots/emulator-android16/plan/admin-courier-assigned.png
+docs/v1/screenshots/emulator-android16/plan/c11-gps-refused.png
+docs/v1/screenshots/emulator-android16/plan/c12-gps-fix.png
+docs/v1/screenshots/emulator-android16/plan/c12-map-drag-pick.png
+docs/v1/screenshots/emulator-android16/plan/c12-profile-address.png
+docs/v1/screenshots/emulator-android16/plan/c13-external-directions.png
+docs/v1/screenshots/emulator-android16/plan/c13-store-no-route-key.png
+docs/v1/screenshots/emulator-android16/plan/k01-courier-panel.png
+docs/v1/screenshots/emulator-android16/plan/k04-customer-confirm.png
+docs/v1/screenshots/emulator-android16/plan/k04-handed-over.png
+docs/v1/screenshots/emulator-android16/plan/store-dragged-saved.png
+docs/v1/screenshots/emulator-android16/plan/store-typed-no-point.png
+docs/v1/screenshots/emulator-android16/plan/tariff-admin-fee.png
+docs/v1/screenshots/emulator-android16/plan/tariff-cart-quote.png
+docs/v1/screenshots/emulator-android16/plan/tariff-checkout.png
+docs/v1/screenshots/emulator-android16/plan/tariff-customer-total.png
+docs/v1/screenshots/emulator-android16/plan/u01-reset-dialog.png
+docs/v1/screenshots/emulator-android16/regression-chrome/admin-locked-1280.png
+docs/v1/screenshots/emulator-android16/regression-chrome/admin-order-fee-set-1280.png
+docs/v1/screenshots/emulator-android16/regression-chrome/admin-reset-password-typing-390.png
+docs/v1/screenshots/emulator-android16/regression-chrome/admin-variant-editor-1280.png
+docs/v1/screenshots/emulator-android16/regression-chrome/customer-address-low-accuracy-390.png
+docs/v1/screenshots/emulator-android16/regression-chrome/customer-address-no-gps-390.png
+docs/v1/screenshots/emulator-android16/regression-chrome/customer-order-placed-412.png
+docs/v1/screenshots/emulator-android16/regression-chrome/customer-product-top-390.png
+docs/v1/screenshots/emulator-android16/regression-chrome/customer-profile-address-390.png
+docs/v1/screenshots/emulator-android16/release-1.2.4/release-admin-login.png
+docs/v1/screenshots/emulator-android16/release-1.2.4/release-apk-results.txt
+docs/v1/screenshots/emulator-android16/release-1.2.4/release-customer-home.png
+docs/v1/screenshots/emulator-android16/uiautomator/a-dashboard.png
+docs/v1/screenshots/emulator-android16/uiautomator/a-login-typed.png
+docs/v1/screenshots/emulator-android16/uiautomator/c-home.png
+docs/v1/screenshots/emulator-android16/uiautomator/c-search-keyboard.png
+package-lock.json
+package.json
+packages/ui/src/storefront.css
+scripts/android-qa/biometric-invalidation.mjs
+scripts/android-qa/maestro-local.mjs
+scripts/android-qa/native-qa.mjs
+scripts/ui-qa/expansion-ui.mjs
+scripts/ui-qa/regress.mjs
+scripts/ui-qa/v124-ui.mjs
+scripts/v1/v124-migration-check.py
+scripts/v1/v124-verify.mjs
+wrangler.toml

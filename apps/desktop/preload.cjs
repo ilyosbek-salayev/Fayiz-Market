@@ -6,4 +6,10 @@ contextBridge.exposeInMainWorld('fayzDesktop', {
   loadSession: () => ipcRenderer.invoke('session-load'),
   clearSession: () => ipcRenderer.invoke('session-clear'),
   onOpenOrder: callback => { ipcRenderer.removeAllListeners('open-order'); ipcRenderer.on('open-order', (_event, id) => callback(id)); },
+  setBadge: count => ipcRenderer.send('badge', Number.isSafeInteger(count) ? count : 0),
+  realtime: {
+    start: token => ipcRenderer.send('realtime-start', String(token || '')),
+    stop: () => ipcRenderer.send('realtime-stop'),
+    onSignal: callback => { ipcRenderer.removeAllListeners('realtime-signal'); ipcRenderer.on('realtime-signal', (_event, kind) => callback(['sync', 'open', 'closed'].includes(kind) ? kind : 'sync')); },
+  },
 });

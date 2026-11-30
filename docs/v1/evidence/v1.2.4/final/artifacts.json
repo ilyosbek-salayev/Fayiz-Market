@@ -1,0 +1,97 @@
+[
+  {
+    "file": "dist/apk/v1.2.4/fayz-market-customer.apk",
+    "bytes": 1043027,
+    "sha256": "98e79cde50eb713871a7eba69625c1331acd50742daea48077b4eec2d055438b",
+    "packageId": "uz.fayzmarket.customer",
+    "versionCode": 11,
+    "versionName": "1.2.4",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-Cu6rz3Cz.js",
+      "index-FQL8ThuZ.css",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/apk/v1.2.4/fayz-market-admin.apk",
+    "bytes": 3125998,
+    "sha256": "8877a1f3dc06aeb2244005929eac773b5b95b1243b55884251b456e7d7668e68",
+    "packageId": "uz.fayzmarket.admin",
+    "versionCode": 11,
+    "versionName": "1.2.4",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-B2_Mf4V2.js",
+      "index-CPHcTcvJ.css",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/desktop/fayz-market-admin-1.2.4-macos-arm64.dmg",
+    "bytes": 121774414,
+    "sha256": "6dd75b6534ba91829b23f5c645208f62d5816744cb275488961f4cac6eb8e0e8",
+    "app": "Fayz Market Admin.app",
+    "bundleId": "uz.fayzmarket.admin",
+    "version": "1.2.4",
+    "architecture": "arm64",
+    "signing": {
+      "signature": "adhoc",
+      "teamIdentifier": "not set",
+      "gatekeeper": "/var/folders/f8/8gj08s151vvdxm_6v5yrjx400000gn/T/fayz-dmg-spCNkW/Fayz Market Admin.app: rejected"
+    },
+    "hdiutilVerify": "VALID"
+  },
+  {
+    "file": "dist/desktop/fayz-market-admin-1.2.4-windows-x64-setup.exe",
+    "bytes": 122472710,
+    "sha256": "a2b61c50c66bf59664bb6e4ef251edc74ee5cdaf5317b363581ac999e4ac18c3",
+    "format": "PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive",
+    "installer": "NSIS",
+    "signing": {
+      "authenticode": "not signed"
+    }
+  }
+]

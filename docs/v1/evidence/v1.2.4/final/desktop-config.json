@@ -1,0 +1,18 @@
+[
+  {
+    "platform": "macOS",
+    "version": "1.2.4",
+    "api": {
+      "apiUrl": "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+    },
+    "privateKeyMarker": false
+  },
+  {
+    "platform": "Windows",
+    "version": "1.2.4",
+    "api": {
+      "apiUrl": "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+    },
+    "privateKeyMarker": false
+  }
+]

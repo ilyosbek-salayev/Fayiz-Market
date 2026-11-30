@@ -1,0 +1,178 @@
+[
+  {
+    "path": "apps/admin/src/courier.tsx",
+    "sha256": "9ed28cfd3e6f6373fe2005d09e50030961b9aa84e4d01b9978852e02bd820e41"
+  },
+  {
+    "path": "apps/admin/src/expansion.tsx",
+    "sha256": "64feb59f86062566d7082ca3edecc6ca4bb371a47e9f30338545c4e50514e13e"
+  },
+  {
+    "path": "apps/admin/src/live.ts",
+    "sha256": "062a15c5773aed6b28d4deaf6803330345a65950b24943ebb638edec95ef5474"
+  },
+  {
+    "path": "apps/admin/src/main.tsx",
+    "sha256": "22d54fd847bc7015bd2de0f74495373fbc48f577b822adf02acb1080944ab555"
+  },
+  {
+    "path": "apps/admin/src/notification-settings.tsx",
+    "sha256": "8e8a59dd4e88f4c958f4f1c53afd60183677d03116054a6a450c4ddd002e0595"
+  },
+  {
+    "path": "apps/admin/src/push-register.test.ts",
+    "sha256": "bf01a349ff43b3911855c4f24ae85c736b24dc61ca045fe4861e15bc7ee5e580"
+  },
+  {
+    "path": "apps/admin/src/push-register.ts",
+    "sha256": "f9dbfe4bf1dc997cb65fc0caff7f5d0c493213f09593ba7fe01eb0fba541ee10"
+  },
+  {
+    "path": "apps/admin/src/storefront-admin.tsx",
+    "sha256": "f8d9e63748cb2c654d47c5d1d87bc22a49cc3e9f4bc06824985648d938cf93f0"
+  },
+  {
+    "path": "apps/admin/src/style.css",
+    "sha256": "7ed404fffe669a170805e488e79ac165cf954bc00299538aa88eac8f08491bb3"
+  },
+  {
+    "path": "apps/android/admin/build.gradle",
+    "sha256": "f8638893259ceb435b50b5b66a2f721e46a722bc8cf5d457b7e62d7cc17c7e04"
+  },
+  {
+    "path": "apps/android/admin/src/main/AndroidManifest.xml",
+    "sha256": "1a1ef118a110d730fd4561eb5ac4c49ecc5bf3eb17d4bfe000bea44dead669ae"
+  },
+  {
+    "path": "apps/android/admin/src/push/java/uz/fayzmarket/app/FcmService.java",
+    "sha256": "25e3bf0513899434b1e447a28b9dbf195c616dcaef4aaef5ef8bea94f94f273e"
+  },
+  {
+    "path": "apps/android/admin/src/push/java/uz/fayzmarket/app/Push.java",
+    "sha256": "9cfcf51dc76e9fb570bb91379d3466cb5678a8ad566f2a6d35e85fb3b7c56fc3"
+  },
+  {
+    "path": "apps/android/customer/build.gradle",
+    "sha256": "9c4418471cc0e78c55623a54ff6774400fe976a94c5730177886e2e20963e7bb"
+  },
+  {
+    "path": "apps/android/customer/src/main/AndroidManifest.xml",
+    "sha256": "c6046c0d6ac2235181be5e8a9f35728351c74dd1e469b68f6f6ec8861c86dc09"
+  },
+  {
+    "path": "apps/android/customer/src/nopush/java/uz/fayzmarket/app/Push.java",
+    "sha256": "ee995a77768a31af58129a2de38de713fb93ae049108f610229b2848c3feaf84"
+  },
+  {
+    "path": "apps/android/shared/java/uz/fayzmarket/app/Biometrics.java",
+    "sha256": "e44398391fa0c580c1d06e2a5fbd804cd3e431ea08b916b59ada2e766ca84b2b"
+  },
+  {
+    "path": "apps/android/shared/java/uz/fayzmarket/app/MainActivity.java",
+    "sha256": "a6b2caae9845864dfbd1ee7d9b75ad4bd30a49dd98709f98e7797a5f67617722"
+  },
+  {
+    "path": "apps/android/shared/java/uz/fayzmarket/app/Notifier.java",
+    "sha256": "91180f35c5b252619a0825d5c23f6325b2317e561c729d28c98133595298f018"
+  },
+  {
+    "path": "apps/api/migrations/0010_realtime_push_reads.sql",
+    "sha256": "9183b2fce66311253e6653ff4b14571afbe2ddcaedcea087b4dc3f9157e19685"
+  },
+  {
+    "path": "apps/api/src/index.ts",
+    "sha256": "21b51586a686f629458b97cd43c4be6e3540f34e0160a31c1f322d94dc085baa"
+  },
+  {
+    "path": "apps/api/src/lib.ts",
+    "sha256": "9bfbfd69f9e16414387c4bfe47609352c7fbd4e9caffaf5dde11c93a0fe0c089"
+  },
+  {
+    "path": "apps/api/src/payments.ts",
+    "sha256": "fe860454d153a1144925b87c3b91c43fd989bb4b5499ca661cb9525530532ff7"
+  },
+  {
+    "path": "apps/api/src/push.ts",
+    "sha256": "f2849c552efca056d12edaf4964a03e9092fc6963048eb6cfa6245e1609cfbde"
+  },
+  {
+    "path": "apps/api/src/realtime.ts",
+    "sha256": "4e2ac571d64513ee48bc0285dfdd4b0becb217f690b7085b35f48b23c8a4d11c"
+  },
+  {
+    "path": "apps/api/src/staff.ts",
+    "sha256": "9b05968d11bd9acf0b0ee2f7c34a74bf4bd468f977e75981fb9c11bd7d0d6a26"
+  },
+  {
+    "path": "apps/api/src/sync.ts",
+    "sha256": "94f8ca756be52adb886e22347e121c54aadd81be537b12ba861061f1b0b54e24"
+  },
+  {
+    "path": "apps/api/wrangler.toml",
+    "sha256": "4587eb42afd0007ebe66006c5c9b9b780dd057b070c8810ee3ecf48aa08000eb"
+  },
+  {
+    "path": "apps/customer/src/main.tsx",
+    "sha256": "1adefd46970075ac5b4d1b3a2ec4230756905f633e979cd142c39a852d6740b4"
+  },
+  {
+    "path": "apps/desktop/main.cjs",
+    "sha256": "f42b3d1f1580a9c087d8c4add696e5d7f72218ca35e24f33f32d608c63159c6a"
+  },
+  {
+    "path": "apps/desktop/package.json",
+    "sha256": "4a9aeb205c08ea6f26edab5a71abbcdc696495aed2edc90935be47f4fc928946"
+  },
+  {
+    "path": "apps/desktop/preload.cjs",
+    "sha256": "06dce4b61029c719a0d8989c658ca77f356bf1e78ef1a4a02ea9987e92692960"
+  },
+  {
+    "path": "package-lock.json",
+    "sha256": "7580f0d05753105c9d48f430b9710c497fa9cc8a4656f0b6f0a9ecad0c5e49ee"
+  },
+  {
+    "path": "package.json",
+    "sha256": "6b12e162a570adee01a78e5c9f9f6631e176680e09233b5d09d74579c1028eb3"
+  },
+  {
+    "path": "packages/ui/src/storefront.css",
+    "sha256": "f4af25f685032a47ae1fff0c5325b541ffa1ab4a65fa157c58eaf00aebdfd7da"
+  },
+  {
+    "path": "scripts/android-qa/biometric-invalidation.mjs",
+    "sha256": "172a134b1d94ecfd45fa135f6f7ad2f2351a274ea016906b5aa993654957d67b"
+  },
+  {
+    "path": "scripts/android-qa/maestro-local.mjs",
+    "sha256": "7f605037198ce4cec292f8b9872ba339e1ef66deedfcf478cead478bef655d20"
+  },
+  {
+    "path": "scripts/android-qa/native-qa.mjs",
+    "sha256": "6465dfa4abc1517e70b96eedbb80474b8dfe81bf419377830221b1a2c774c48f"
+  },
+  {
+    "path": "scripts/ui-qa/expansion-ui.mjs",
+    "sha256": "2e231ee29b9cc8a23ce83177f45cd8199763f0b768263877448b1bb344fe12ba"
+  },
+  {
+    "path": "scripts/ui-qa/regress.mjs",
+    "sha256": "9d5d93949213cd383d3d2a9804632e23dca1f15b56c98a495bc7e7e712cdf8ed"
+  },
+  {
+    "path": "scripts/ui-qa/v124-ui.mjs",
+    "sha256": "9bd9987df7d9b3a246319d1eafa25c2bdcf5bccf79821d7b8b75e5778e166184"
+  },
+  {
+    "path": "scripts/v1/v124-migration-check.py",
+    "sha256": "7a4d76bfaac92eaee7a4d96420e5eb4b4824b5b403fc1ecbedfa33ba4be48817"
+  },
+  {
+    "path": "scripts/v1/v124-verify.mjs",
+    "sha256": "8e68918f46710d2fa1af6506e9d45e4910feedc31507a16e839fae81f2c558b2"
+  },
+  {
+    "path": "wrangler.toml",
+    "sha256": "6c264dbbeea0d25732707be47ad44157a5e039dc2d4ad71a5686e0dd8092a1a6"
+  }
+]

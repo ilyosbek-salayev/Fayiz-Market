@@ -1,0 +1,6 @@
+2026-11-30 Asia/Tashkent. BLOCKED: real FCM delivery.
+No google-services.json found in project/Documents/Downloads search. No server service-account path supplied.
+Read-only production secret-name list: FCM_SERVICE_ACCOUNT absent.
+Read-only integration_secrets query for that name: zero rows. No encrypted values were selected.
+Owner granted isolated staging test permission, but did not supply file paths or staging identity.
+Mock OAuth/FCM tests do not prove actual provider/device delivery. Current APKs must be rebuilt after Firebase configuration.

@@ -4,7 +4,7 @@
 // Enrols virtual finger 2 through Settings (device PIN 1111).
 //   node scripts/android-qa/biometric-invalidation.mjs
 import { adb, findNode, launch, pause, setApiUrl, sh, tapNode, webview, requireEmulator } from './lib.mjs';
-requireEmulator(import.meta.url.split('/').pop());
+const target = requireEmulator(import.meta.url.split('/').pop());
 const results = []; const check = (ok, name, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 const C = 'uz.fayzmarket.customer';
 const touch = async id => { adb('emu', 'finger', 'touch', String(id)); await pause(800); try { adb('emu', 'finger', 'remove', String(id)); } catch { /* older emulator */ } await pause(500); };
@@ -39,5 +39,5 @@ try {
   c.close();
 } catch (error) { check(false, 'script completed', String(error?.stack || error)); }
 finally { try { setApiUrl(C, ''); } catch { /* emulator gone */ } }
-console.log(`\n${results.filter(Boolean).length}/${results.length} passed (Android 14 emulator — not a physical device)`);
+console.log(`\n${results.filter(Boolean).length}/${results.length} passed (Android ${target.android} emulator — not a physical device)`);
 process.exit(results.every(Boolean) ? 0 : 1);

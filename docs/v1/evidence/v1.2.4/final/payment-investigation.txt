@@ -1,0 +1,5 @@
+2026-11-30 Asia/Tashkent. Production D1 read only; never used as test fixtures.
+Orders 9 and 10: delivered, payment pending, zero ledger rows, zero performed provider transactions.
+Order 9 method: card_terminal. Order 10 method: cash. paid_at is NULL for both.
+D1 metadata: rows_written=0, changed_db=False
+No evidence supports automatic settlement. Owner must verify actual receipt before any separately authorized correction.

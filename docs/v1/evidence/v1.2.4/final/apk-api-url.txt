@@ -1,0 +1,2 @@
+PASS customer APK default_api_url is production
+PASS admin APK default_api_url is production

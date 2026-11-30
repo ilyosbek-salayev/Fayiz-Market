@@ -37,6 +37,16 @@ binding = "IMAGES"
 bucket_name = "fayz-market-images"
 
 # Same Worker, same resources. The explicit name stops Wrangler from appending "-production".
+
+# Realtime hub for dashboards (1.2.4): one SQLite-backed Durable Object holding the open WebSockets (hibernation).
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "OrderHub"
+
+[[migrations]]
+tag = "v1-order-hub"
+new_sqlite_classes = ["OrderHub"]
+
 [env.production]
 name = "fayz-market-api"
 account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
@@ -57,3 +67,11 @@ migrations_dir = "apps/api/migrations"
 [[env.production.r2_buckets]]
 binding = "IMAGES"
 bucket_name = "fayz-market-images"
+
+[[env.production.durable_objects.bindings]]
+name = "HUB"
+class_name = "OrderHub"
+
+[[env.production.migrations]]
+tag = "v1-order-hub"
+new_sqlite_classes = ["OrderHub"]

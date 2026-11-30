@@ -103,6 +103,11 @@ try {
   check(Math.abs((order?.location?.lat ?? 0) - 41.3655) < 0.00002 && Math.abs((order?.location?.lng ?? 0) - 69.2849) < 0.00002, 'customer: order stored with the GPS coordinates', `${placed} ${order?.location?.lat},${order?.location?.lng}`);
 
   // ================= Admin app: notification + tap-to-open, camera =================
+  // This emulator-only suite starts a fresh synthetic DB whose notice IDs restart at 1.
+  // Reset ONLY its persisted notification dedupe history while the debug app is stopped;
+  // clearing WebView storage alone leaves n1/n2 claimed by earlier isolated runs.
+  sh(`am force-stop ${A}`);
+  sh(`run-as ${A} rm -f shared_prefs/fayz_notices.xml`);
   launch(A); let a = await webview(A, 9412);
   // Clean local-origin storage: the notification feed keeps its last-seen id per origin, and a fresh test DB starts ids at 1 again.
   await a.waitFor(() => document.readyState === 'complete', 30000); await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); location.reload(); return true; }); await pause(2500);
@@ -117,6 +122,7 @@ try {
   sh('input keyevent KEYCODE_HOME'); // app in background: the poll keeps running while Android lets the process live
   let posted = false; for (let i = 0; i < 40 && !posted; i++) { posted = notifications(A).some(x => x.includes(notifyOrder.orderNumber) || x.includes('Yangi buyurtma')); if (!posted) await pause(1000); }
   check(posted, 'admin: Android system notification posted from the polling feed (app in background)');
+  if (!posted) throw new Error('No notification posted; stop before interacting with a suspended background WebView');
   const rec = notifications(A).find(x => x.includes('Yangi buyurtma')) || '';
   check(/channel=operations|ChannelId=operations|operations/.test(rec) && /vis=PRIVATE|visibility=PRIVATE|VISIBILITY_PRIVATE/i.test(rec), 'admin: channel "operations", lock-screen visibility private');
   sh('cmd statusbar expand-notifications'); await pause(1500); shot('a-notification-shade');

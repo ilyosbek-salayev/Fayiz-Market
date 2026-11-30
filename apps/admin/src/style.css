@@ -446,3 +446,17 @@ body { background: var(--bg); }
 /* Order: courier fee still to be confirmed */
 .fee-pending { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--warning-soft); }
 .fee-pending .fee-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+
+/* 1.2.4 — order badge (server counters). Red stays red in both themes; white text on #D92D20 is 4.8:1 (WCAG AA). */
+.count-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: auto; border-radius: 999px; background: #D92D20; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.count-badge.unread { box-shadow: 0 0 0 2px var(--surface, #fff); }
+.side-nav button.active .count-badge { box-shadow: 0 0 0 2px var(--accent); }
+.menu-btn { position: relative; min-width: 48px; min-height: 48px; }
+.count-badge.on-icon { position: absolute; top: 2px; right: 0; margin: 0; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10.5px; box-shadow: 0 0 0 2px var(--bg, #FAFAF7); }
+.unseen-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #D92D20; vertical-align: middle; }
+tr.unseen td, .m-card.unseen .m-card-row strong { font-weight: 700; }
+.order-counters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 14px; margin-bottom: 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13.5px; }
+.order-counters b { font-weight: 700; }
+.pay-confirm { display: grid; gap: 8px; margin: 12px 0; }
+.pay-confirm .link-btn { justify-self: start; }
+@media (prefers-reduced-motion: no-preference) { .count-badge.unread { animation: badge-in .25s ease-out; } @keyframes badge-in { from { transform: scale(.6); } to { transform: none; } } }

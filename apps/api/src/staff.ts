@@ -235,7 +235,9 @@ export function registerStaff(app: App) {
     const me = c.get('admin');
     const { token, platform } = await parse(c, z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'desktop']) }));
     const audience = me.role === 'courier' ? 'courier' : 'staff';
-    await c.env.DB.prepare('INSERT INTO push_tokens(token,platform,audience,principal_id) VALUES(?,?,?,?) ON CONFLICT(token) DO UPDATE SET audience=excluded.audience,principal_id=excluded.principal_id,last_seen_at=CURRENT_TIMESTAMP,failures=0').bind(token, platform, audience, me.id).run();
+    // Bound to this sign-in: signing out (or the session expiring) stops pushes to this device.
+    const session = await sha256(c.req.header('Authorization')!.slice(7));
+    await c.env.DB.prepare('INSERT INTO push_tokens(token,platform,audience,principal_id,session_hash) VALUES(?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET audience=excluded.audience,principal_id=excluded.principal_id,session_hash=excluded.session_hash,last_seen_at=CURRENT_TIMESTAMP,failures=0').bind(token, platform, audience, me.id, session).run();
     return c.json({ ok: true });
   });
 

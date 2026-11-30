@@ -287,23 +287,31 @@ export function ImagePicker({ disabled, upload }: { disabled?: boolean; upload: 
 
 // ---------------------------------------------------------------- Notifications
 export type Notice = { id: number; kind: string; title: string; body: string; orderId: number | null; createdAt: string };
-/** Polls the staff/courier feed while the app runs. The first poll on a device only sets the baseline. */
-export function useNotifications(request: Request, key: string, enabled: boolean, onNew: (n: Notice[]) => void) {
+/**
+ * New entries of the staff/courier feed become system notifications. Driven by the live sync (`latestNotice`), so
+ * it fires as soon as the server signals a change instead of every 20 s. The first sync on a device only sets the
+ * baseline (old notices are not replayed); a baseline of 0 is a real baseline, so the very first order notifies.
+ * The notification key is the notice id: a push (FCM) and this path replace each other instead of doubling.
+ */
+export function useNotifications(request: Request, key: string, latestNotice: number | undefined, onNew: (n: Notice[]) => void) {
+  const cb = useRef(onNew); cb.current = onNew;
   useEffect(() => {
-    if (!enabled) return;
-    let stopped = false;
+    if (latestNotice === undefined) return;
     const storageKey = `fayz_notice_seen_${key}`;
-    const poll = async () => {
-      try {
-        const seen = Number(localStorage.getItem(storageKey) || 0);
-        const r = await request<{ latest: number; notifications: Notice[] }>(`/admin/notifications?after=${seen}`);
-        if (stopped) return;
-        if (!seen) { localStorage.setItem(storageKey, String(r.latest)); return; }
-        const fresh = r.notifications.filter(n => n.id > seen);
-        if (fresh.length) { localStorage.setItem(storageKey, String(Math.max(...fresh.map(n => n.id)))); fresh.slice(0, 5).reverse().forEach(n => systemNotify(`n${n.id}`, n.title, n.body, n.orderId ?? undefined)); onNew(fresh); }
-      } catch { /* offline: try again on the next tick */ }
-    };
-    void poll(); const t = setInterval(poll, 20000);
-    return () => { stopped = true; clearInterval(t); };
-  }, [enabled, key]);
+    const stored = localStorage.getItem(storageKey);
+    if (stored === null) { localStorage.setItem(storageKey, String(latestNotice)); return; }
+    if (latestNotice <= (Number(stored) || 0)) return;
+    let stopped = false, timer = 0;
+    const poll = () => request<{ latest: number; notifications: Notice[] }>(`/admin/notifications?after=${Number(stored) || 0}`).then(r => {
+      if (stopped) return;
+      const seen = Number(localStorage.getItem(storageKey) || 0);
+      const fresh = r.notifications.filter(n => n.id > seen);
+      if (!fresh.length) return;
+      localStorage.setItem(storageKey, String(Math.max(...fresh.map(n => n.id))));
+      fresh.slice(0, 5).reverse().forEach(n => systemNotify(`n${n.id}`, n.title, n.body, n.orderId ?? undefined));
+      cb.current(fresh);
+    }).catch(() => { if (!stopped) timer = window.setTimeout(poll, 20_000); });
+    void poll();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [latestNotice, key]);
 }

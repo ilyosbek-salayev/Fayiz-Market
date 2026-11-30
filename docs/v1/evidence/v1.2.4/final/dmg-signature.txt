@@ -1,0 +1,1 @@
+PASS codesign --verify --deep --strict on the app mounted from final distributed DMG

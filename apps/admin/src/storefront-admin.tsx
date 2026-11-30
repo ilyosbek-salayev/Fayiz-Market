@@ -233,19 +233,25 @@ function BannerEditor({ banner, categories, upload, busy, onClose, onSave }: { b
 // ---------------------------------------------------------------- Order payment
 type Txn = { id: number; provider: string; providerTxnId: string; amount: number; state: string; createdMs: number; performedMs: number | null; cancelledMs: number | null; cancelReason: number | null };
 export type PaymentRow = { id: number; amount: number; method: string; reference: string; note: string; createdAt: string; recordedByName?: string; recordedByEmail?: string };
-type PayOrder = { id: number; total: number; status: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string };
+type PayOrder = { id: number; total: number; status: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFeePending?: boolean };
 const txnStates: Record<string, string> = { created: 'Kutilmoqda', performed: 'Bajarildi', cancelled: 'Bekor qilindi', refunded: 'Qaytarildi' };
 export function OrderPayment({ order, payments, transactions, role, request, onChanged }: { order: PayOrder; payments: PaymentRow[]; transactions: Txn[]; role: string; request: Request; onChanged: () => void }) {
   const paid = payments.reduce((s, x) => s + x.amount, 0) + transactions.filter(t => t.state === 'performed').reduce((s, t) => s + t.amount, 0);
   const status = order.paymentStatus || 'pending', method = order.paymentMethod || 'cash';
   const [form, setForm] = useState({ amount: Math.max(0, order.total - paid), method: method === 'bank_transfer' || method === 'card_terminal' ? method : 'cash', reference: '', note: '' });
   const [reason, setReason] = useState(''); const [mode, setMode] = useState<'' | 'failed' | 'refund'>('');
+  const [confirming, setConfirming] = useState(false); const [reference, setReference] = useState(''); const [partial, setPartial] = useState(false);
   const [busy, setBusy] = useState(false); const [result, setResult] = useState<Result>(null);
   useEffect(() => { setForm(f => ({ ...f, amount: Math.max(0, order.total - paid) })); }, [order.id, paid]);
   const run = async (task: () => Promise<unknown>, text: string) => { setBusy(true); setResult(null); try { await task(); setResult({ ok: true, text }); setMode(''); setReason(''); onChanged(); } catch (e) { setResult({ ok: false, text: friendlyError(e) }); } finally { setBusy(false); } };
   const setStatus = (to: string, note = '') => run(() => request(`/admin/orders/${order.id}/payment`, { method: 'PATCH', body: JSON.stringify({ from: status, status: to, note }) }), 'Toʻlov holati yangilandi');
   const open = ['pending', 'verifying', 'failed'].includes(status) && order.status !== 'cancelled';
   const online = transactions.some(t => t.state === 'performed');
+  const remaining = Math.max(0, order.total - paid);
+  const onlineMethod = method === 'payme' || method === 'click';
+  // «Toʻlovni tasdiqlash»: the whole remaining amount was received. Server-side it is one ledger row + «paid»,
+  // safe against double taps and a second device; the order status is not touched.
+  const confirmPayment = () => run(async () => { await request(`/admin/orders/${order.id}/payment/confirm`, { method: 'POST', body: JSON.stringify({ reference: reference.trim() }) }); setConfirming(false); setReference(''); }, 'Toʻlov tasdiqlandi');
   return <section className="od-block"><h4>Toʻlov</h4>
     <Notice result={result} />
     <div className="pay-head"><span className="pay-method"><Icon name={method === 'bank_transfer' ? 'bank' : method === 'card_terminal' ? 'card' : method === 'cash' ? 'cash' : 'wallet'} size={18} />{paymentMethodNames[method] || method}</span><span className={`badge badge-${paymentStatusBadge[status] || 'new'}`}>{paymentStatusNames[status] || status}</span></div>
@@ -255,7 +261,18 @@ export function OrderPayment({ order, payments, transactions, role, request, onC
       {transactions.map(t => <tr key={t.id}><td>{paymentMethodNames[t.provider] || t.provider}</td><td className="num break">{t.providerTxnId}</td><td className="r num">{money(t.amount)}</td><td>{txnStates[t.state] || t.state}{t.cancelReason != null && t.state !== 'performed' ? ` (${t.cancelReason})` : ''}</td><td className="nowrap t-muted">{formatDateTime(new Date(t.performedMs || t.cancelledMs || t.createdMs).toISOString())}</td></tr>)}
     </tbody></table></div>}
     {payments.length > 0 && <ul className="line-items">{payments.map(p => <li key={p.id}><span className="li-name">{paymentMethodNames[p.method] || p.method}{p.reference && <span className="t-caption num"> · {p.reference}</span>}<span className="t-caption"> · {formatDateTime(p.createdAt)}{p.recordedByName || p.recordedByEmail ? ` · ${p.recordedByName || p.recordedByEmail}` : ''}</span></span><span className="num">{money(p.amount)}</span></li>)}</ul>}
-    {open && <form className="pay-form" onSubmit={e => { e.preventDefault(); void run(() => request(`/admin/orders/${order.id}/payments`, { method: 'POST', body: JSON.stringify(form) }), 'Toʻlov qayd etildi'); }}>
+    {open && !onlineMethod && <div className="pay-confirm">
+      {order.deliveryFeePending ? <p className="t-caption"><Icon name="alert" size={15} /> Avval yetkazish narxini kiriting — buyurtma summasi hali yakuniy emas.</p>
+        : !confirming ? <button type="button" className="btn btn-primary btn-block" disabled={busy || remaining <= 0} onClick={() => setConfirming(true)}><Icon name="check" size={18} />Toʻlovni tasdiqlash · {money(remaining)}</button>
+        : <div className="resolve-box" role="group" aria-label="Toʻlovni tasdiqlash">
+          <p><strong>{money(remaining)}</strong> ({paymentMethodNames[method] || method}) qabul qilindimi? Toʻlov «Toʻlandi» boʻladi, buyurtma holati oʻzgarmaydi.</p>
+          {method !== 'cash' && <Field label="Chek / tranzaksiya raqami" hint="Ixtiyoriy. Bir xil raqam ikki marta qayd etilmaydi"><input className="input" value={reference} maxLength={120} onChange={e => setReference(e.target.value)} /></Field>}
+          <div className="form-actions"><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setConfirming(false)}>Bekor qilish</button><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void confirmPayment()}>{busy ? <span className="spinner" /> : <Icon name="check" size={18} />}Ha, qabul qilindi</button></div>
+        </div>}
+      {!partial && !confirming && <button type="button" className="link-btn" onClick={() => setPartial(true)}>Qisman yoki boshqa summa qayd etish</button>}
+    </div>}
+    {open && onlineMethod && <p className="t-caption">{paymentMethodNames[method]} toʻlovi provayder tasdigʻi bilan avtomatik yopiladi.</p>}
+    {open && (partial || onlineMethod) && <form className="pay-form" onSubmit={e => { e.preventDefault(); void run(() => request(`/admin/orders/${order.id}/payments`, { method: 'POST', body: JSON.stringify(form) }), 'Toʻlov qayd etildi'); }}>
       <Field label="Qabul qilingan summa"><NumberInput value={form.amount} onChange={amount => setForm(f => ({ ...f, amount }))} suffix="soʻm" aria-label="Qabul qilingan summa" /></Field>
       <Field label="Usul"><select className="input" value={form.method} onChange={e => setForm({ ...form, method: e.target.value })}><option value="cash">Naqd</option><option value="bank_transfer">Bank oʻtkazmasi</option><option value="card_terminal">Terminal</option></select></Field>
       <Field label="Tranzaksiya / chek raqami" hint={form.method === 'cash' ? 'Ixtiyoriy' : 'Takroriy qayd etilmaydi'}><input className="input" value={form.reference} maxLength={120} onChange={e => setForm({ ...form, reference: e.target.value })} /></Field>

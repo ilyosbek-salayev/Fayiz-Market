@@ -13,7 +13,7 @@
 .promo-copy { display: grid; justify-items: start; align-content: center; gap: 6px; min-width: 0; }
 .promo-title { margin: 0; font-size: clamp(19px, 5.4vw, 26px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; hyphens: auto; }
 .promo-text { margin: 0; font-size: 14px; line-height: 1.42; opacity: .86; max-width: 34ch; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.promo-cta { margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; min-height: 42px; max-width: 100%; padding: 0 14px 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; background: #1E1E1E; color: #FFFFFF; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.promo-cta { margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; min-height: 48px; max-width: 100%; padding: 0 14px 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; background: #1E1E1E; color: #FFFFFF; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .promo-cta:active { transform: scale(.98); }
 .promo-dark .promo-cta { background: #FFCC29; color: #1E1E1E; }
 .promo-cta:focus-visible { outline: 3px solid #2F6FEB; outline-offset: 2px; }

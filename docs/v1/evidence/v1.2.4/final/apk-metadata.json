@@ -1,0 +1,142 @@
+[
+  {
+    "file": "dist/apk/v1.2.4/fayz-market-customer.apk",
+    "bytes": 1043027,
+    "sha256": "98e79cde50eb713871a7eba69625c1331acd50742daea48077b4eec2d055438b",
+    "packageId": "uz.fayzmarket.customer",
+    "versionCode": 11,
+    "versionName": "1.2.4",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-Cu6rz3Cz.js",
+      "index-FQL8ThuZ.css",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/apk/v1.2.4/fayz-market-admin.apk",
+    "bytes": 3125998,
+    "sha256": "8877a1f3dc06aeb2244005929eac773b5b95b1243b55884251b456e7d7668e68",
+    "packageId": "uz.fayzmarket.admin",
+    "versionCode": 11,
+    "versionName": "1.2.4",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-B2_Mf4V2.js",
+      "index-CPHcTcvJ.css",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/apk/v1.2.3/fayz-market-customer.apk",
+    "bytes": 1040322,
+    "sha256": "3eda0c64f18350ef3b6e35d9436a9e0a6a2264d3497d5e10e79ef77697e99410",
+    "packageId": "uz.fayzmarket.customer",
+    "versionCode": 10,
+    "versionName": "1.2.3",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-CxDn_ZQj.css",
+      "index-DnY6Wo0R.js",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/apk/v1.2.3/fayz-market-admin.apk",
+    "bytes": 1087349,
+    "sha256": "bf3d07a4dce0a1f3a04452343492eabe6d9cc31464bcf8386719509d7c0e08a6",
+    "packageId": "uz.fayzmarket.admin",
+    "versionCode": 10,
+    "versionName": "1.2.3",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-CrxpSNaJ.css",
+      "index-sZylXZnB.js",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  }
+]

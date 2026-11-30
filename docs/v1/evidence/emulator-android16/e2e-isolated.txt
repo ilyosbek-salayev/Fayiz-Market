@@ -1,6 +1,6 @@
 EMULATOR (qa-android16) — NOT a physical phone — debug apps against an ISOLATED local Worker (fresh D1, local R2); production not contacted
-2026-11-27T15:10:50.290Z
-INFO device — sdk_gphone64_arm64 Android 16; installed 1.2.3/10 (customer), 1.2.3/10 (admin)
+2026-11-29T19:50:11.132Z
+INFO device — sdk_gphone64_arm64 Android 16; installed 1.2.4/11 (customer), 1.2.4/11 (admin)
 PASS customer: home from the isolated Worker (catalogue, banner)
 PASS customer home: no horizontal overflow at 384 CSS px (phone)
 PASS sign-in: phone typed on the phone keyboard, formatted «90 123-45-67»

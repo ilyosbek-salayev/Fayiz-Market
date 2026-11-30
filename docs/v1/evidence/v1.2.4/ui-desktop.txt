@@ -1,0 +1,25 @@
+2026-11-29T19:54:55.838Z
+Local Worker + Chrome + macOS Electron. Browser native bridge MOCKED; no real FCM.
+PASS new customer order updates red badge on owner A, owner B and manager without navigation
+PASS open dashboard refreshes its order rows automatically
+PASS first order after zero baseline creates one notification (MOCK native bridge)
+PASS notification intent opens authenticated order and separate payment action
+PASS viewing on owner A clears unread on owner B
+PASS manager unread state remains separate
+PASS customer payment starts pending
+PASS UI payment confirmation records payment
+PASS one ledger row; order confirmation remains separate
+PASS customer payment updates automatically on the already-open order screen
+PASS order confirmation removes pending badge on another device
+PASS cold-start intent survives authentication and opens the paid order
+PASS blocked WebSocket recovers through authenticated fallback polling
+PASS offline then online reconciles missing order
+PASS logout returns to login and clears live session
+PASS macOS Electron signs in to local Worker
+PASS macOS main-process WebSocket connects
+PASS macOS window close hides to tray with saved user consent
+PASS hidden desktop receives new order and calls native Notification API
+PASS restored desktop window contains live order
+PASS macOS encrypted session persisted in isolated profile
+PASS explicit Quit terminates the desktop process
+22 PASS / 0 FAIL

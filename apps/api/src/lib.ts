@@ -23,6 +23,8 @@ export type Bindings = {
   PAYME_KEY?: string; PAYME_TEST_KEY?: string; CLICK_SECRET_KEY?: string;
   /** 32-byte base64 key that seals credentials entered in Admin → Integratsiyalar (AES-256-GCM). Never stored in D1. */
   INTEGRATIONS_MASTER_KEY?: string;
+  /** Realtime hub for dashboards (Durable Object «OrderHub»); absent in unit tests. */
+  HUB?: DurableObjectNamespace<import('./realtime').OrderHub>;
 };
 export type Role = 'owner' | 'manager' | 'courier';
 export type Staff = { id: number; role: Role };

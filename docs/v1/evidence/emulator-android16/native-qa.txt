@@ -10,20 +10,20 @@ PASS customer: enrolled fingerprint decrypts the session and unlocks
 PASS customer: Android runtime location permission requested by the shell — While using the app||com.android.permissioncontroller:id/permission_allow_foreground_only_button
 PASS customer: MapLibre + OpenFreeMap draws in the Android WebView (WebGL, no API key)
 PASS customer: emulator GPS fix reaches the WebView and centres the map pin — Joriy joylashuv (GPS)
-41.365498, 69.284898 · ±68 m
-PASS customer: order stored with the GPS coordinates — FM-MWZ4IQ70-F9DD46 41.3654983,69.2848983
+41.365498, 69.284898 · ±5 m
+PASS customer: order stored with the GPS coordinates — FM-MX2JT7XF-CF6E2D 41.3654983,69.2848983
 PASS admin: Android system notification posted from the polling feed (app in background)
 PASS admin: channel "operations", lock-screen visibility private
 PASS admin: notification visible in the shade and tapped
-PASS admin: tapping the notification opens that order — FM-MWZ4J3BN-110A01
+PASS admin: tapping the notification opens that order — FM-MX2JTKUU-2FAE4A
 PASS admin: camera intent opens the system camera app
 PASS admin: photo taken and confirmed in the camera app
-PASS admin: captured photo returned to the WebView as a resized preview — 27 KB · yuklashga tayyor
+PASS admin: captured photo returned to the WebView as a resized preview — 28 KB · yuklashga tayyor
 PASS admin: photo uploaded and shown from storage (R2 via local Worker)
 PASS admin: photo not saved to the device gallery (app cache only)
 PASS setup: courier assigned to the GPS order — 200
-PASS courier: real WebView watchPosition shares the emulator GPS fix — {"lat":41.3299983,"lng":69.25,"accuracy":5,"recordedAt":"2026-11-27 15:17:00","ageSeconds":7,"live":true}
-PASS courier: movement is pushed again (≥15 s / ≥30 m rule) — {"lat":41.34,"lng":69.26,"accuracy":5,"recordedAt":"2026-11-27 15:17:07","ageSeconds":1,"live":true}
+PASS courier: real WebView watchPosition shares the emulator GPS fix — {"lat":41.3299983,"lng":69.25,"accuracy":5,"recordedAt":"2026-11-30 00:48:04","ageSeconds":7,"live":true}
+PASS courier: movement is pushed again (≥15 s / ≥30 m rule) — {"lat":41.34,"lng":69.26,"accuracy":5,"recordedAt":"2026-11-30 00:48:11","ageSeconds":1,"live":true}
 PASS courier: on-screen sharing indicator
 
 25/25 passed (Android 16 emulator — not a physical device)
