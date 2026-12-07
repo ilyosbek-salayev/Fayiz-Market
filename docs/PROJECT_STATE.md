@@ -1,21 +1,24 @@
 # Project state
 
-Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 17:00).
+Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 19:30).
 
 ## Live
 
 | Item | State |
 |---|---|
 | User-facing version | **1.2.4** (version lock — [PRODUCTION_RULES.md](PRODUCTION_RULES.md)) |
-| Git | `main` = `origin/main`; recovery commit `aa33858` |
-| Production Worker | `fayz-market-api`; `GET /health` shows the exact commit/deployment. 2026-12-07: Workers Builds deployed `aa33858` as version `7155697e` (11:57:30Z); previous `f2c21419` (manual), `4f030d8e` (rollback floor) |
+| Git | `main` = `origin/main`; About module `8a9461f`, iOS target `5066408` (see git log) |
+| Production Worker | `fayz-market-api`; `GET /health` shows the exact commit/deployment. Every push of `main` deploys (Workers Builds). Rollback floor `4f030d8e` (OrderHub) |
 | Production D1 | `fayz-market`, migrations **0001–0010** applied (0010 on 2026-12-07 11:45Z) |
 | R2 | `fayz-market-images` — untouched |
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |
-| Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY` (FCM_SERVICE_ACCOUNT **not** set in production) |
+| Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; credential verified with an FCM validate-only call) |
 | Deploy pipeline | push `main` → Workers Builds → `predeploy.mjs` gate → deploy; GitHub Actions verify + production-verify ([DEPLOYMENT.md](DEPLOYMENT.md)) |
-| Android | 1.2.4 / versionCode 11 release APKs built 2026-11-30 (dist/apk, not distributed); staging FCM test APKs 2026-12-04 |
-| Desktop | 1.2.4 DMG (ad-hoc, Gatekeeper-rejected) / EXE (unsigned) built 2026-11-30 |
+| Android | 1.2.4 / versionCode **12** release APKs (dist/android/…, admin with Firebase), not distributed; same certificate as 1.2.3 |
+| iPhone | customer target `apps/ios`; unsigned Release archive build 57 (dist/ios); no signing team → no IPA |
+| About us | live in production API; **no content yet** — owner fills it in Sozlamalar → Biz haqimizda (row hidden in apps until then) |
+| Desktop | 1.2.4 DMG arm64 (ad-hoc, Gatekeeper-rejected) / EXE x64 (unsigned) rebuilt 2026-12-07 with the About panel |
+| dist | new layout + BUILD_MANIFEST.json/SHA256SUMS.txt; old builds moved to ~/.Trash/fayz-dist-cleanup-20261207 (906 MB, freed when the Trash is emptied) |
 
 ## Admin authentication (2026-12-07 diagnosis)
 
@@ -37,8 +40,10 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Owner sign-in on the real phone after the fix | PASS (owner, 2026-12-07) | — |
 | Workers Builds token D1 permission | without it pending migrations stop the build (safe) | owner: add D1:Edit (optional) |
 | Auto-rollback in GitHub Actions | disabled until repo secret `CLOUDFLARE_API_TOKEN` exists | owner (optional) |
-| Production FCM (admin push when app closed) | BLOCKED — no `FCM_SERVICE_ACCOUNT` in production; staging verified on emulator | owner approval + secret |
-| Clients reading `features` / `maintenance` | server side only; apps ignore them until the next APK | next native build |
+| Production FCM (admin push when app closed) | server PASS (secret + validate-only); device receipt NOT TESTED — needs the new admin APK (code 12) on the owner's phone and a real order | owner installs admin APK |
+| Clients reading `features` / `maintenance` / `theme` / `about` | in the code-12 APKs and the iOS build; installed 1.2.4/code-11 apps ignore them | owner installs new APKs |
+| iOS signing, TestFlight, App Store | BLOCKED — Apple Developer team, privacy-policy/support URLs, in-app account deletion (docs/IOS_APP_STORE.md) | owner |
+| iOS Simulator smoke | BLOCKED — iOS 27.2 simulator runtime (8.3 GB) still downloading (`xcodebuild -downloadPlatform iOS`) | rerun when installed |
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |
 | Signing for distribution (Android debug cert, macOS, Windows) | decision pending | owner |

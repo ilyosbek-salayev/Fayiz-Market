@@ -43,7 +43,8 @@ refuses targets older than `4f030d8e` (first version with the OrderHub Durable O
 `--allow-pre-durable-object` is given after reading the Cloudflare DO migration notes in
 docs/v1/RELEASE_CANDIDATE-1.2.4.md. Automatic rollback in GitHub Actions runs only if the owner adds the optional
 repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit, Account:Read); without it the job fails loudly and a
-human runs `rollback.mjs`.
+human runs `rollback.mjs`. It rolls back only when *this* commit is live and unhealthy (`--only-if-live-commit`), so a
+stale job never touches a newer deploy, and a rollback never pushes code, so no deploy/rollback loop is possible.
 
 ## Emergency switches (Workers Builds → Settings → Variables, build-time only)
 
@@ -61,6 +62,11 @@ both cases:
   **latest** build, or give the build token **D1: Edit** (My Profile → API Tokens → the "Workers Builds" token) so
   future migrations apply automatically.
 - token with D1: Edit → pending additive migrations are applied automatically before the upload.
+
+**Owner dashboard steps to enable automatic migrations (one time):** Cloudflare dashboard → Workers & Pages →
+`fayz-market-api` → Settings → Builds → note the API token name → My Profile → API Tokens → edit that token →
+Permissions → add *Account · D1 · Edit* (keep the existing Workers permissions) → Save. No other permission is needed.
+Until then, a push that contains a new migration stops at the gate (safe) and the migration is applied by hand.
 
 ## Android / desktop
 

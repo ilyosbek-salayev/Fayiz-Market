@@ -11,9 +11,11 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `apps/customer` | Customer web app (React 19 + Vite) → bundled into the Customer APK |
 | `apps/android` | Two Java WebView shells (`customer`, `admin`) + `shared` native code; Gradle |
 | `apps/desktop` | Electron admin (macOS DMG / Windows EXE); loads the admin bundle |
+| `apps/ios` | iPhone customer app: SwiftUI + WKWebView shell around the customer bundle (`FayzCustomer.xcodeproj`, `scripts/build-ios.sh`; App Store checklist [IOS_APP_STORE.md](IOS_APP_STORE.md)) |
 | `packages/shared` | Zod schemas, money/variant helpers shared by API and apps (`src/index.ts`) |
 | `packages/ui` | Design tokens, icons, storefront components, native bridge (`native.ts`), maps, formatting |
-| `scripts/deploy` | `predeploy.mjs` (deploy gate), `verify-production.mjs`, `rollback.mjs` |
+| `scripts/deploy` | `predeploy.mjs` (deploy gate), `verify-production.mjs`, `rollback.mjs` (`--only-if-live-commit`) |
+| `scripts/release/build-manifest.mjs` | writes `dist/BUILD_MANIFEST.json` + `dist/SHA256SUMS.txt` |
 | `scripts/v1`, `scripts/ui-qa`, `scripts/android-qa`, `scripts/deploy-qa` | API, browser, emulator and production-read-only QA |
 | `apps/mobile` | dead Expo folder — not a workspace, never use |
 
@@ -30,7 +32,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `staff.ts` | own password, user management, notifications, admin push token, audit, integrations, reviews | `/admin/password`, `/admin/users/:id*`, `/admin/notifications`, `/admin/push-token`, `/admin/audit`, `/admin/integrations*`, `/admin/reviews*` |
 | `payments.ts` | checkout options, delivery fee, payment ledger, Payme/Click, payment confirmation | `/admin/orders/:id/payment*`, `/admin/payment-settings`, `/payments/payme`, Click |
 | `delivery.ts` | couriers, delivery state machine | `/admin/couriers`, `/courier/deliveries*` |
-| `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `revision` + ETag), branding/banner admin, store route | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
+| `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `theme.default`, `texts`, `about`, `revision` + ETag), branding/banner admin, store route |
+| `about.ts` | «Biz haqimizda»: settings `about_*` + `about_links` (JSON), https/platform-host validation, public view (no empty/inactive items) | `/admin/about` (GET staff, PUT owner) | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
 | `sync.ts` | dashboard sync counters (pending / unread / awaiting payment), mark order viewed | `/admin/sync`, `/admin/orders/:id/view` |
 | `realtime.ts` | `OrderHub` Durable Object (hibernating WebSockets), `publishSync` | `/admin/realtime` |
 | `push.ts` | notifications + FCM HTTP v1 sending, per-device delivery records | — |
@@ -56,15 +59,16 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer auth | `apps/customer/src/account.tsx` → `/auth/*` (customers.ts) → `customer_sessions` |
 | Orders | customer checkout → `POST /orders` (index.ts, stock + price checks in SQL triggers) → `order_events` → `publishSync` (realtime.ts) + `notify` (push.ts) → admin `live.ts` refresh, `/admin/sync` badges |
 | Payments | `payments.ts` ledger; delivery status is not payment; confirmation by staff or provider callback |
-| Push | Android `FcmService.java`/`Push.java` → admin `push-register.ts` → `POST /admin/push-token` (bound to session) → `push.ts` `pushTo` (needs `FCM_SERVICE_ACCOUNT`; not configured in production) |
+| Push | Android `FcmService.java`/`Push.java` → admin `push-register.ts` → `POST /admin/push-token` (bound to session, `previousToken` retired) → `push.ts` `pushTo` (`FCM_SERVICE_ACCOUNT` production secret since 2026-12-07; per-device dedupe in `push_deliveries`, dead tokens deleted) |
 | Images | `POST /admin/images` → R2 `IMAGES` → `GET /images/:key` |
-| Remote config | `GET /storefront` (customer `storefront.tsx` caches it for offline start; ETag/304) + `/settings`; owner edits via `/admin/branding`, `/admin/banners`, `/admin/settings`, `/admin/payment-settings` |
+| Remote config | `GET /storefront` (customer `storefront.tsx`: localStorage cache = offline fallback, refresh on start + every foreground, ETag/304 via WebView HTTP cache) + `/settings`; settings keys: `feature_*`, `maintenance_mode`/`maintenance_message` (blocks ordering, banner), `theme_default` (until the customer picks a theme), `text_home_notice`; owner edits via `/admin/branding`, `/admin/banners`, `/admin/about`, `/admin/settings`, `/admin/payment-settings` |
+| About us | admin `about-admin.tsx` (Sozlamalar) → `PUT /admin/about` → settings → `/storefront.about` → customer `about.tsx` (Profil → Biz haqimizda); links open via `FayzNative.openExternal` (Android intent / iOS `UIApplication.open` → Telegram/Instagram app or browser); icons `packages/ui/src/social.tsx` |
 | Realtime | admin `live.ts` WebSocket `/admin/realtime` (token as subprotocol) → `OrderHub` |
 
 ## Bindings (production)
 
 `DB` (D1 fayz-market), `IMAGES` (R2 fayz-market-images), `HUB` (OrderHub DO), `CF_VERSION_METADATA`, vars
-`ENVIRONMENT`, `APP_ORIGIN`, `PUBLIC_BASE_URL`; secrets `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`. Configs:
+`ENVIRONMENT`, `APP_ORIGIN`, `PUBLIC_BASE_URL`; secrets `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT`. Configs:
 `/wrangler.toml` (Workers Builds), `apps/api/wrangler.toml` (local + `[env.production]`), `apps/api/wrangler.staging.toml`.
 
 ## Clients
@@ -74,7 +78,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts` |
 | Admin | `apps/admin/src/main.tsx` | `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
-| Desktop | `apps/desktop/main.cjs`, `preload.cjs`, `bridge-policy.cjs` | `api-url.json` |
+| Desktop | `apps/desktop/main.cjs`, `preload.cjs`, `bridge-policy.cjs` | `api-url.json`; same admin bundle (About panel included) |
+| iPhone (customer) | `apps/ios/FayzCustomer/FayzCustomerApp.swift` | `WebViewController.swift` (bridge, links, location), `AppSchemeHandler.swift` (fayzapp://app: bundle + API proxy), `AppConfig.swift` (production URL); bundle id `uz.fayzmarket.customer`; no iOS admin target |
 
 ## Tests
 
@@ -88,8 +93,21 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Integration (CI) | `node scripts/integration.mjs` against `wrangler dev` |
 | Browser UI | `node scripts/ui-qa/v124-ui.mjs`, `scripts/ui-qa/real-device-fixes-ui.mjs` |
 | Android emulator | `scripts/android-qa/qa.sh regression` (docs/v1/QA_ANDROID.md) |
+| About us API (local) | `node scripts/v1/about-verify.mjs` |
+| About us UI (local, Chrome) | `npm run build:admin && npm run build:customer && node scripts/ui-qa/about-ui.mjs` |
+| Android upgrade (emulator) | `scripts/android-qa/qa.sh emulator start` then `node scripts/android-qa/upgrade.mjs <dir with *-debug.apk>` |
 | Production (read-only) | `node scripts/deploy/verify-production.mjs` |
 
 ## Build and deploy
 
-`scripts/build-apks.sh` (`npm run build:apks`), `apps/desktop` electron-builder, deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
+`scripts/build-apks.sh` (`npm run build:apks`), `scripts/build-ios.sh simulator|device|archive|ipa`, desktop:
+`cd apps/desktop && VITE_API_URL=<prod> npm run prepare:web && npx electron-builder --mac dmg --arm64 -c.directories.output=<tmp outside the repo>`
+(and `--win nsis --x64`; building inside the iCloud-synced repo breaks codesign), then `env -u VITE_API_URL npm run build:admin`
+to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Release artifacts (`dist/`, git-ignored)
+
+`dist/android/{customer,admin}/FayzMarket-*-v1.2.4.apk`, `dist/ios/FayzMarket-Customer-v1.2.4.xcarchive`,
+`dist/macos/FayzMarket-Admin-v1.2.4.dmg`, `dist/windows/FayzMarket-Admin-v1.2.4.exe`, `dist/BUILD_MANIFEST.json`,
+`dist/SHA256SUMS.txt` (`node scripts/release/build-manifest.mjs <tests.json>`). Never delete: `dist/backups/`,
+`dist/private-backups/`, `dist/release/*/worker` (recovery bundle), credential notes.

@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-07 (later) — About us, iPhone target, multiplatform builds (1.2.4)
+
+- «Biz haqimizda»: owner-managed company card + social links (`/admin/about`, `/storefront.about`), customer Profil
+  page, admin Sozlamalar panel; strict https/platform-host URL rules; audited.
+- Remote config: `theme.default`, `texts`, maintenance banner + order block in the customer app.
+- Production FCM secret configured (validate-only check, no message sent).
+- iPhone customer app target (`apps/ios`), `scripts/build-ios.sh`; unsigned archive build 57.
+- Android versionCode 12 (admin with Firebase); DMG/EXE rebuilt with the About panel; dist reorganised with manifest.
+- Rollback `--only-if-live-commit` stale-job guard.
+
 ## 2026-12-07 — production recovery (1.2.4)
 
 - **Incident fixed:** the 2026-11-30 push (`ed839ca`) auto-deployed 1.2.4 code (Worker `4f030d8e`) while D1

@@ -3,6 +3,27 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-07 (later) — About us, FCM, multiplatform builds
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck + unit | PASS 90/90 | incl. 7 About URL/validation tests |
+| About API (isolated local Worker) | PASS 26/26 | `scripts/v1/about-verify.mjs`: add/edit/enable/disable/reorder/delete, owner-only (manager/courier 403, anonymous 401), bad URLs rejected, revision/ETag change, inactive hidden, audit |
+| About UI (headless Chrome, local) | PASS 13/13 | `scripts/ui-qa/about-ui.mjs`: admin editor, clear URL error, customer page light/dark, Telegram/Instagram via openExternal, tel:, no overflow at 384 px, new link after foreground sync, offline notice with cache |
+| Regression API | PASS 31 + 154 + 85 | v124, storefront/providers, real-device fixes |
+| Regression browser + Electron | PASS 22/22 | `scripts/ui-qa/v124-ui.mjs` |
+| Production deploy | PASS | `8a9461f` → `07339871` (Workers Builds), health/schema/ETag + smoke 16/16; About endpoints 401 without session |
+| FCM credential | PASS (server) | OAuth 200 + `validate_only` send (no delivery); secret set → deploy `263e04fc`, smoke 16/16 |
+| Secret scan | PASS | tracked tree + all 57 commits: no private keys, Google/GitHub/Slack/Stripe/Resend/Telegram tokens |
+| Android APKs code 12 | PASS (build) | badging, same certificate as 1.2.3, not debuggable, production API, admin Firebase config without private key |
+| Android upgrade 11→12 | PASS 12/12 EMULATOR | `upgrade.mjs` (debug twins): in place, data and first-install time kept |
+| macOS DMG / Windows EXE | PASS (build) / NOT TESTED (Windows runtime) | arm64 1.2.4, production API and About panel inside; Gatekeeper rejects (ad-hoc) |
+| iOS simulator + device + archive builds | PASS (build) | arm64 Release, bundle web app, privacy manifest; unsigned |
+| iOS Simulator smoke | BLOCKED | simulator runtime download not finished |
+
+NOT verified: physical iPhone, Samsung phone with the new APKs, FCM delivery to a real device, Windows runtime,
+App Store/TestFlight, AAB (no Google Play upload key — only the debug certificate exists).
+
 ## 2026-12-07 — production recovery (commit `aa33858`)
 
 | Check | Result | How |
