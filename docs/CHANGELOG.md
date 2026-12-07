@@ -1,0 +1,42 @@
+# Changelog
+
+User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
+date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
+
+## 2026-12-07 — production recovery (1.2.4)
+
+- **Incident fixed:** the 2026-11-30 push (`ed839ca`) auto-deployed 1.2.4 code (Worker `4f030d8e`) while D1
+  migration 0010 was still pending. Admin sign-in itself worked, but everything after it that touches `order_views`
+  or `push_tokens.session_hash` (`/admin/sync`, `/admin/orders`, push-token, logout) failed with HTTP 500.
+  0010 applied 2026-12-07 11:45Z after a D1 export + Time Travel bookmark; row counts unchanged.
+- Deploy gate `scripts/deploy/predeploy.mjs` as Wrangler custom build of the production config: typecheck, unit
+  tests, pending-migration check/apply (destructive SQL refused), build stamp. Code can no longer go live ahead of its
+  schema.
+- `GET /health`: version, commit, build time, Worker deployment id/time, DB status, schema (required vs applied),
+  config revision. `CF_VERSION_METADATA` binding.
+- `GET /storefront`: `revision`, strong ETag + `Cache-Control: no-cache` (304 when unchanged), `features`
+  (`feature_*` settings) and `maintenance` (`maintenance_mode`, `maintenance_message`) — additive fields.
+- `scripts/deploy/verify-production.mjs` (read-only) and `scripts/deploy/rollback.mjs` (code-only, DO-aware);
+  CI job `production-verify`.
+- Migration checksum lock (`apps/api/migrations.lock.json`) + tests.
+- FCM continuation from 2026-12-04 committed (token rotation `previousToken`, push `source`, staging build types,
+  staging Worker config, instrumentation test). Production FCM still not configured.
+- Permanent agent rules: AGENTS.md, CLAUDE.md, docs/PRODUCTION_RULES.md, DEPLOYMENT.md, DATABASE_POLICY.md,
+  CODE_ROADMAP.md, PROJECT_STATE.md, QA_CHECKPOINT.md.
+
+## 2026-11-30 — 1.2.4 RC (`ed839ca`, pushed by the owner)
+
+Realtime order hub (Durable Object), per-admin unread badge, session-bound push tokens, payment confirmation,
+Android notifier, desktop notifications. Migration 0010 (not applied until 2026-12-07).
+
+## 2026-11-27 — 1.2.3 (`ff42ebf`, Worker `439d9497`)
+
+Android Back for in-app layers, map picker fix, instant order refresh; Android 16 emulator QA.
+
+## 2026-11-26 — 1.2.2 (`94ac876`, Worker `ae2ae8d6`, migration 0009)
+
+Product variants and characteristics, checkout totals and courier tariff, admin lock/sign-out.
+
+## 2026-11-25 — 1.2.0 / 1.2.1 (migrations 0007, 0008)
+
+V1 storefront, branding, banners, payments, phone-code login, delivery fee.

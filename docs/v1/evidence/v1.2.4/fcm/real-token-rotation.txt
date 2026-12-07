@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: result=PASS real Firebase token rotated; onNewToken persisted replacement and previous token
+INSTRUMENTATION_CODE: -1

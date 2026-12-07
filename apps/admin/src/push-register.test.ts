@@ -37,3 +37,13 @@ it('unconfigured builds do not register an empty device token', () => {
   device(''); const request = vi.fn(); const stop = registerNativePush(request);
   expect(request).not.toHaveBeenCalled(); stop();
 });
+it('retires the previous native token only after authenticated registration succeeds', async () => {
+  const { native } = device('new-device-token');
+  Object.assign(native, { pushPreviousToken: () => 'previous-device-token', pushRegistered: vi.fn() });
+  const request = vi.fn().mockResolvedValue({});
+  const stop = registerNativePush(request);
+  expect(JSON.parse(request.mock.calls[0][1].body).previousToken).toBe('previous-device-token');
+  await Promise.resolve();
+  expect((native as any).pushRegistered).toHaveBeenCalledWith('new-device-token');
+  stop();
+});

@@ -43,7 +43,7 @@ async function pushTo(env: Bindings, audience: Audience, recipientId: number | n
   const account = JSON.parse(env.FCM_SERVICE_ACCOUNT) as { project_id: string; client_email: string; private_key: string };
   const access = await googleAccessToken(account, env);
   const url = `${providerBase(env, 'fcm', 'https://fcm.googleapis.com')}/v1/projects/${account.project_id}/messages:send`;
-  const data = { kind: notice.kind, orderId: String(notice.orderId ?? ''), notificationId: String(notificationId ?? ''), title: notice.title, body: notice.body, audience };
+  const data = { source: env.PUBLIC_BASE_URL.replace(/\/+$/, ''), kind: notice.kind, orderId: String(notice.orderId ?? ''), notificationId: String(notificationId ?? ''), title: notice.title, body: notice.body, audience };
   for (const token of tokens) {
     const tokenHash = await sha256(token);
     if (notificationId != null) {

@@ -16,6 +16,7 @@ import { availableStockSql, productSelect, relatedProducts, rowProduct, saveVari
 import { isOwnImageUrl } from './lib';
 import { OrderHub, publishSync, realtimeUpgrade } from './realtime';
 import { registerSync } from './sync';
+import { registerHealth } from './health';
 
 export { OrderHub };
 
@@ -72,7 +73,7 @@ app.onError((error, c) => {
 
 app.use('/orders', customerSession);
 app.use('/orders/*', customerSession);
-app.get('/health', c => c.json({ ok: true, service: 'Fayz Market API' }));
+registerHealth(app);
 app.get('/settings', async c => {
   const rows = await c.env.DB.prepare('SELECT key,value FROM settings').all<{ key: string; value: string }>();
   return c.json({ settings: Object.fromEntries(rows.results.map(row => [row.key, row.value])) });

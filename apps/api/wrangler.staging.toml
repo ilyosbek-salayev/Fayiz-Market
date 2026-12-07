@@ -1,0 +1,32 @@
+# Isolated V1.2.4 FCM acceptance environment. Never deploy using the root production config.
+name = "fayz-market-api-staging"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Production security rules, with separate staging data; no OTP echo or mock providers.
+ENVIRONMENT = "production"
+APP_ORIGIN = "https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev"
+PUBLIC_BASE_URL = "https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fayz-market-staging"
+database_id = "fabbf03f-a391-44da-a77c-76b18657238c"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "fayz-market-images-staging"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "OrderHub"
+# No script_name: this namespace belongs only to the staging Worker.
+
+[[migrations]]
+tag = "v1-order-hub"
+new_sqlite_classes = ["OrderHub"]

@@ -29,3 +29,35 @@ jobs:
           for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break || sleep 1; done
           cd ../..
           node scripts/integration.mjs
+      - run: npx vitest run
+
+  # Single deploy pipeline = Cloudflare Workers Builds (push to main → scripts/deploy/predeploy.mjs gate → wrangler
+  # deploy). This job only VERIFIES what went live; it never deploys. See docs/DEPLOYMENT.md.
+  production-verify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency: { group: production-verify, cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for this commit in production, then read-only checks
+        id: verify
+        run: |
+          set +e
+          EXPECT_COMMIT=${{ github.sha }} WAIT_MINUTES=15 node scripts/deploy/verify-production.mjs
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+      # Automatic code rollback only when THIS build is live and unhealthy (exit 1) and the owner has added the
+      # optional repository secret CLOUDFLARE_API_TOKEN. Exit 2 (gate stopped the deploy) never rolls back.
+      - name: Roll back Worker code (optional)
+        if: failure() && steps.verify.outputs.code == '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No CLOUDFLARE_API_TOKEN secret — roll back by hand: node scripts/deploy/rollback.mjs --previous --yes"; exit 1; fi
+          npm ci --ignore-scripts
+          node scripts/deploy/rollback.mjs --previous --yes

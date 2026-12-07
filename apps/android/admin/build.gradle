@@ -1,15 +1,42 @@
 plugins { id 'com.android.application' }
-// Optional Firebase application values. No service-account credential belongs in an APK.
+// Only Android public app configuration is read here. Server credentials never enter Gradle resources.
+def configPath = project.findProperty('fayzGoogleServicesFile') ?: System.getenv('FAYZ_GOOGLE_SERVICES_FILE')
+def configFile = configPath ? file(configPath) : rootProject.file('../../google-services.json')
 def fcm = [google_app_id: 'fayzFcmAppId', google_api_key: 'fayzFcmApiKey', project_id: 'fayzFcmProjectId', gcm_defaultSenderId: 'fayzFcmSenderId'].collectEntries { resource, prop -> [(resource): (project.findProperty(prop) ?: '').toString()] }
+if (configFile.exists()) {
+    def config = new groovy.json.JsonSlurper().parse(configFile)
+    if (config.private_key || config.type == 'service_account') throw new GradleException('Server credentials are forbidden in Android configuration')
+    def client = config.client?.find { it.client_info?.android_client_info?.package_name == 'uz.fayzmarket.admin' }
+    if (!client) throw new GradleException('Firebase configuration must contain uz.fayzmarket.admin')
+    def supplied = [google_app_id: client.client_info.mobilesdk_app_id, google_api_key: client.api_key?.getAt(0)?.current_key, project_id: config.project_info?.project_id, gcm_defaultSenderId: config.project_info?.project_number]
+    supplied.each { key, value ->
+        if (!value) throw new GradleException('Incomplete Firebase Android configuration')
+        if (fcm[key] && fcm[key] != value.toString()) throw new GradleException('Conflicting Firebase Android configuration')
+        fcm[key] = value.toString()
+    }
+}
 if (fcm.values().any { it } && !fcm.values().every { it }) throw new GradleException('All four fayzFcm properties are required')
 android {
     namespace 'uz.fayzmarket.admin'
+    testBuildType 'stagingDebug'
+    defaultConfig { testInstrumentationRunner 'uz.fayzmarket.app.FcmRotationInstrumentation' }
     compileSdk 35
-    defaultConfig { applicationId 'uz.fayzmarket.admin'; minSdk 23; targetSdk 28; versionCode 11; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', (project.findProperty('fayzApiUrl') ?: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev').toString() }
+    defaultConfig { applicationId 'uz.fayzmarket.admin'; minSdk 23; targetSdk 28; versionCode 11; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
     // Release = what the shop receives: not debuggable, production API only, no developer settings. It is signed with
     // the same certificate as every earlier build (~/.android/debug.keystore) so it installs over 1.0–1.2.0 in place;
     // move to a dedicated release key only together with a Play Store release (that needs one reinstall).
-    buildTypes { release { minifyEnabled false; debuggable false; signingConfig signingConfigs.debug } }
+    defaultConfig { manifestPlaceholders = [appLabel: 'Fayz Market Admin'] }
+    buildTypes {
+        debug { resValue 'string', 'default_api_url', (project.findProperty('fayzApiUrl') ?: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev').toString() }
+        release { minifyEnabled false; debuggable false; signingConfig signingConfigs.debug }
+        staging {
+            initWith release
+            versionNameSuffix '-staging'
+            manifestPlaceholders = [appLabel: 'Fayz Market Admin STAGING']
+            resValue 'string', 'default_api_url', 'https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev'
+        }
+        stagingDebug { initWith staging; debuggable true; matchingFallbacks = ['debug'] }
+    }
     defaultConfig { fcm.each { resource, value -> resValue 'string', resource, value } }
     sourceSets { main { assets.srcDirs = ['src/main/assets']; java.srcDirs += ['../shared/java', 'src/push/java']; res.srcDirs += ['../shared/res'] } }
 }

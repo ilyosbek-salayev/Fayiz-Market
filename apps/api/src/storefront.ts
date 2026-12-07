@@ -2,7 +2,7 @@
 // location, home-screen banners, and the customer's route to the store. Logos and banner images live in R2.
 import { z } from 'zod';
 import type { App, Bindings } from './lib';
-import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, staffOnly, storeLocation } from './lib';
+import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, sha256, staffOnly, storeLocation } from './lib';
 import { checkoutOptions } from './payments';
 import { computeRoute, routingProvider } from './routing';
 
@@ -20,20 +20,49 @@ async function liveBanners(db: D1Database) {
   catch { return []; } // table not migrated yet
 }
 
+/** Server-driven feature flags: settings rows named `feature_<name>` with value '1'/'true' (on) or anything else (off). */
+export function featureFlags(s: Record<string, string>) {
+  const flags: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(s)) if (key.startsWith('feature_')) flags[key.slice(8)] = value === '1' || value === 'true';
+  return flags;
+}
+
+/** Everything the customer home screen needs: brand, store, banners, checkout rules, flags, maintenance notice. */
+async function storefrontPayload(env: Bindings) {
+  const s = await settingsMap(env.DB);
+  const store = await storeLocation(env.DB);
+  return {
+    brand: brandView(s),
+    store: { name: store.name, address: store.address, lat: store.lat, lng: store.lng, configured: store.lat != null && store.lng != null, phone: s.contact_phone || '' },
+    banners: await liveBanners(env.DB),
+    defaultBanner: { title: s.banner_title || 'Fayz Market', subtitle: s.banner_subtitle || '' },
+    checkout: checkoutOptions(env, s, store),
+    routing: { available: !!routingProvider(env) },
+    // Added in 1.2.4 (older apps ignore unknown fields). Data only — never executable code.
+    features: featureFlags(s),
+    maintenance: { enabled: s.maintenance_mode === '1' || s.maintenance_mode === 'true', message: s.maintenance_message || '' },
+  };
+}
+
+const revisionOf = async (body: string) => (await sha256(body)).slice(0, 16);
+/** Short content hash of the public storefront configuration — changes whenever anything the apps show changes. */
+export async function storefrontRevision(env: Bindings) { return revisionOf(JSON.stringify(await storefrontPayload(env))); }
+
 export function registerStorefront(app: App) {
   // ---------- Public ----------
-  /** Everything the customer home screen needs in one request (cached by the app for offline start). */
+  /**
+   * Cached by the app for offline start. `revision` + a strong ETag let the WebView's HTTP cache revalidate with
+   * If-None-Match and get an empty 304 when nothing changed (Cache-Control: no-cache = always revalidate).
+   */
   app.get('/storefront', async c => {
-    const s = await settingsMap(c.env.DB);
-    const store = await storeLocation(c.env.DB);
-    return c.json({
-      brand: brandView(s),
-      store: { name: store.name, address: store.address, lat: store.lat, lng: store.lng, configured: store.lat != null && store.lng != null, phone: s.contact_phone || '' },
-      banners: await liveBanners(c.env.DB),
-      defaultBanner: { title: s.banner_title || 'Fayz Market', subtitle: s.banner_subtitle || '' },
-      checkout: checkoutOptions(c.env, s, store),
-      routing: { available: !!routingProvider(c.env) },
-    });
+    const payload = await storefrontPayload(c.env);
+    const revision = await revisionOf(JSON.stringify(payload));
+    const etag = `"sf-${revision}"`;
+    c.header('ETag', etag);
+    c.header('Cache-Control', 'no-cache');
+    const inm = c.req.header('If-None-Match');
+    if (inm && inm.split(',').map(v => v.trim().replace(/^W\//, '')).includes(etag)) return c.body(null, 304);
+    return c.json({ ...payload, revision });
   });
 
   /** Real road route from the customer to the store (or 503 when no routing service is connected). */

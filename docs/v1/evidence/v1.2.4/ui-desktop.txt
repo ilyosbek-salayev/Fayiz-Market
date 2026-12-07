@@ -1,4 +1,4 @@
-2026-11-29T19:54:55.838Z
+2026-12-04T14:26:07.518Z
 Local Worker + Chrome + macOS Electron. Browser native bridge MOCKED; no real FCM.
 PASS new customer order updates red badge on owner A, owner B and manager without navigation
 PASS open dashboard refreshes its order rows automatically

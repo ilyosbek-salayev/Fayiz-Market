@@ -3,7 +3,7 @@
 // The server binds the token to the current sign-in: «Hisobdan chiqish» (or an expired session) ends pushes to
 // this device without any extra call from the phone.
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
-type Shell = { pushToken?: () => string; pushStatus?: () => string; pushSignedIn?: (on: boolean) => void; pendingOrder?: () => string; acknowledgeOrder?: (id: string) => void };
+type Shell = { pushToken?: () => string; pushPreviousToken?: () => string; pushRegistered?: (token: string) => void; pushStatus?: () => string; pushSignedIn?: (on: boolean) => void; pendingOrder?: () => string; acknowledgeOrder?: (id: string) => void };
 const shell = () => (window as unknown as { FayzNative?: Shell }).FayzNative;
 
 export function pushStatus(): string { try { return shell()?.pushStatus?.() || 'unsupported'; } catch { return 'unsupported'; } }
@@ -17,7 +17,8 @@ export function registerNativePush(request: Request): () => void {
   const send = (token: string) => {
     if (stopped || !token || token === last) return;
     last = token;
-    void request('/admin/push-token', { method: 'POST', body: JSON.stringify({ token, platform: 'android' }) }).catch(() => { last = ''; });
+    const previousToken = shell()?.pushPreviousToken?.() || undefined;
+    void request('/admin/push-token', { method: 'POST', body: JSON.stringify({ token, platform: 'android', previousToken }) }).then(() => { if (!stopped) shell()?.pushRegistered?.(token); }).catch(() => { if (last === token) last = ''; });
   };
   const retry = () => { try { send(shell()?.pushToken?.() || ''); } catch { /* old shell */ } };
   retry();

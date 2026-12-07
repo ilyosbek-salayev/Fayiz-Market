@@ -20,6 +20,11 @@ compatibility_date = "2025-06-01"
 account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
 workers_dev = true
 preview_urls = false
+# Deploy gate (docs/DEPLOYMENT.md): typecheck + unit tests + migration safety check and apply BEFORE the upload.
+# If it fails, Wrangler stops and production keeps the previous Worker version.
+build = { command = "node scripts/deploy/predeploy.mjs" }
+# Runtime deployment identity for GET /health (no secrets).
+version_metadata = { binding = "CF_VERSION_METADATA" }
 
 [vars]
 ENVIRONMENT = "production"
@@ -52,6 +57,11 @@ name = "fayz-market-api"
 account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
 workers_dev = true
 preview_urls = false
+# Deploy gate (docs/DEPLOYMENT.md): typecheck + unit tests + migration safety check and apply BEFORE the upload.
+# If it fails, Wrangler stops and production keeps the previous Worker version.
+build = { command = "node scripts/deploy/predeploy.mjs" }
+# Runtime deployment identity for GET /health (no secrets).
+version_metadata = { binding = "CF_VERSION_METADATA" }
 
 [env.production.vars]
 ENVIRONMENT = "production"

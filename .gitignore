@@ -39,3 +39,7 @@ apps/desktop/release-audit-*/
 # Private local QA data: real-phone screenshots (names, phone numbers, GPS, sales), run state, resource logs.
 # Never commit; see docs/v1/QA_ANDROID.md
 .local-qa/
+
+# Owner-supplied Firebase configuration and server credentials (local only).
+/google-services.json
+/FayzMarket secrets/

@@ -1,0 +1,34 @@
+PASS realtime: dashboard WebSocket opens with the session token as subprotocol
+PASS realtime: an unknown session token is refused
+PASS sync: version + pending/unread counters from the server
+PASS realtime: a new order reaches every open dashboard of the account (both devices)
+INFO realtime latency (order created → dashboards signalled, local) — 4 ms
+PASS realtime: signals carry no customer data (dashboards fetch it with their own session)
+PASS sync: new order → version, pending and unread +1
+PASS badge: viewing the order on device A clears «unread» on device B; «pending» stays until confirmation
+PASS realtime: device B is told to refresh after device A viewed the order
+PASS badge: «unread» is per person — the manager has not seen the order yet
+PASS roles: a courier cannot mark shop orders and gets only courier counters
+PASS badge: confirming the order removes it from «pending»
+PASS notification: «Yangi buyurtma!» / «Fayz Market'ga yangi buyurtma kelib tushdi.», no customer data
+PASS push (mock FCM): new order goes to every staff device — two owner phones and the manager
+PASS push (mock FCM): token rotation cannot delete another principal device
+PASS push (mock FCM): authenticated token rotation retires the previous token
+PASS push (mock FCM): a courier never gets shop-order pushes
+PASS push (mock FCM): data message (app builds the lock-screen-safe notification), high priority, order id + notification id
+PASS push (mock FCM): each device gets the notification exactly once
+PASS push (mock FCM): a token FCM reported as unregistered is removed and not used again
+PASS push (mock FCM): after «Hisobdan chiqish» on phone B, phone B gets no more pushes; phone A still does
+PASS payment: a courier (403) and an anonymous caller (401) cannot confirm a payment
+PASS payment: two simultaneous «To‘lovni tasdiqlash» → paid once, one ledger row for the whole total
+PASS payment: pressing again is harmless (already paid, no second ledger row)
+PASS payment: confirming the payment does not change the order status (separate state)
+PASS payment: order history records the confirmation
+PASS payment: audit log keeps who confirmed and when
+PASS payment: the customer’s order view shows «paid» (server state)
+PASS payment: cannot confirm while the courier fee is still «Operator aniqlaydi» (total not final)
+PASS payment: partial payment then confirmation records only the exact remainder
+PASS payment: one terminal receipt cannot pay two orders; rejected batch leaves no ledger row
+PASS payment: cancelled order cannot be paid by confirmation
+
+PASS 31 · FAIL 0

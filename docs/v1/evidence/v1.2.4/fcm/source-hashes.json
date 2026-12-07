@@ -1,0 +1,78 @@
+[
+  {
+    "path": ".gitignore",
+    "sha256": "52c4cb1f913991242b3b31fd3d40eba82cb45d2260ef02b4202c93bc8e5ef79e"
+  },
+  {
+    "path": "apps/admin/src/push-register.test.ts",
+    "sha256": "e0cbc9efd829117cc48c1a84fba1676fef49aed5c28cc9dcf06a761dde27803f"
+  },
+  {
+    "path": "apps/admin/src/push-register.ts",
+    "sha256": "ab6291a352261f55f9db18db6b91c44c5f21c804dbb6f7126273eea76fd547e0"
+  },
+  {
+    "path": "apps/android/admin/build.gradle",
+    "sha256": "868febf00dc24014125fb4cee4ae54df4c033dbc33aa0fc9c8fb2afbc58f2c5d"
+  },
+  {
+    "path": "apps/android/admin/src/androidTest/java/uz/fayzmarket/app/FcmRotationInstrumentation.java",
+    "sha256": "dbceab5f4fdda8f71a6fa9b6e67367401e1da46176c48342d0ca6fa7cd77219b"
+  },
+  {
+    "path": "apps/android/admin/src/main/AndroidManifest.xml",
+    "sha256": "85481c9ed0962fcb64c469dad12a47d3a9adf965e82a80448a551c555190f949"
+  },
+  {
+    "path": "apps/android/admin/src/push/java/uz/fayzmarket/app/FcmService.java",
+    "sha256": "250570a970f8b7b98c529880bb54b2a194d2f8a9662c24a66d53b516100ff8c6"
+  },
+  {
+    "path": "apps/android/admin/src/push/java/uz/fayzmarket/app/Push.java",
+    "sha256": "f062605d67fa9039c9e8a2b3e688fc03f65b73f9183c15931699943c6eb9927d"
+  },
+  {
+    "path": "apps/android/customer/build.gradle",
+    "sha256": "1ef806303e0747c70056306cac47706fd7aeb2cd3001b1cc7b3e813606b6473e"
+  },
+  {
+    "path": "apps/android/customer/src/main/AndroidManifest.xml",
+    "sha256": "ab3d8ea0584576fa02d65514a73ec2268d03dc3348a5e1275a047d521b2d32d2"
+  },
+  {
+    "path": "apps/android/customer/src/nopush/java/uz/fayzmarket/app/Push.java",
+    "sha256": "daeb01ab8e08245560b5d74c42eeee3802788c5d2bbcd8e3a28657929d13041b"
+  },
+  {
+    "path": "apps/android/shared/java/uz/fayzmarket/app/MainActivity.java",
+    "sha256": "b603031000aa742f28da28533f91e123b2bcc5a8104afea5c9db9515ad62dbdf"
+  },
+  {
+    "path": "apps/api/src/push.ts",
+    "sha256": "bf8896351d070c2ba0509ddb43c3e2a95461dab3f2296ff412d985a48351b8e0"
+  },
+  {
+    "path": "apps/api/src/staff.ts",
+    "sha256": "2dd71c302a0d2f23ad6d4ebc397a8115934121fc911583d9a70d30f41ed1bae5"
+  },
+  {
+    "path": "apps/api/staging-config.test.ts",
+    "sha256": "e8225682d2e67a5670724bc2786a2dceb96cc670de58f77b188cf83607b40fb2"
+  },
+  {
+    "path": "apps/api/wrangler.staging.toml",
+    "sha256": "22e63c1a7f9988ebbd6a66b69ecda9b407972efa26ea7471e769d47eec03e7cc"
+  },
+  {
+    "path": "scripts/android-qa/fcm-staging.mjs",
+    "sha256": "e4553cd398617c08b2436eb49d3b9000567b00c9112407b6eee78012234c1558"
+  },
+  {
+    "path": "scripts/v1/staging-order.mjs",
+    "sha256": "5d8fb6fcc321e485e9ddd581d5ed8a5917e15540f499f86049f5b15d04b3740f"
+  },
+  {
+    "path": "scripts/v1/v124-verify.mjs",
+    "sha256": "9e6fe8b0f566ddb9bbac736c9190fd1eac9f66e99dc1468138492a775f8b07d6"
+  }
+]

@@ -1,5 +1,7 @@
 # V1.2.4 release manifest
 
+> 2026-12-04: These original production RC files remain unchanged. Separately built Firebase-configured **STAGING** APKs and hashes are documented in [V124_FCM_STAGING.md](V124_FCM_STAGING.md). Real FCM staging tests passed; no production deploy/build replacement is implied.
+
 2026-11-30 (Asia/Tashkent). Release candidate; production release is BLOCKED pending real FCM, physical acceptance and signing/distribution decisions.
 
 Base and remote main: `ff42ebf53c32266a6b4a2e0e7fdea7faad2c9585`; uncommitted work preserved, no commit or push. Android versionCode 11 supersedes remote versionCode 10.

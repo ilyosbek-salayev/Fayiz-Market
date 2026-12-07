@@ -1,5 +1,24 @@
 # V1.2.4 final completion report
 
+## FCM continuation — 2026-12-04
+
+**Staging FCM integration is verified; production release still requires owner acceptance/approval.** See [V124_FCM_STAGING.md](V124_FCM_STAGING.md) for the authoritative current FCM status, isolation proof, test APK hashes and exact Samsung A17 instructions. The November 30 report below describes the earlier RC and its original evidence; its missing-Firebase blocker has now been resolved for staging only.
+
+- Firebase Android/server project consistency PASS. Configuration files were found under the repository's actual directory names and excluded from Git; server credentials are only in the staging Worker secret. Bootstrap secret removed.
+- Actual staging D1/R2/DO bindings verified. Worker version d6c28602-c730-4040-aff4-abbc7837e816. No production resources or original production RC artifacts were changed; no Git push.
+- Real FCM staging/emulator checks: 24 PASS / 0 FAIL, including foreground, Home/background, simulated process death, provider acceptance plus native callback, one visible notification, private channel, cold tap routing, exact badge/realtime sync, and logout invalidation. These are Android 16 Google APIs emulator results, not Samsung A17 results.
+- Real Firebase token rotation instrumentation PASS: replacement/previous tokens persisted by onNewToken; next signed-in opening registers the new token and retires the old token. No immediate background server re-registration without a signed-in page is implemented; that gap remains a production requirements decision.
+- Current regression: typecheck PASS; unit 79/79 PASS; local API 31/31 PASS; Chrome/Electron 22/22 PASS; staging compilation/lint PASS. Production release URL remains locked even when a staging URL Gradle property is supplied.
+- Test APKs are non-debuggable version 1.2.4-staging/code11. Automated FCM runtime evidence used stagingDebug; exact owner APK and Samsung/One UI acceptance remain NOT TESTED. Same package IDs mean the staging apps do not install alongside production apps.
+- IAM policy enumeration was denied (403). Actual sending privilege and narrow OAuth scope were verified; absence of broader IAM grants could not be proven. Owner IAM review remains BLOCKED. Signing/distribution and explicit production approval remain open.
+
+
+Current commit: `main`, `ed839ca` (`update`). This FCM continuation is uncommitted; no commit or push was performed. Actual current modified paths: [FCM modified files](evidence/v1.2.4/fcm/modified-files.txt).
+
+## Historical RC report — 2026-11-30
+
+The following sections preserve the earlier checkpoint; current FCM and Git status above supersede its corresponding blockers and commit statements.
+
 2026-11-30, Asia/Tashkent. **Release readiness: BLOCKED**, not a production release approval.
 
 ## Completed and preserved

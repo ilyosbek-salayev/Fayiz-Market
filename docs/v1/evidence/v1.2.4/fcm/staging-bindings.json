@@ -1,0 +1,41 @@
+{
+  "worker": "fayz-market-api-staging",
+  "bindings": [
+    {
+      "name": "APP_ORIGIN",
+      "type": "plain_text"
+    },
+    {
+      "name": "DB",
+      "type": "d1",
+      "database_id": "fabbf03f-a391-44da-a77c-76b18657238c"
+    },
+    {
+      "name": "ENVIRONMENT",
+      "type": "plain_text"
+    },
+    {
+      "name": "FCM_SERVICE_ACCOUNT",
+      "type": "secret_text"
+    },
+    {
+      "name": "HUB",
+      "type": "durable_object_namespace",
+      "namespace_id": "604194dec38343df9b64ea54374480ae"
+    },
+    {
+      "name": "IMAGES",
+      "type": "r2_bucket",
+      "bucket_name": "fayz-market-images-staging"
+    },
+    {
+      "name": "PUBLIC_BASE_URL",
+      "type": "plain_text"
+    }
+  ],
+  "namespace": {
+    "id": "604194dec38343df9b64ea54374480ae",
+    "script": "fayz-market-api-staging",
+    "class": "OrderHub"
+  }
+}

@@ -28,6 +28,7 @@ function deployShape(config: ReturnType<typeof unstable_readConfig>) {
     kv_namespaces: config.kv_namespaces,
     durable_objects: config.durable_objects,
     triggers: config.triggers,
+    version_metadata: config.version_metadata,
   };
 }
 

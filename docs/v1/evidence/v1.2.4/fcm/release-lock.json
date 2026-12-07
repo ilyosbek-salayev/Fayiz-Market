@@ -1,0 +1,10 @@
+[
+  {
+    "app": "admin",
+    "production_release_url_locked_despite_override": true
+  },
+  {
+    "app": "customer",
+    "production_release_url_locked_despite_override": true
+  }
+]

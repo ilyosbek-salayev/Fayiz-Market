@@ -113,13 +113,19 @@ try {
   check(feed?.title === 'Yangi buyurtma!' && feed.body.startsWith("Fayz Market'ga yangi buyurtma kelib tushdi.") && !/Sinov|\+998|Chilonzor/.test(feed.title + feed.body), 'notification: «Yangi buyurtma!» / «Fayz Market\'ga yangi buyurtma kelib tushdi.», no customer data', JSON.stringify(feed));
   // ---------- push routing (MOCK FCM) ----------
   const reg = (who, token) => call('/admin/push-token', { method: 'POST', auth: who.auth, body: { token, platform: 'android' } });
-  await reg(ownerA, 'owner-phone-a-' + 'x'.repeat(30)); await reg(ownerB, 'owner-phone-b-' + 'x'.repeat(30));
+  const staleToken = 'stale-owner-a-' + 'x'.repeat(30);
+  await reg(ownerA, staleToken);
+  await call('/admin/push-token', { method: 'POST', auth: ownerA.auth, body: { token: 'owner-phone-a-' + 'x'.repeat(30), previousToken: staleToken, platform: 'android' } });
+  await reg(ownerB, 'owner-phone-b-' + 'x'.repeat(30));
   await reg(manager, 'manager-phone-' + 'x'.repeat(30)); await reg(courier, 'courier-phone-' + 'x'.repeat(30));
   await reg(manager, 'dead-manager-old-' + 'x'.repeat(30));
+  await call('/admin/push-token', { method: 'POST', auth: manager.auth, body: { token: 'manager-phone-' + 'x'.repeat(30), previousToken: 'owner-phone-a-' + 'x'.repeat(30), platform: 'android' } });
   fcm.length = 0; const o2 = await order();
   await waitFor(() => fcm.length >= 4, 6000); await pause(800);
   const to = fcm.map(m => m.token.split('-').slice(0, 3).join('-'));
   check(to.includes('owner-phone-a') && to.includes('owner-phone-b') && to.some(t => t.startsWith('manager-phone')), 'push (mock FCM): new order goes to every staff device — two owner phones and the manager', JSON.stringify(to));
+  check(fcm.some(m => m.token === 'owner-phone-a-' + 'x'.repeat(30)), 'push (mock FCM): token rotation cannot delete another principal device');
+  check(!fcm.some(m => m.token === staleToken), 'push (mock FCM): authenticated token rotation retires the previous token');
   check(!fcm.some(m => m.token.startsWith('courier-')), 'push (mock FCM): a courier never gets shop-order pushes');
   const msg = fcm.find(m => m.token.startsWith('owner-phone-a'));
   check(!!msg && !msg.notification && msg.data?.kind === 'new_order' && msg.data?.orderId === String(o2.id) && /^\d+$/.test(msg.data?.notificationId || '') && msg.android?.priority === 'high', 'push (mock FCM): data message (app builds the lock-screen-safe notification), high priority, order id + notification id', JSON.stringify(msg));

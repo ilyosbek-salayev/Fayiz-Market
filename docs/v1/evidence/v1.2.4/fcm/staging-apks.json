@@ -1,0 +1,72 @@
+[
+  {
+    "file": "dist/apk/v1.2.4-staging/fayz-market-admin-staging.apk",
+    "bytes": 3126370,
+    "sha256": "35b80f04f3a68e97fdc38660c5a6d844f585a6293a74d6d7fe9a9a0450418cd8",
+    "packageId": "uz.fayzmarket.admin",
+    "versionCode": 11,
+    "versionName": "1.2.4-staging",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-CPHcTcvJ.css",
+      "index-jMusDma2.js",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  },
+  {
+    "file": "dist/apk/v1.2.4-staging/fayz-market-customer-staging.apk",
+    "bytes": 1043142,
+    "sha256": "80210501b0dfd386f4938a5fe10749ef9f89083681aadf1e11adadb0a0fe78e7",
+    "packageId": "uz.fayzmarket.customer",
+    "versionCode": 11,
+    "versionName": "1.2.4-staging",
+    "minSdk": 23,
+    "targetSdk": 28,
+    "architecture": "none (Java/WebView only — runs on every ABI)",
+    "signing": {
+      "verified": true,
+      "schemes": [
+        "v1",
+        "v2"
+      ],
+      "dn": "C=US, O=Android, CN=Android Debug",
+      "certSha256": "93f0f84579729ab0348d6910253a85281326811b66c7ad98f788e0a5c2f89851"
+    },
+    "bundledWebAssets": [
+      "index-Cu6rz3Cz.js",
+      "index-FQL8ThuZ.css",
+      "logo-dark-CEQCOdyE.webp",
+      "logo-light-DyUyFmim.webp",
+      "maplibre-gl-AgMWWGR8.css",
+      "maplibre-gl-CL_19ex-.js",
+      "maplibre-gl-worker-1K9-aB_Z.js",
+      "mark-dark-BD0r5ltP.webp",
+      "mark-light-BtUb2fYW.webp",
+      "onest-cyrillic-B4DTQzs9.woff2",
+      "onest-cyrillic-ext-D3MbBdlY.woff2",
+      "onest-latin-BXvespbm.woff2",
+      "onest-latin-ext-BB1CCQzJ.woff2"
+    ]
+  }
+]

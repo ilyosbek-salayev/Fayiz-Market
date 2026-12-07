@@ -1,0 +1,15 @@
+{
+  "//": "SHA-256 of every migration already applied to production. Never edit an applied migration: add a new file and a new entry (docs/DATABASE_POLICY.md).",
+  "migrations": {
+    "0001_initial.sql": "0f6f8074e81c45b07ac6ed8f555ab994b4b0443d3ba2d3bd1695057a5235e2af",
+    "0002_invariants.sql": "51ac365849d1aef992ac14c242845e673406ebbc23ccf15293a31121da334742",
+    "0003_security.sql": "2404125046b877fcba8800beb96a3b08e1bac7fd7a0d15af12522707b67648e4",
+    "0004_home_banner.sql": "5bce082fb003d2ffbb15b4bdbcd348fae5d56c1c88aa59a27839e593eafa01aa",
+    "0005_expansion.sql": "2d360dac2b3eec5843bc7ef5373bf83f4a3b9fb51fea706e016fa11e5b288142",
+    "0006_email.sql": "23543ac3188afbdf629577e4d54a2da1f39b02b3c7b054af0655067487c6c797",
+    "0007_v1_storefront.sql": "d9d9613420e4a1947f05d736529e7feaf18760a8ce18ed2e1e63b17b94833e25",
+    "0008_phone_login_delivery_fee.sql": "ba58798c1f2f62dd89d3b9a8f9e60dab2bc9827b02e4ac157d145b732f3d66e0",
+    "0009_variants_checkout.sql": "c68d06825e4f4f6f3e8ae6a78ce1e876734e0fdab9483d234368c11ed48b5496",
+    "0010_realtime_push_reads.sql": "9183b2fce66311253e6653ff4b14571afbe2ddcaedcea087b4dc3f9157e19685"
+  }
+}

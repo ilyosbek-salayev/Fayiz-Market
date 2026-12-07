@@ -1,0 +1,13 @@
+
+> fayz-market@1.2.4 test
+> vitest run
+
+
+ RUN  v5.1.1 /Users/ilyosbek/Documents/GitHub/Fayiz-Market
+
+
+ Test Files  12 passed (12)
+      Tests  79 passed (79)
+   Start at  19:19:53
+   Duration  452ms (import 65%, tests 17%, transform 16%, worker 2%)
+

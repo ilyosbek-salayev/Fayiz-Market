@@ -1,5 +1,7 @@
 # V1.2.4 owner acceptance — 2026-11-30 (Asia/Tashkent)
 
+> Updated 2026-12-04: Firebase files and isolated staging are now configured. Use [V124_FCM_STAGING.md](V124_FCM_STAGING.md) for current APKs and exact A17 FCM steps. The configuration request below is historical; the physical acceptance gates remain open.
+
 These are pending manual gates, not executed PASS claims. Use synthetic accounts/orders only on isolated staging. Production deployment and financial writes remain unauthorized.
 
 ## Configuration needed

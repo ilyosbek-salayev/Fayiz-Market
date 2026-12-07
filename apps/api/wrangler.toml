@@ -33,6 +33,10 @@ name = "fayz-market-api"
 account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
 workers_dev = true
 preview_urls = false
+# Runtime deployment identity for GET /health (no secrets).
+version_metadata = { binding = "CF_VERSION_METADATA" }
+# Deploy gate: typecheck + unit tests + migration safety/apply before any upload (scripts/deploy/predeploy.mjs).
+build = { command = "node ../../scripts/deploy/predeploy.mjs" }
 
 [env.production.vars]
 # Disables every development-only shortcut (OTP echo) regardless of other variables.

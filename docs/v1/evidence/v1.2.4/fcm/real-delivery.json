@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-04",
+  "environment": "isolated staging",
+  "device": "Android 16 ARM64 Google APIs emulator; NOT Samsung A17",
+  "results": [
+    {
+      "status": "PASS",
+      "name": "unauthenticated token registration rejected"
+    },
+    {
+      "status": "PASS",
+      "name": "only one explicitly authorized emulator token is registered in isolated staging"
+    },
+    {
+      "status": "PASS",
+      "name": "authenticated staging Durable Object WebSocket connected"
+    },
+    {
+      "status": "PASS",
+      "name": "foreground: real Firebase onMessageReceived callback observed on Android 16 emulator"
+    },
+    {
+      "status": "PASS",
+      "name": "foreground: provider accepted exactly one send to the authorized device"
+    },
+    {
+      "status": "PASS",
+      "name": "foreground: exactly one visible notification, no live/FCM duplicate"
+    },
+    {
+      "status": "PASS",
+      "name": "foreground: operations channel with private lock-screen visibility"
+    },
+    {
+      "status": "PASS",
+      "name": "new order emits realtime sync to second authenticated session"
+    },
+    {
+      "status": "PASS",
+      "name": "foreground order data reconciles without navigation"
+    },
+    {
+      "status": "PASS",
+      "name": "native dashboard badge equals authenticated server pending count"
+    },
+    {
+      "status": "PASS",
+      "name": "Home/background: real Firebase onMessageReceived callback observed on Android 16 emulator"
+    },
+    {
+      "status": "PASS",
+      "name": "Home/background: provider accepted exactly one send to the authorized device"
+    },
+    {
+      "status": "PASS",
+      "name": "Home/background: exactly one visible notification, no live/FCM duplicate"
+    },
+    {
+      "status": "PASS",
+      "name": "Home/background: operations channel with private lock-screen visibility"
+    },
+    {
+      "status": "PASS",
+      "name": "process-death precondition: debug app process terminated by its own UID (package not force-stopped)"
+    },
+    {
+      "status": "PASS",
+      "name": "simulated background process death: real Firebase onMessageReceived callback observed on Android 16 emulator"
+    },
+    {
+      "status": "PASS",
+      "name": "simulated background process death: provider accepted exactly one send to the authorized device"
+    },
+    {
+      "status": "PASS",
+      "name": "simulated background process death: exactly one visible notification, no live/FCM duplicate"
+    },
+    {
+      "status": "PASS",
+      "name": "simulated background process death: operations channel with private lock-screen visibility"
+    },
+    {
+      "status": "PASS",
+      "name": "notification tapped through Android accessibility UI"
+    },
+    {
+      "status": "PASS",
+      "name": "cold notification deep link opens the exact order after authentication"
+    },
+    {
+      "status": "PASS",
+      "name": "explicit app logout returns to sign-in"
+    },
+    {
+      "status": "PASS",
+      "name": "logout removes the registered token server-side"
+    },
+    {
+      "status": "PASS",
+      "name": "after logout: no provider send and no device notification"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — server checks. Isolated local Worker; push = MOCK FCM (not real Firebase).
-2026-11-29T19:46:43.813Z
+2026-12-04T14:25:36.622Z
 PASS realtime: dashboard WebSocket opens with the session token as subprotocol
 PASS realtime: an unknown session token is refused
 PASS sync: version + pending/unread counters from the server
@@ -14,6 +14,8 @@ PASS roles: a courier cannot mark shop orders and gets only courier counters
 PASS badge: confirming the order removes it from «pending»
 PASS notification: «Yangi buyurtma!» / «Fayz Market'ga yangi buyurtma kelib tushdi.», no customer data
 PASS push (mock FCM): new order goes to every staff device — two owner phones and the manager
+PASS push (mock FCM): token rotation cannot delete another principal device
+PASS push (mock FCM): authenticated token rotation retires the previous token
 PASS push (mock FCM): a courier never gets shop-order pushes
 PASS push (mock FCM): data message (app builds the lock-screen-safe notification), high priority, order id + notification id
 PASS push (mock FCM): each device gets the notification exactly once
@@ -31,4 +33,4 @@ PASS payment: partial payment then confirmation records only the exact remainder
 PASS payment: one terminal receipt cannot pay two orders; rejected batch leaves no ledger row
 PASS payment: cancelled order cannot be paid by confirmation
 
-PASS 29 · FAIL 0
+PASS 31 · FAIL 0

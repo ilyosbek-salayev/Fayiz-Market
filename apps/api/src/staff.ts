@@ -233,11 +233,14 @@ export function registerStaff(app: App) {
   });
   app.post('/admin/push-token', async c => {
     const me = c.get('admin');
-    const { token, platform } = await parse(c, z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'desktop']) }));
+    const { token, platform, previousToken } = await parse(c, z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'desktop']), previousToken: z.string().min(20).max(4096).optional() }));
     const audience = me.role === 'courier' ? 'courier' : 'staff';
     // Bound to this sign-in: signing out (or the session expiring) stops pushes to this device.
     const session = await sha256(c.req.header('Authorization')!.slice(7));
-    await c.env.DB.prepare('INSERT INTO push_tokens(token,platform,audience,principal_id,session_hash) VALUES(?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET audience=excluded.audience,principal_id=excluded.principal_id,session_hash=excluded.session_hash,last_seen_at=CURRENT_TIMESTAMP,failures=0').bind(token, platform, audience, me.id, session).run();
+    await c.env.DB.batch([
+      c.env.DB.prepare('INSERT INTO push_tokens(token,platform,audience,principal_id,session_hash) VALUES(?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET platform=excluded.platform,audience=excluded.audience,principal_id=excluded.principal_id,session_hash=excluded.session_hash,last_seen_at=CURRENT_TIMESTAMP,failures=0').bind(token, platform, audience, me.id, session),
+      ...(previousToken && previousToken !== token ? [c.env.DB.prepare("DELETE FROM push_tokens WHERE token=? AND principal_id=? AND audience IN ('staff','courier')").bind(previousToken, me.id)] : []),
+    ]);
     return c.json({ ok: true });
   });
 

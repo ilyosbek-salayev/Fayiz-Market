@@ -16,7 +16,13 @@ public final class FcmService extends FirebaseMessagingService {
     // A queued provider message can arrive after an offline logout. Suppress it locally as well.
     if (!getSharedPreferences("fayz_push", MODE_PRIVATE).getBoolean("signed_in", false)) return;
     Map<String, String> data = message.getData();
+    // Same Firebase app/package may be used by the separately labelled staging APK.
+    // Never display a queued message from the other backend after changing builds.
+    int sourceId = getResources().getIdentifier("default_api_url", "string", getPackageName());
+    if (sourceId == 0 || !getString(sourceId).replaceAll("/+$", "").equals(data.get("source"))) return;
     String id = data.get("notificationId");
+    if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+      android.util.Log.i("FayzFcm", "received notice=" + (id != null && id.matches("\\d{1,12}") ? id : "unknown"));
     String title = data.get("title"), body = data.get("body");
     if (title == null || title.isEmpty()) return;
     String key = id != null && id.matches("\\d{1,12}") ? "n" + id : "p" + message.getMessageId();

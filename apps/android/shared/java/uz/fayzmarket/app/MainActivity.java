@@ -286,6 +286,8 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void biometricDisable() { biometrics.disable(); }
     // 1.2.4: push + notification health for the «Bildirishnomalar» panel.
     @JavascriptInterface public String pushToken() { return Push.token(MainActivity.this); }
+    @JavascriptInterface public String pushPreviousToken() { return Push.previousToken(MainActivity.this); }
+    @JavascriptInterface public void pushRegistered(String token) { if (token != null) Push.registered(MainActivity.this, token); }
     @JavascriptInterface public String pendingOrder() { return pendingOrderId == null ? "" : pendingOrderId; }
     @JavascriptInterface public void acknowledgeOrder(String id) { if (id != null && id.equals(pendingOrderId)) pendingOrderId = null; }
     @JavascriptInterface public void pushSignedIn(boolean on) {

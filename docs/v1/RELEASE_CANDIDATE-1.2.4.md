@@ -1,5 +1,7 @@
 # Fayz Market 1.2.4 release candidate
 
+> 2026-12-04: See [V124_FCM_STAGING.md](V124_FCM_STAGING.md) for completed staging FCM integration and current remaining gates. Earlier missing-credential statements below are historical.
+
 > November 30 continuation: see `RELEASE_MANIFEST-1.2.4.md` and `V124_OWNER_ACCEPTANCE.md` for current artifacts, backup and outstanding gates. The November 28 narrative below is historical; current verification is in `evidence/v1.2.4/final/`.
 
 2026-11-28 (Asia/Tashkent). Base: `main`, `ff42ebf53c32266a6b4a2e0e7fdea7faad2c9585`, plus the working-tree changes inventoried in the release manifest. No push or production deployment was performed.

@@ -31,12 +31,20 @@ final class Push {
       });
     } catch (RuntimeException ignored) { /* Play services missing or Firebase not initialised: stay on the live connection */ }
   }
+  static String previousToken(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("previous_token", ""); }
+  static void registered(Context ctx, String token) {
+    if (token.equals(token(ctx))) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("previous_token").apply();
+  }
   static void detach() { listener = null; }
 
   /** New or rotated token (FcmService.onNewToken or the first getToken). */
   static void saved(Context ctx, String token) {
     if (token == null || token.isEmpty()) return;
-    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TOKEN, token).apply();
+    android.content.SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    String old = prefs.getString(TOKEN, "");
+    android.content.SharedPreferences.Editor edit = prefs.edit().putString(TOKEN, token);
+    if (!old.isEmpty() && !old.equals(token) && !prefs.contains("previous_token")) edit.putString("previous_token", old);
+    edit.apply();
     Listener l = listener; if (l != null) l.onToken(token);
   }
 }

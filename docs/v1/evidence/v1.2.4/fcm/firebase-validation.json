@@ -1,0 +1,11 @@
+{
+  "oauth": true,
+  "validation": {
+    "http": 400,
+    "status": "INVALID_ARGUMENT",
+    "reasons": [
+      "INVALID_ARGUMENT"
+    ]
+  },
+  "iamReadHttp": 403
+}
