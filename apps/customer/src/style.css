@@ -382,3 +382,15 @@
 .route-off { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2, #f3f3ee); }
 .route-off p { margin: 0; }
 .discount-badge::before { display: none; }
+
+/* Profil → Biz haqimizda */
+.about-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: grid; align-content: start; gap: 14px; padding: 16px var(--gutter) calc(24px + env(safe-area-inset-bottom)); }
+.about-hero { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 8px 0 4px; }
+.about-hero .t-h1 { margin: 4px 0 0; }
+.about-text { white-space: pre-line; margin: 0; overflow-wrap: anywhere; }
+.about-social { min-height: 56px; }
+.about-social .t-caption { overflow-wrap: anywhere; }
+.about-social-icon { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft, var(--surface-2)); color: var(--text); }
+.about-social[data-platform="telegram"] .about-social-icon { color: #229ED9; }
+.about-social[data-platform="instagram"] .about-social-icon { color: #D62976; }
+.about-screen a.info-row, .about-screen a.info-row span { text-decoration: none; color: inherit; }

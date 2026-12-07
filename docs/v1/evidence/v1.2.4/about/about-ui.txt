@@ -1,0 +1,17 @@
+About us UI — headless Chrome, isolated local Worker, native bridge mocked.
+2026-12-07T12:44:05.786Z
+PASS admin: «Biz haqimizda» panel in Sozlamalar
+PASS admin: invalid Instagram URL rejected with a clear message
+PASS admin: owner saves company text, phone, Telegram, Instagram, disabled TikTok
+PASS admin: saved to the database (3 links, TikTok inactive)
+PASS customer: Profil shows «Biz haqimizda»
+PASS customer: company text, phone, Telegram, Instagram shown
+PASS customer: disabled TikTok not shown
+PASS customer: empty website/hours/address rows not rendered
+PASS customer: Telegram/Instagram open via native openExternal (app or browser)
+PASS customer: phone row uses tel: (system dialer)
+PASS customer: no horizontal overflow at 384 px
+PASS customer: new Telegram URL after foreground sync
+PASS customer offline: cached About stays with an offline notice
+
+PASS 13 · FAIL 0

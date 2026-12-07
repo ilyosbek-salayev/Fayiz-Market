@@ -6,6 +6,7 @@ import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
 import { BannerCarousel, paymentMethodNames, paymentStatusBadge, paymentStatusNames, type PaymentOption } from '../../../packages/ui/src/storefront';
 import { LocationStrip, StoreScreen, useStorefront, useUserLocation, type UserLocation } from './storefront';
+import { AboutScreen, hasAbout } from './about';
 import { formatDateTime, friendlyError, isNetworkFailure, nativeDebug, nativeReload, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { EmptyState, Field, ProductCard, ProductImage, ProductSkeleton, SectionHeader, Sheet, Toast, revealOnFocus } from './components';
 import { AuthSheet, ConfirmDelivery, LinkPhoneSheet, PhoneLoginSheet, ReviewSheet, TrackingSheet, startTelegram, takeTelegramResult, type AuthConfig, type Customer, type OrderView } from './account';
@@ -95,7 +96,12 @@ function App() {
   const { storefront } = useStorefront(api);
   const brand = useBrand(storefront?.brand);
   const [userLocation,setUserLocation] = useUserLocation();
-  const locating = false; const [storeOpen,setStoreOpen] = useState(false);
+  const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false);
+  const [online,setOnline] = useState(() => navigator.onLine);
+  useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online',on); window.addEventListener('offline',off); return () => { window.removeEventListener('online',on); window.removeEventListener('offline',off); }; },[]);
+  // Server default theme applies only until the customer picks a theme themselves.
+  useEffect(() => { const d = storefront?.theme?.default; if(d && themes[d] && localStorage.getItem('fayz_theme_chosen')!=='1') setTheme(d); },[storefront?.theme?.default]);
+  const maintenance = storefront?.maintenance?.enabled ? (storefront.maintenance.message || 'Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.') : '';
   const [fulfillment,setFulfillment] = useState<'delivery'|'pickup'>('delivery');
   const [paymentMethod,setPaymentMethod] = useState('cash');
   const [paying,setPaying] = useState(0); const [quickLogin,setQuickLogin] = useState(false);
@@ -221,6 +227,7 @@ function App() {
     setAttempted(true);
     if(nameInvalid || phoneInvalid || addressInvalid) { setCheckoutError(pickup ? PICKUP_RULES : CHECKOUT_RULES); return; }
     if(!cartItems.length) return;
+    if(maintenance) { setCheckoutError(maintenance); return; }
     setSubmitting(true); setCheckoutError('');
     try {
       const slugs=[...new Set(cartItems.map(x => x.product.slug))];
@@ -297,6 +304,8 @@ function App() {
     screen = <ProductDetail api={api} product={selected} inCart={inCartOf} cartQty={key => cart[key]||0} onAdd={(p,v) => addToCart(p,v)} onBack={() => setSelected(null)} onShare={share} onOpen={openProduct} onQuickAdd={p => addToCart(p)} />;
   } else if (tab==='home') {
     screen = <div className="screen">
+      {maintenance && <div className="banner banner-warning" role="status"><Icon name="alert" size={20} /><div>{maintenance}</div></div>}
+      {storefront?.texts?.home_notice && <div className="banner banner-info" role="status"><Icon name="bell" size={20} /><div>{storefront.texts.home_notice}</div></div>}
       {awaiting.map(order => <ConfirmDelivery key={order.id} compact busy={orderBusy===order.id} onConfirm={() => confirmOrder(order)} onDispute={reason => disputeOrder(order,reason)} />)}
       <div className="home-top">
         <button className="search-trigger" onClick={openSearch}><Icon name="search" size={20} /><span>Mahsulot qidirish</span></button>
@@ -389,7 +398,8 @@ function App() {
           : <div className="loc-choice"><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'profile',locate:true})}><Icon name="target" size={20} />Joylashuvimni aniqlash (GPS)</button><button className="btn btn-quiet btn-block loc-btn" onClick={() => setAddressSheet({for:'profile'})}><Icon name="map" size={20} />Xaritada tanlash yoki yozish</button></div>}
           {addresses.list.length>1 && <span className="field-hint">Saqlangan manzillar: {addresses.list.length} ta — «Oʻzgartirish» orqali tanlang</span>}</div>
       </div></section>
-      <section className="panel"><SectionHeader title="Koʻrinish" /><div className="themes" role="radiogroup" aria-label="Rang mavzusi">{Object.entries(themes).map(([key,t]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => setTheme(key)}><span className="swatch" style={{background:`linear-gradient(135deg, ${t.swatch[0]} 0 50%, ${t.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{t.label}</span></button>)}</div></section>
+      <section className="panel"><SectionHeader title="Koʻrinish" /><div className="themes" role="radiogroup" aria-label="Rang mavzusi">{Object.entries(themes).map(([key,t]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${t.swatch[0]} 0 50%, ${t.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{t.label}</span></button>)}</div></section>
+      {hasAbout(storefront?.about) && <section className="panel"><div className="info-rows"><button className="info-row as-btn" onClick={() => setAboutOpen(true)}><Icon name="store" size={20} /><div><span>Biz haqimizda</span><span className="t-caption">Kompaniya, ijtimoiy tarmoqlar, aloqa</span></div><Icon name="chevron" size={18} /></button></div></section>}
       <section className="panel"><SectionHeader title="Doʻkon bilan aloqa" /><div className="info-rows">{storefront?.store.configured && <button className="info-row as-btn" onClick={() => setStoreOpen(true)}><Icon name="store" size={20} /><div><span className="t-caption">Doʻkon manzili</span><span>{storefront.store.address||storefront.store.name}</span></div><Icon name="chevron" size={18} /></button>}<div className="info-row"><Icon name="phone" size={20} /><div><span className="t-caption">Telefon</span><span className="num">{settings.contact_phone||'Aloqa raqami kiritilmagan'}</span></div></div>{settings.delivery_info && <div className="info-row"><Icon name="truck" size={20} /><div><span className="t-caption">Yetkazib berish</span><span>{settings.delivery_info}</span></div></div>}</div></section>
       {debug && <section className="panel"><SectionHeader title="Texnik sozlamalar" /><p className="t-caption panel-note">Faqat sinov (debug) ilovasida koʻrinadi.</p><div className="info-rows"><button className="info-row as-btn" onClick={openApiSettings}><Icon name="server" size={20} /><div><span>Server (API) manzili</span><span className="t-caption">Server manzilini oʻzgartirish</span></div><Icon name="chevron" size={18} /></button><button className="info-row as-btn" onClick={nativeReload}><Icon name="refresh" size={20} /><div><span>Ilovani qayta yuklash</span><span className="t-caption">Serverdan maʼlumotlarni qaytadan olish</span></div><Icon name="chevron" size={18} /></button></div></section>}
       <p className="t-caption app-version">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION}</p>
@@ -428,6 +438,7 @@ function App() {
       </div>
       <div className="form-stack"><h3 className="t-h2">Qabul qiluvchi</h3>{profileFields(true,!pickup)}<Field label="Izoh" hint="Ixtiyoriy: qulay vaqt va boshqalar"><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
     </Sheet>}
+    {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
     {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? 'Sizning joylashuvingiz' : addressSheet.for==='checkout' ? 'Yetkazish manzili' : 'Manzilim'} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} />}
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}

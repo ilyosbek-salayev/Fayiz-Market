@@ -6,6 +6,7 @@ import { BUILT_IN, type Brand } from './brand';
 
 export type Banner = { id: number; title: string; subtitle: string; ctaLabel: string; ctaTarget: string; imageUrl: string; tone: 'accent' | 'dark' | 'light'; active?: boolean; position?: number };
 export type PaymentOption = { method: 'cash' | 'card_terminal' | 'bank_transfer' | 'payme' | 'click'; label: string; online: boolean };
+import type { About } from './social';
 export type Storefront = {
   brand: Brand;
   store: { name: string; address: string; lat: number | null; lng: number | null; configured: boolean; phone: string };
@@ -13,6 +14,13 @@ export type Storefront = {
   defaultBanner: { title: string; subtitle: string };
   checkout: { fulfillment: ('delivery' | 'pickup')[]; payments: PaymentOption[]; bankTransferDetails: string; pickupAddress: string; deliveryFee?: number; deliveryFreeFrom?: number; /** 1.2.2+: 'quote' = no tariff yet, staff confirm the fee */ deliveryFeeMode?: 'fixed' | 'free' | 'quote' };
   routing: { available: boolean };
+  // 1.2.4 server-driven fields — optional: a cached copy from an older server has none of them.
+  revision?: string;
+  features?: Record<string, boolean>;
+  maintenance?: { enabled: boolean; message: string };
+  theme?: { default: string };
+  texts?: Record<string, string>;
+  about?: About;
 };
 
 /** Storefront derived from GET /settings — used when the server predates GET /storefront. */

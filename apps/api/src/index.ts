@@ -17,6 +17,7 @@ import { isOwnImageUrl } from './lib';
 import { OrderHub, publishSync, realtimeUpgrade } from './realtime';
 import { registerSync } from './sync';
 import { registerHealth } from './health';
+import { registerAbout } from './about';
 
 export { OrderHub };
 
@@ -441,6 +442,7 @@ registerDelivery(app);
 registerStaff(app);
 registerSync(app);
 registerStorefront(app);
+registerAbout(app);
 registerPayments(app);
 
 export default app;

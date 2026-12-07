@@ -1,0 +1,30 @@
+Fayz Market 1.2.4 — About us + remote config. Isolated local Worker.
+2026-12-07T12:41:26.780Z
+PASS fresh store: about has no placeholder fields or links
+PASS safe defaults: theme yellow, maintenance off, features {}
+PASS ETag + If-None-Match → 304 when unchanged
+PASS GET /admin/about without session → 401
+PASS PUT /admin/about without session → 401
+PASS manager cannot edit About (owner only) → 403
+PASS courier cannot edit About → 403
+PASS manager can read the About editor
+PASS rejected: http Telegram link
+PASS rejected: Telegram link on a foreign host
+PASS rejected: javascript: URL
+PASS rejected: Instagram link without a page
+PASS rejected: website on an IP address
+PASS rejected: malformed phone
+PASS rejected: logo not from our image store
+PASS rejected: more than 20 links
+PASS owner adds company card + 3 links (phone normalized)
+PASS saving About changes revision + ETag (old ETag → 200 with new body)
+PASS customer sees only active links, in order (disabled TikTok hidden)
+PASS customer sees filled fields; empty logo omitted
+PASS owner edits: reorder, change Telegram URL, disable Instagram, enable TikTok
+PASS customer gets the new order/URL without a new build
+PASS owner deletes a link
+PASS About changes are audited
+PASS public /settings carries only public About data
+PASS regression: owner session still valid after About saves
+
+PASS 26 · FAIL 0

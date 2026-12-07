@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
 import { paymentMethodNames, paymentStatusBadge, paymentStatusNames } from '../../../packages/ui/src/storefront';
 import { NumberInput } from '../../../packages/ui/src/NumberInput';
+import { AboutPanel } from './about-admin';
 import { BannersView, BrandPanel, OrderPayment, PaymentSettingsPanel, StorePanel, ThemePanel, useAdminTheme, type PaymentRow } from './storefront-admin';
 import { NETWORK_MESSAGE, formatDateTime, formatDay, friendlyError, nativeDebug, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { ConfirmDialog, EmptyState, Field, IconAction, MetricCard, Modal, Panel, Thumb, Toggle } from './components';
@@ -43,7 +44,7 @@ const views: [View, string, IconName, string][] = [
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
   ['banners', 'Bannerlar', 'image', 'Bosh sahifadagi reklama va eʼlonlar'],
   ['reviews', 'Sharhlar', 'star', 'Mijoz baholari va moderatsiya'],
-  ['settings', 'Sozlamalar', 'settings', 'Brend, doʻkon, toʻlov, xodimlar'],
+  ['settings', 'Sozlamalar', 'settings', 'Brend, biz haqimizda, doʻkon, toʻlov, xodimlar'],
   ['integrations', 'Integratsiyalar', 'plug', 'Toʻlov, xarita, SMS, Telegram, push'],
 ];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
@@ -331,6 +332,7 @@ function App() {
         {view === 'settings' && (error && loaded !== 'settings' ? <Panel><EmptyState icon={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} title="Sozlamalar yuklanmadi" text={error} action={retry} /></Panel> : <div className="settings">
           {role !== 'owner' && <div className="banner banner-info"><Icon name="alert" size={20} /><div>Sozlamalarni faqat doʻkon egasi (super admin) oʻzgartira oladi.</div></div>}
           <BrandPanel request={request} upload={upload} canEdit={role === 'owner'} onSaved={() => void loadPublic()} />
+          <AboutPanel request={request} upload={upload} canEdit={role === 'owner'} />
           <StorePanel request={request} canEdit={role === 'owner'} mapsKey={mapsKey || undefined} settings={publicSettings} onSaved={() => void loadPublic()} />
           <PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
           <form className="settings-form" onSubmit={e => { e.preventDefault(); execute(() => request('/admin/settings', { method: 'PUT', body: JSON.stringify({ contact_phone: settings.contact_phone, delivery_info: settings.delivery_info }) })); }}>

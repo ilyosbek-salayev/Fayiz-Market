@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { App, Bindings } from './lib';
 import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, sha256, staffOnly, storeLocation } from './lib';
 import { checkoutOptions } from './payments';
+import { aboutPublicView } from './about';
 import { computeRoute, routingProvider } from './routing';
 
 const LOGO_MAX_BYTES = 1_000_000;
@@ -41,6 +42,11 @@ async function storefrontPayload(env: Bindings) {
     // Added in 1.2.4 (older apps ignore unknown fields). Data only — never executable code.
     features: featureFlags(s),
     maintenance: { enabled: s.maintenance_mode === '1' || s.maintenance_mode === 'true', message: s.maintenance_message || '' },
+    // Default colour theme for customers who never picked one (a theme name the apps know; anything else is ignored).
+    theme: { default: ['yellow', 'green', 'blue', 'black'].includes(s.theme_default) ? s.theme_default : 'yellow' },
+    // Server-managed short texts: settings rows named `text_<key>` (plain text, rendered escaped).
+    texts: Object.fromEntries(Object.entries(s).filter(([k, v]) => k.startsWith('text_') && v).map(([k, v]) => [k.slice(5), v.slice(0, 500)])),
+    about: aboutPublicView(s),
   };
 }
 

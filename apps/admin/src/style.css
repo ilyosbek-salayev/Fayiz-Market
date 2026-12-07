@@ -460,3 +460,23 @@ tr.unseen td, .m-card.unseen .m-card-row strong { font-weight: 700; }
 .pay-confirm { display: grid; gap: 8px; margin: 12px 0; }
 .pay-confirm .link-btn { justify-self: start; }
 @media (prefers-reduced-motion: no-preference) { .count-badge.unread { animation: badge-in .25s ease-out; } @keyframes badge-in { from { transform: scale(.6); } to { transform: none; } } }
+
+/* Sozlamalar → Biz haqimizda */
+.about-logo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.about-logo-preview { border-radius: 14px; object-fit: contain; background: var(--surface-2); }
+.about-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.about-link { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.about-link.is-off { opacity: .6; }
+.about-link-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--text); }
+.about-link-fields { display: grid; gap: 8px; min-width: 0; }
+.about-link-row { display: grid; grid-template-columns: minmax(120px, 160px) 1fr; gap: 8px; }
+.about-link-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.about-link-actions .icon-btn { min-width: 44px; min-height: 44px; }
+.about-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.rot-up { transform: rotate(-90deg); }
+.rot-down { transform: rotate(90deg); }
+@media (max-width: 640px) {
+  .about-link { grid-template-columns: 40px 1fr; }
+  .about-link-actions { grid-column: 1 / -1; justify-content: space-between; }
+  .about-link-row { grid-template-columns: 1fr; }
+}
