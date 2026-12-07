@@ -19,8 +19,8 @@ git-ignored `.local-qa/`.
 | Manual gated deploy | PASS | Worker version `f2c21419` (11:56:04Z) |
 | Workers Builds auto-deploy from push | PASS | `aa33858` → version `7155697e-ebc5-48ba-909f-aa5f7d2aa83e` (11:57:30Z), `/health` commit = aa33858… |
 | GitHub Actions | PASS | run 47815041668: `verify` success, `production-verify` success |
+| Owner sign-in + orders on the real phone | PASS (owner-reported) | new owner session 12:13Z, first `order_views` row in production D1 |
 | Production read-only verify | PASS | health/schema/status/storefront ETag 304 (5/5) + contract smoke 16/16 |
 
-NOT verified: owner sign-in on the real phone (no credentials used — production login was not exercised by the
-agent); Android/desktop UI and emulator suites (no native change in this task; last runs 2026-11-30 / 2026-12-04);
+NOT verified: Android/desktop UI and emulator suites (no native change in this task; last runs 2026-11-30 / 2026-12-04);
 production FCM (not configured); automatic rollback (needs optional GitHub secret).

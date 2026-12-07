@@ -25,7 +25,8 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 - Also seen in `login_attempts`: 4 wrong-password attempts on the owner email (2026-11-27) and sign-in attempts with
   emails that are not registered (2026-11-26, 2026-12-05). A wrong email or password correctly returns 401; after 5
   misses the email is locked for 15 minutes.
-- No owner session has been created since 2026-11-26 → the owner must sign in once on the phone to confirm.
+- 2026-12-07 ~12:13Z the owner signed in on the phone and opened orders: owner reported "works"; production shows a new
+  owner session and the first `order_views` row (the 0010 path in real use).
 - Gap: there is no self-service recovery when the **only owner** forgets the password (owners reset others via
   `/admin/users/:id/password`). Recovery = owner-approved one-off hash update prepared locally, never printed.
 
@@ -33,7 +34,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 
 | Item | Status | Needs |
 |---|---|---|
-| Owner sign-in on the real phone after the fix | NOT TESTED | owner |
+| Owner sign-in on the real phone after the fix | PASS (owner, 2026-12-07) | — |
 | Workers Builds token D1 permission | without it pending migrations stop the build (safe) | owner: add D1:Edit (optional) |
 | Auto-rollback in GitHub Actions | disabled until repo secret `CLOUDFLARE_API_TOKEN` exists | owner (optional) |
 | Production FCM (admin push when app closed) | BLOCKED — no `FCM_SERVICE_ACCOUNT` in production; staging verified on emulator | owner approval + secret |
