@@ -21,7 +21,7 @@ android {
     testBuildType 'stagingDebug'
     defaultConfig { testInstrumentationRunner 'uz.fayzmarket.app.FcmRotationInstrumentation' }
     compileSdk 35
-    defaultConfig { applicationId 'uz.fayzmarket.admin'; minSdk 23; targetSdk 28; versionCode 11; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
+    defaultConfig { applicationId 'uz.fayzmarket.admin'; minSdk 23; targetSdk 28; versionCode 12; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
     // Release = what the shop receives: not debuggable, production API only, no developer settings. It is signed with
     // the same certificate as every earlier build (~/.android/debug.keystore) so it installs over 1.0–1.2.0 in place;
     // move to a dedicated release key only together with a Play Store release (that needs one reinstall).

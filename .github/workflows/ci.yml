@@ -60,4 +60,4 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No CLOUDFLARE_API_TOKEN secret — roll back by hand: node scripts/deploy/rollback.mjs --previous --yes"; exit 1; fi
           npm ci --ignore-scripts
-          node scripts/deploy/rollback.mjs --previous --yes
+          node scripts/deploy/rollback.mjs --previous --yes --only-if-live-commit ${{ github.sha }}

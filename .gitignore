@@ -43,3 +43,6 @@ apps/desktop/release-audit-*/
 # Owner-supplied Firebase configuration and server credentials (local only).
 /google-services.json
 /FayzMarket secrets/
+
+# iOS build outputs (scripts/build-ios.sh)
+/build/
