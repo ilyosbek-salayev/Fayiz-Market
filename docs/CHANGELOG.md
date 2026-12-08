@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-08 — iPhone Admin PWA «Fayz Admin» (1.2.4)
+
+- Same admin code built for `/admin-app/` and served by the production Worker (Workers Static Assets, CSP with
+  script hash, frame denial); manifest, separate Fayz Admin icon, iOS Home Screen tags, offline page.
+- Service worker: network-first HTML (deploys reach the phone on next open, no forced reload), cached hashed
+  assets only — never API data; Admin API responses are `Cache-Control: no-store`.
+- Web Push (VAPID + aes128gcm, secret `WEB_PUSH_VAPID_JWK`) for new orders, per-admin badge, tap opens the order,
+  one notification per order, dead subscriptions removed, sign-out ends pushes; Android FCM unchanged.
+- Installed PWA keeps the session across restarts; sign-out clears it.
+
 ## 2026-12-07 (later) — About us, iPhone target, multiplatform builds (1.2.4)
 
 - «Biz haqimizda»: owner-managed company card + social links (`/admin/about`, `/storefront.about`), customer Profil

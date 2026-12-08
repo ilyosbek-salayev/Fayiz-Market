@@ -9,7 +9,7 @@ CLAUDE.md point here; other docs link here instead of repeating these rules.
   `apps/api/src/build-info.ts`). Bug fixes, UI changes, features, API changes, migrations, security and performance
   work do **not** change it. Moving to 1.2.5 / 1.3.0 / 2.0 needs the owner's explicit permission.
 - Internal tracking uses the Git commit SHA, Worker deployment/version ID, build time (all in `GET /health`) and the
-  Android `versionCode`, which is raised for every distributed Android build (currently 11).
+  Android `versionCode`, which is raised for every distributed Android build (currently 12).
 
 ## 2. Production first
 
@@ -30,7 +30,8 @@ CLAUDE.md point here; other docs link here instead of repeating these rules.
 | D1 | `fayz-market` `89f6ea76-65dd-43ea-a574-6dc17aed1ddd` |
 | R2 | `fayz-market-images` |
 | Durable Object | `OrderHub` (binding `HUB`, migration tag `v1-order-hub`) |
-| Secrets (names only) | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY` |
+| Secrets (names only) | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT`, `WEB_PUSH_VAPID_JWK` (never printed, never on disk) |
+| Static assets | Admin PWA `build/pwa` → `/admin-app/` (built by the deploy gate; same Worker) |
 | Android app IDs / signing | unchanged since 1.2.0; signing key never rotated or committed |
 | Firebase | owner's existing project; config files git-ignored (`/google-services.json`, `/FayzMarket secrets/`) |
 | Staging | separate `apps/api/wrangler.staging.toml` resources only — never production IDs |

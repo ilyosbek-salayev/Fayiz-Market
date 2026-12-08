@@ -3,6 +3,20 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-08 — iPhone Admin PWA + Web Push
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck + unit | PASS 93/93 | incl. RFC 8291 encryption decrypted by an independent node:crypto decoder |
+| Web Push E2E (local Worker + mock push service) | PASS 22/22 | `scripts/v1/webpush-verify.mjs`: VAPID ES256 verified, payload decrypted, one push per order per device, badge per admin, courier excluded, FCM gets only Android tokens, 410 cleanup, sign-out stops pushes, self-only test push, auth guards, no-store |
+| Admin PWA UI (local, Chrome 390×844) | PASS 15/15 | `scripts/ui-qa/admin-pwa-ui.mjs`: headers, manifest, iOS tags, SW scope, login, persisted session, `?order=` deep link, Biz haqimizda, no overflow, offline shell, 0 CSP violations, sign-out clears token, SW cache = interface only |
+| Regression | PASS | API 31 + 154 + 85 + 26; browser+Electron 22; About UI 13 |
+| Production deploy | PASS | `2dfb153` → `5ab10ebb`; verify: `/admin-app/` 200 + CSP, manifest, sw.js, web-push key 401 no-store; smoke 16/16 |
+| Production PWA (read-only, Chrome 390 px) | PASS | loads, SW registered at /admin-app/, login screen, no CSP errors (only /favicon.ico 404 → icon link added) |
+
+NOT TESTED: real iPhone (install, iOS Web Push delivery, badge, background/closed), iOS Simulator (runtime not
+installed). Apple's push service was replaced by a local mock that follows the same protocol.
+
 ## 2026-12-07 (later) — About us, FCM, multiplatform builds
 
 | Check | Result | How |

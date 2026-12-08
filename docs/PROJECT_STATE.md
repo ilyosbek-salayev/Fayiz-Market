@@ -12,10 +12,11 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Production D1 | `fayz-market`, migrations **0001–0010** applied (0010 on 2026-12-07 11:45Z) |
 | R2 | `fayz-market-images` — untouched |
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |
-| Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; credential verified with an FCM validate-only call) |
+| Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; verified with an FCM validate-only call), `WEB_PUSH_VAPID_JWK` (2026-12-08, generated straight into the secret) |
 | Deploy pipeline | push `main` → Workers Builds → `predeploy.mjs` gate → deploy; GitHub Actions verify + production-verify ([DEPLOYMENT.md](DEPLOYMENT.md)) |
 | Android | 1.2.4 / versionCode **12** release APKs (dist/android/…, admin with Firebase), not distributed; same certificate as 1.2.3 |
 | iPhone | customer target `apps/ios`; unsigned Release archive build 57 (dist/ios); no signing team → no IPA |
+| iPhone Admin | **Admin PWA live**: https://fayz-market-api.ilyosbeksalayev240.workers.dev/admin-app/ (Safari → Add to Home Screen → «Fayz Admin»); Web Push server ready (`WEB_PUSH_VAPID_JWK`); real iPhone not tested yet |
 | About us | live in production API; **no content yet** — owner fills it in Sozlamalar → Biz haqimizda (row hidden in apps until then) |
 | Desktop | 1.2.4 DMG arm64 (ad-hoc, Gatekeeper-rejected) / EXE x64 (unsigned) rebuilt 2026-12-07 with the About panel |
 | dist | new layout + BUILD_MANIFEST.json/SHA256SUMS.txt; old builds moved to ~/.Trash/fayz-dist-cleanup-20261207 (906 MB, freed when the Trash is emptied) |
@@ -43,6 +44,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Production FCM (admin push when app closed) | server PASS (secret + validate-only); device receipt NOT TESTED — needs the new admin APK (code 12) on the owner's phone and a real order | owner installs admin APK |
 | Clients reading `features` / `maintenance` / `theme` / `about` | in the code-12 APKs and the iOS build; installed 1.2.4/code-11 apps ignore them | owner installs new APKs |
 | iOS signing, TestFlight, App Store | BLOCKED — Apple Developer team, privacy-policy/support URLs, in-app account deletion (docs/IOS_APP_STORE.md) | owner |
+| iPhone Admin PWA on a real iPhone (install, login, push, badge, background) | NOT TESTED | owner: docs/IPHONE_ADMIN_GUIDE.md checklist |
 | iOS Simulator smoke | BLOCKED — iOS 27.2 simulator runtime (8.3 GB) still downloading (`xcodebuild -downloadPlatform iOS`) | rerun when installed |
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |

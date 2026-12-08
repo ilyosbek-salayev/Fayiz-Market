@@ -7,7 +7,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Path | What |
 |---|---|
 | `apps/api` | Cloudflare Worker (Hono + Zod), the only backend. `src/index.ts` is the entry |
-| `apps/admin` | Admin/courier web app (React 19 + Vite) → bundled into the Admin APK and the desktop app |
+| `apps/admin` | Admin/courier web app (React 19 + Vite) → bundled into the Admin APK, the desktop app and the iPhone **Admin PWA** (`/admin-app/`) |
 | `apps/customer` | Customer web app (React 19 + Vite) → bundled into the Customer APK |
 | `apps/android` | Two Java WebView shells (`customer`, `admin`) + `shared` native code; Gradle |
 | `apps/desktop` | Electron admin (macOS DMG / Windows EXE); loads the admin bundle |
@@ -34,6 +34,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `delivery.ts` | couriers, delivery state machine | `/admin/couriers`, `/courier/deliveries*` |
 | `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `theme.default`, `texts`, `about`, `revision` + ETag), branding/banner admin, store route |
 | `about.ts` | «Biz haqimizda»: settings `about_*` + `about_links` (JSON), https/platform-host validation, public view (no empty/inactive items) | `/admin/about` (GET staff, PUT owner) | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
+| `webpush.ts` | Admin PWA Web Push: VAPID (secret `WEB_PUSH_VAPID_JWK`), aes128gcm, push-service allowlist, subscriptions in `push_tokens` (`platform='webpush'`), per-admin badge, self test | `/admin/web-push` (POST/DELETE), `/admin/web-push/key`, `/admin/web-push/test` |
 | `sync.ts` | dashboard sync counters (pending / unread / awaiting payment), mark order viewed | `/admin/sync`, `/admin/orders/:id/view` |
 | `realtime.ts` | `OrderHub` Durable Object (hibernating WebSockets), `publishSync` | `/admin/realtime` |
 | `push.ts` | notifications + FCM HTTP v1 sending, per-device delivery records | — |
@@ -59,7 +60,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer auth | `apps/customer/src/account.tsx` → `/auth/*` (customers.ts) → `customer_sessions` |
 | Orders | customer checkout → `POST /orders` (index.ts, stock + price checks in SQL triggers) → `order_events` → `publishSync` (realtime.ts) + `notify` (push.ts) → admin `live.ts` refresh, `/admin/sync` badges |
 | Payments | `payments.ts` ledger; delivery status is not payment; confirmation by staff or provider callback |
-| Push | Android `FcmService.java`/`Push.java` → admin `push-register.ts` → `POST /admin/push-token` (bound to session, `previousToken` retired) → `push.ts` `pushTo` (`FCM_SERVICE_ACCOUNT` production secret since 2026-12-07; per-device dedupe in `push_deliveries`, dead tokens deleted) |
+| Push | Android `FcmService.java`/`Push.java` → admin `push-register.ts` → `POST /admin/push-token` (bound to session, `previousToken` retired) → `push.ts` `pushTo` (`FCM_SERVICE_ACCOUNT` production secret since 2026-12-07; per-device dedupe in `push_deliveries`, dead tokens deleted). Web Push: `notify()` also calls `webpush.ts` `webPushTo` for PWA subscriptions (FCM never selects `platform='webpush'`) → `sw.js` shows the notification, sets the badge, tap → `/admin-app/index.html?order=ID` |
 | Images | `POST /admin/images` → R2 `IMAGES` → `GET /images/:key` |
 | Remote config | `GET /storefront` (customer `storefront.tsx`: localStorage cache = offline fallback, refresh on start + every foreground, ETag/304 via WebView HTTP cache) + `/settings`; settings keys: `feature_*`, `maintenance_mode`/`maintenance_message` (blocks ordering, banner), `theme_default` (until the customer picks a theme), `text_home_notice`; owner edits via `/admin/branding`, `/admin/banners`, `/admin/about`, `/admin/settings`, `/admin/payment-settings` |
 | About us | admin `about-admin.tsx` (Sozlamalar) → `PUT /admin/about` → settings → `/storefront.about` → customer `about.tsx` (Profil → Biz haqimizda); links open via `FayzNative.openExternal` (Android intent / iOS `UIApplication.open` → Telegram/Instagram app or browser); icons `packages/ui/src/social.tsx` |
@@ -78,6 +79,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts` |
 | Admin | `apps/admin/src/main.tsx` | `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
+| Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-admin-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_ADMIN_GUIDE.md](IPHONE_ADMIN_GUIDE.md) |
 | Desktop | `apps/desktop/main.cjs`, `preload.cjs`, `bridge-policy.cjs` | `api-url.json`; same admin bundle (About panel included) |
 | iPhone (customer) | `apps/ios/FayzCustomer/FayzCustomerApp.swift` | `WebViewController.swift` (bridge, links, location), `AppSchemeHandler.swift` (fayzapp://app: bundle + API proxy), `AppConfig.swift` (production URL); bundle id `uz.fayzmarket.customer`; no iOS admin target |
 
@@ -94,6 +96,9 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Browser UI | `node scripts/ui-qa/v124-ui.mjs`, `scripts/ui-qa/real-device-fixes-ui.mjs` |
 | Android emulator | `scripts/android-qa/qa.sh regression` (docs/v1/QA_ANDROID.md) |
 | About us API (local) | `node scripts/v1/about-verify.mjs` |
+| Web Push (local, mock push service) | `node scripts/v1/webpush-verify.mjs` |
+| Admin PWA UI (local, Chrome 390 px) | `node scripts/build-admin-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs` |
+| Admin PWA production (read-only) | `node scripts/ui-qa/admin-pwa-production.mjs <png>` |
 | About us UI (local, Chrome) | `npm run build:admin && npm run build:customer && node scripts/ui-qa/about-ui.mjs` |
 | Android upgrade (emulator) | `scripts/android-qa/qa.sh emulator start` then `node scripts/android-qa/upgrade.mjs <dir with *-debug.apk>` |
 | Production (read-only) | `node scripts/deploy/verify-production.mjs` |
