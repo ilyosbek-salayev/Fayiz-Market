@@ -29,6 +29,7 @@ function deployShape(config: ReturnType<typeof unstable_readConfig>) {
     durable_objects: config.durable_objects,
     triggers: config.triggers,
     version_metadata: config.version_metadata,
+    assets: config.assets && { ...config.assets, directory: config.assets.directory && resolve(base, config.assets.directory) },
   };
 }
 

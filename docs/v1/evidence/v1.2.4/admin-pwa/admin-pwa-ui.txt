@@ -1,0 +1,19 @@
+Admin PWA — headless Chrome 390×844, local Worker, static files + headers as in production. NOT an iPhone.
+2026-12-08T10:04:28.324Z
+PASS GET /admin-app/ → 200 with CSP, X-Frame-Options DENY, nosniff
+PASS manifest: «Fayz Admin», standalone, icons incl. maskable
+PASS iOS Home Screen tags: capable, title, apple-touch-icon, viewport-fit=cover
+PASS apple-touch-icon served
+PASS service worker active with scope /admin-app/
+PASS owner signs in with the existing login (no new account)
+PASS installed app keeps the session (persists across app restarts)
+PASS reopened app is still signed in
+PASS notification deep link ?order=ID opens that order (and is removed from the URL)
+PASS Sozlamalar → Biz haqimizda (Telegram/Instagram) available in the PWA
+PASS no horizontal overflow at 390 px
+PASS offline open: cached app shell (no browser error page)
+PASS no Content-Security-Policy violations
+PASS sign-out clears the stored session token
+PASS service-worker cache holds only interface files, never API/admin data
+
+PASS 15 · FAIL 0

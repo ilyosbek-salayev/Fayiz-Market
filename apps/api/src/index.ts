@@ -18,6 +18,7 @@ import { OrderHub, publishSync, realtimeUpgrade } from './realtime';
 import { registerSync } from './sync';
 import { registerHealth } from './health';
 import { registerAbout } from './about';
+import { registerWebPush } from './webpush';
 
 export { OrderHub };
 
@@ -208,7 +209,7 @@ async function requireAdmin(c: any, next: () => Promise<void>) {
   c.set('admin', row); await next();
 }
 /** Couriers share the admin app but may only reach their own account endpoints under /admin. */
-const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync']);
+const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync', '/admin/web-push', '/admin/web-push/key', '/admin/web-push/test']);
 async function confineCourier(c: any, next: () => Promise<void>) {
   if (c.get('admin').role === 'courier' && !COURIER_ADMIN_PATHS.has(c.req.path)) fail(403, 'FORBIDDEN', 'Kuryer uchun ruxsat yoʻq');
   await next();
@@ -247,6 +248,8 @@ app.post('/admin/login', async c => {
 });
 // WebSocket upgrades cannot send an Authorization header: the session token comes as a subprotocol instead.
 app.get('/admin/realtime', c => realtimeUpgrade(c.req.raw, c.env));
+// Staff data must never sit in a browser/PWA or shared cache.
+app.use('/admin/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
 app.use('/admin/*', requireAdmin);
 app.use('/admin/*', confineCourier);
 app.use('/courier/*', requireAdmin);
@@ -443,6 +446,7 @@ registerStaff(app);
 registerSync(app);
 registerStorefront(app);
 registerAbout(app);
+registerWebPush(app);
 registerPayments(app);
 
 export default app;

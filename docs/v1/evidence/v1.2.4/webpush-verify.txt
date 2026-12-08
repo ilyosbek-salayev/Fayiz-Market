@@ -1,0 +1,26 @@
+Fayz Market 1.2.4 — Admin PWA Web Push. Isolated local Worker; mock push service verifies VAPID + decrypts (not Apple's real service).
+2026-12-08T10:03:26.574Z
+PASS GET /admin/web-push/key returns the public VAPID key (private key never leaves the secret)
+PASS response does not contain the private key
+PASS anonymous key request → 401
+PASS admin API responses are Cache-Control: no-store
+PASS anonymous subscription → 401
+PASS endpoint outside known push services → 400
+PASS malformed subscription keys → 400
+PASS owner iPhone subscribes
+PASS same subscription again (app reopened) → replaced, not duplicated
+PASS customer places an order (local)
+PASS owner iPhone gets exactly one Web Push for the new order
+PASS VAPID ES256 signature verified, aes128gcm, TTL set
+PASS decrypted payload: title + deep link to the order
+PASS badge = unread new orders for this admin
+PASS staff (owner+manager) get it; courier does not
+PASS FCM got only the Android token — Web Push subscriptions never go to FCM
+PASS badge drops after the order is opened (seen) — 1 unread, not 2
+PASS badge is per person (manager has 2 unseen)
+PASS «Sinov xabari» reaches only the caller’s own device
+PASS 410 Gone → subscription deleted, no further pushes to it
+PASS after sign-out the iPhone gets no more pushes
+PASS old session token rejected after sign-out
+
+PASS 22 · FAIL 0

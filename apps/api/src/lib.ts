@@ -16,6 +16,8 @@ export type Bindings = {
   SMS_PROVIDER?: string; ESKIZ_EMAIL?: string; ESKIZ_PASSWORD?: string; ESKIZ_FROM?: string;
   GOOGLE_ROUTES_KEY?: string;
   FCM_SERVICE_ACCOUNT?: string;
+  /** Web Push (Admin PWA): VAPID P-256 private key as a JWK JSON string. Secret only. */
+  WEB_PUSH_VAPID_JWK?: string;
   EMAIL_PROVIDER?: string; RESEND_API_KEY?: string; EMAIL_FROM?: string;
   /** OpenRouteService key (free tier) — real road routes for the store map and couriers. */
   ORS_API_KEY?: string;

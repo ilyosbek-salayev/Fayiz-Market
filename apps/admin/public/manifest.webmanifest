@@ -1,0 +1,18 @@
+{
+  "id": "/admin-app/",
+  "name": "Fayz Admin",
+  "short_name": "Fayz Admin",
+  "description": "Fayz Market boshqaruv paneli — faqat doʻkon egasi va xodimlar uchun",
+  "lang": "uz",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#151513",
+  "theme_color": "#151513",
+  "icons": [
+    { "src": "pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

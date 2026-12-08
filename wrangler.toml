@@ -25,6 +25,8 @@ preview_urls = false
 build = { command = "node scripts/deploy/predeploy.mjs" }
 # Runtime deployment identity for GET /health (no secrets).
 version_metadata = { binding = "CF_VERSION_METADATA" }
+# Admin PWA (iPhone «Fayz Admin»): static files built by scripts/build-admin-pwa.mjs during the deploy gate.
+assets = { directory = "build/pwa", html_handling = "auto-trailing-slash", not_found_handling = "none" }
 
 [vars]
 ENVIRONMENT = "production"
@@ -62,6 +64,8 @@ preview_urls = false
 build = { command = "node scripts/deploy/predeploy.mjs" }
 # Runtime deployment identity for GET /health (no secrets).
 version_metadata = { binding = "CF_VERSION_METADATA" }
+# Admin PWA (iPhone «Fayz Admin»): static files built by scripts/build-admin-pwa.mjs during the deploy gate.
+assets = { directory = "build/pwa", html_handling = "auto-trailing-slash", not_found_handling = "none" }
 
 [env.production.vars]
 ENVIRONMENT = "production"

@@ -29,6 +29,14 @@ const sf = await fetch(`${API}/storefront`);
 const etag = sf.headers.get('etag'); const sfBody = await sf.json().catch(() => ({}));
 checks.push(['storefront 200 with revision + ETag', sf.status === 200 && !!sfBody.revision && !!etag]);
 if (etag) checks.push(['storefront If-None-Match → 304', (await fetch(`${API}/storefront`, { headers: { 'If-None-Match': etag } })).status === 304]);
+// Admin PWA (iPhone «Fayz Admin»): installable shell with security headers; staff API still needs a session.
+const pwa = await fetch(`${API}/admin-app/`);
+checks.push(['admin PWA /admin-app/ 200 with CSP + frame denial', pwa.status === 200 && /frame-ancestors 'none'/.test(pwa.headers.get('content-security-policy') || '') && pwa.headers.get('x-frame-options') === 'DENY']);
+const man = await fetch(`${API}/admin-app/manifest.webmanifest`).then(r => r.json()).catch(() => ({}));
+checks.push(['admin PWA manifest «Fayz Admin» standalone', man.name === 'Fayz Admin' && man.display === 'standalone']);
+checks.push(['admin PWA service worker served', (await fetch(`${API}/admin-app/sw.js`)).status === 200]);
+const wk = await fetch(`${API}/admin/web-push/key`);
+checks.push(['web push key needs a session (401) and is never cached', wk.status === 401 && /no-store/.test(wk.headers.get('cache-control') || '')]);
 let failed = 0;
 for (const [name, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failed++; }
 

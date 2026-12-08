@@ -67,6 +67,9 @@ async function appliedFromHealth(files) {
 if (process.env.FAYZ_PREDEPLOY_SKIP_TESTS === '1') log('tests SKIPPED by FAYZ_PREDEPLOY_SKIP_TESTS=1');
 else { log('typecheck'); run('npm', ['run', 'typecheck', '--silent']); log('unit tests'); run('npx', ['vitest', 'run']); }
 
+// 1b. Admin PWA static files (served by this Worker at /admin-app/)
+log('admin PWA build'); run('node', ['scripts/build-admin-pwa.mjs']);
+
 // 2. Schema
 const files = readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort();
 let applied = appliedFromD1() ?? await appliedFromHealth(files);

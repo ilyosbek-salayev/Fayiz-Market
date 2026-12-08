@@ -4,6 +4,7 @@
 // Customer pushes use the same FCM path; customer apps also derive notices from their order status.
 import type { Bindings } from './lib';
 import { providerBase, sha256 } from './lib';
+import { webPushTo } from './webpush';
 
 type Audience = 'staff' | 'courier' | 'customer';
 export type Notice = { audience: 'staff' | 'courier'; recipientId?: number | null; orderId?: number | null; kind: string; title: string; body: string };
@@ -11,7 +12,10 @@ export type Notice = { audience: 'staff' | 'courier'; recipientId?: number | nul
 export async function notify(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void } | undefined, notice: Notice) {
   const row = await env.DB.prepare('INSERT INTO notifications(audience,recipient_id,order_id,kind,title,body) VALUES(?,?,?,?,?,?) RETURNING id')
     .bind(notice.audience, notice.recipientId ?? null, notice.orderId ?? null, notice.kind, notice.title, notice.body).first<{ id: number }>();
-  const job = pushTo(env, notice.audience, notice.recipientId ?? null, notice, row?.id ?? null).catch(error => console.error(JSON.stringify({ event: 'push_failed', error: String(error) })));
+  const job = Promise.all([
+    pushTo(env, notice.audience, notice.recipientId ?? null, notice, row?.id ?? null).catch(error => console.error(JSON.stringify({ event: 'push_failed', error: String(error) }))),
+    webPushTo(env, notice.audience, notice.recipientId ?? null, notice, row?.id ?? null).catch(error => console.error(JSON.stringify({ event: 'web_push_failed', error: String(error) }))),
+  ]);
   if (ctx) ctx.waitUntil(job); else await job;
 }
 
@@ -25,10 +29,10 @@ export async function pushCustomer(env: Bindings, ctx: { waitUntil(p: Promise<un
 export function pushTargets(env: Bindings, audience: Audience, recipientId: number | null) {
   const live = 'JOIN sessions s ON s.token_hash=p.session_hash AND s.expires_at > CURRENT_TIMESTAMP';
   return audience === 'staff'
-    ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='staff' AND a.active=1 AND a.role IN ('owner','manager') AND p.failures<5`)
+    ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='staff' AND p.platform<>'webpush' AND a.active=1 AND a.role IN ('owner','manager') AND p.failures<5`)
     : audience === 'courier'
-      ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='courier' AND p.principal_id=? AND a.active=1 AND a.role='courier' AND p.failures<5`).bind(recipientId)
-      : env.DB.prepare('SELECT token FROM push_tokens WHERE audience=? AND principal_id=? AND failures<5').bind(audience, recipientId);
+      ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='courier' AND p.platform<>'webpush' AND p.principal_id=? AND a.active=1 AND a.role='courier' AND p.failures<5`).bind(recipientId)
+      : env.DB.prepare("SELECT token FROM push_tokens WHERE audience=? AND principal_id=? AND platform<>'webpush' AND failures<5").bind(audience, recipientId);
 }
 
 /**

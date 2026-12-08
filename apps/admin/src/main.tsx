@@ -12,9 +12,10 @@ import { NETWORK_MESSAGE, formatDateTime, formatDay, friendlyError, nativeDebug,
 import { ConfirmDialog, EmptyState, Field, IconAction, MetricCard, Modal, Panel, Thumb, Toggle } from './components';
 import { CourierApp } from './courier';
 import { useBackClose } from '../../../packages/ui/src/back';
-import { NotificationSettings } from './notification-settings';
+import { NotificationSettings, WebPushSettings } from './notification-settings';
 import { badgeText, useLiveSync } from './live';
 import { registerNativePush, nativePushSignedIn, pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
+import { PWA, adminToken, pendingUrlOrder, registerServiceWorker, resyncWebPush, setBadge } from './pwa';
 import { CharacteristicsEditor, VariantsEditor, emptyExtras, syncVariants, type VariantDraft } from './variants';
 import { ImagePicker, IntegrationsView, OrderDelivery, PasswordPanel, ReviewsView, StaffPanel, roleNames as staffRoles, useNotifications, type Notice, type OrderExtras } from './expansion';
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, desktopSession } from '../../../packages/ui/src/native';
@@ -26,7 +27,8 @@ import './style.css';
 
 declare global { interface Window { fayzDesktop?: { request: (input: { path: string; method: string; authorization?: string; contentType?: string; body?: string | Uint8Array }) => Promise<{ status: number; data: any }>; notify?: (input: { title: string; body: string; orderId?: number }) => void; saveSession?: (token: string) => Promise<boolean>; loadSession?: () => Promise<string>; clearSession?: () => Promise<void>; realtime?: import('./live').DesktopRealtime; setBadge?: (count: number) => void; onOpenOrder?: (cb: (id: number) => void) => void } } }
 
-const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') ? window.location.origin : 'http://localhost:8787');
+const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
+registerServiceWorker();
 type View = 'dashboard' | 'products' | 'categories' | 'orders' | 'banners' | 'reviews' | 'settings' | 'integrations';
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
@@ -51,7 +53,7 @@ const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled']
 type Confirmation = { title: string; text: string; label: string; run: () => void };
 
 function App() {
-  const [token, setToken] = useState(sessionStorage.getItem('fayz_admin_token') || '');
+  const [token, setToken] = useState(adminToken.get() || '');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [showPassword, setShowPassword] = useState(false);
   const [view, setView] = useState<View>('dashboard'); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState<Product[]>([]); const [categories, setCategories] = useState<Category[]>([]); const [orders, setOrders] = useState<Order[]>([]); const [report, setReport] = useState<Report | null>(null);
@@ -73,41 +75,43 @@ function App() {
   const [themeMode, setThemeMode, darkTheme] = useAdminTheme();
   const brand = useBrand(publicSettings.store_name !== undefined ? { name: publicSettings.store_name || 'Fayz Market', tagline: publicSettings.brand_tagline ?? '', logoLight: publicSettings.brand_logo_light || '', logoDark: publicSettings.brand_logo_dark || '' } : null);
   const loadPublic = () => request<{ settings: Record<string, string> }>('/settings').then(r => setPublicSettings(r.settings)).catch(() => undefined);
-  const [locked, setLocked] = useState(() => !sessionStorage.getItem('fayz_admin_token') && localStorage.getItem(BIO_FLAG) === '1' && biometricStored());
+  const [locked, setLocked] = useState(() => !adminToken.get() && localStorage.getItem(BIO_FLAG) === '1' && biometricStored());
   const [bioOn, setBioOn] = useState(() => localStorage.getItem(BIO_FLAG) === '1');
   const bio = useMemo(biometricStatus, []);
   useEffect(() => { paintSystemBars(); }, [darkTheme]);
   useEffect(() => { void loadPublic(); }, []);
-  useEffect(() => { if (!token && desktopSession.available()) void desktopSession.load().then(saved => { if (saved) { sessionStorage.setItem('fayz_admin_token', saved); setToken(saved); } }); }, []);
+  useEffect(() => { if (!token && desktopSession.available()) void desktopSession.load().then(saved => { if (saved) { adminToken.set(saved); setToken(saved); } }); }, []);
   useEffect(() => {
     if (!token) { setMe(null); return; }
-    request<{ admin: Me }>('/admin/me').then(r => { setMe(r.admin); setRole(r.admin.role); }).catch(e => { if (/Sessiya|kirishi kerak/.test(String(e?.message))) { sessionStorage.removeItem('fayz_admin_token'); void desktopSession.clear(); setToken(''); setError('Sessiya muddati tugagan yoki boshqa joydan yopilgan. Parol bilan qayta kiring.'); } else setError(friendlyError(e)); });
+    request<{ admin: Me }>('/admin/me').then(r => { setMe(r.admin); setRole(r.admin.role); }).catch(e => { if (/Sessiya|kirishi kerak/.test(String(e?.message))) { adminToken.clear(); void desktopSession.clear(); setToken(''); setError('Sessiya muddati tugagan yoki boshqa joydan yopilgan. Parol bilan qayta kiring.'); } else setError(friendlyError(e)); });
     void loadPublic();
   }, [token]);
   // Tapping a system notification (Android shell / desktop) opens that order.
   useEffect(() => {
     const open = (e: Event) => { const id = Number((e as CustomEvent).detail); if (Number.isSafeInteger(id) && id > 0 && me && me.role !== 'courier') { acknowledgeNativeOrder(id); setView('orders'); openOrder(id); } };
     window.addEventListener('fayz-open-order', open); window.fayzDesktop?.onOpenOrder?.(id => window.dispatchEvent(new CustomEvent('fayz-open-order', { detail: id })));
-    const pending = pendingNativeOrder(); if (pending && me?.role !== 'courier') open(new CustomEvent('fayz-open-order', { detail: pending }));
+    const pending = pendingNativeOrder() || (me ? pendingUrlOrder() : 0); if (pending && me?.role !== 'courier') open(new CustomEvent('fayz-open-order', { detail: pending }));
     return () => window.removeEventListener('fayz-open-order', open);
   }, [me]);
   // Live: the server signals every change; the open screen, the open order and the badges refresh by themselves.
   const live = useLiveSync(request, API, token, !!me && !locked, () => { void refreshQuietly(); });
   const counters = live.info?.counters || {};
   const pending = me && me.role !== 'courier' ? counters.pending || 0 : 0, unread = me && me.role !== 'courier' ? counters.unread || 0 : 0;
+  useEffect(() => { if (PWA && live.info) setBadge(me?.role === 'courier' ? (counters.assigned || 0) : unread); }, [unread, counters.assigned, !!live.info]);
   useNotifications(request, me ? `staff-${me.id}` : 'staff', me && me.role !== 'courier' ? live.info?.latestNotice : undefined, fresh => setNotices(old => [...fresh, ...old].slice(0, 5)));
   useEffect(() => { document.title = pending ? `(${badgeText(pending)}) Fayz Market Admin` : 'Fayz Market Admin'; window.fayzDesktop?.setBadge?.(pending); }, [pending]);
   // Android push (FCM, when this build is configured for it): the device token is bound to this sign-in.
   useEffect(() => { if (me && token) return registerNativePush(request); }, [me?.id, token]);
+  useEffect(() => { if (PWA && me && token) void resyncWebPush(request); }, [me?.id, token]);
   const unlock = async () => {
     setError(''); const r = await biometricUnlock();
-    if (r.ok) { sessionStorage.setItem('fayz_admin_token', r.value); setToken(r.value); setLocked(false); return; }
+    if (r.ok) { adminToken.set(r.value); setToken(r.value); setLocked(false); return; }
     // New fingerprints on the phone permanently invalidate the Keystore key: fall back to the password form.
     if (r.value === 'invalidated' || r.value === 'empty') { localStorage.removeItem(BIO_FLAG); setLocked(false); setError('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.'); return; }
     if (r.value !== 'cancelled') setError('Barmoq izi tasdiqlanmadi');
   };
   const toggleBio = async () => { if (bioOn) { biometricDisable(); localStorage.removeItem(BIO_FLAG); setBioOn(false); return; } const r = await biometricEnable(token); if (r.ok) { localStorage.setItem(BIO_FLAG, '1'); setBioOn(true); setMessage('Barmoq izi bilan kirish yoqildi'); } else setError('Barmoq izini yoqib boʻlmadi'); };
-  const securityPanel = <><NotificationSettings />{bio === 'unsupported' ? null : <Panel title="Xavfsizlik" subtitle="Ushbu telefon uchun"><Toggle label="Barmoq izi bilan kirish" hint={bio === 'none' ? 'Avval telefon sozlamalarida barmoq izini qoʻshing' : 'Faqat shu telefonda. Sessiya Android Keystore’da shifrlanadi. «Ilovani qulflash» — barmoq izi bilan qayta ochiladi; «Hisobdan chiqish» — sessiya yopiladi va parol talab qilinadi'} checked={bioOn} onChange={() => { if (bio === 'available') void toggleBio(); }} /></Panel>}</>;
+  const securityPanel = <><NotificationSettings />{PWA && <WebPushSettings request={request} />}{bio === 'unsupported' ? null : <Panel title="Xavfsizlik" subtitle="Ushbu telefon uchun"><Toggle label="Barmoq izi bilan kirish" hint={bio === 'none' ? 'Avval telefon sozlamalarida barmoq izini qoʻshing' : 'Faqat shu telefonda. Sessiya Android Keystore’da shifrlanadi. «Ilovani qulflash» — barmoq izi bilan qayta ochiladi; «Hisobdan chiqish» — sessiya yopiladi va parol talab qilinadi'} checked={bioOn} onChange={() => { if (bio === 'available') void toggleBio(); }} /></Panel>}</>;
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (window.fayzDesktop) {
       const result = await window.fayzDesktop.request({ path, method: init?.method || 'GET', authorization: token ? `Bearer ${token}` : undefined, contentType: 'application/json', body: typeof init?.body === 'string' ? init.body : undefined });
@@ -140,13 +144,13 @@ function App() {
     if (cleanEmail !== email) setEmail(cleanEmail);
     if (password.length < 10) { setError('Parol kamida 10 ta belgidan iborat. Katta-kichik harflarni «koʻrsatish» tugmasi bilan tekshiring.'); return; }
     // A token left over from an earlier session must never ride along with a fresh sign-in.
-    sessionStorage.removeItem('fayz_admin_token');
-    execute(async () => { const data = await request<{ token: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email: cleanEmail, password }) }); sessionStorage.setItem('fayz_admin_token', data.token); if (desktopSession.available()) await desktopSession.save(data.token); if (localStorage.getItem(BIO_FLAG) === '1' && biometricStored()) await biometricEnable(data.token); setToken(data.token); setPassword(''); }, ''); };
+    adminToken.clear();
+    execute(async () => { const data = await request<{ token: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email: cleanEmail, password }) }); adminToken.set(data.token); if (desktopSession.available()) await desktopSession.save(data.token); if (localStorage.getItem(BIO_FLAG) === '1' && biometricStored()) await biometricEnable(data.token); setToken(data.token); setPassword(''); }, ''); };
   /** Lock: the session stays valid but leaves memory; only this phone's fingerprint (Android Keystore) reopens it. */
-  const lockApp = () => { sessionStorage.removeItem('fayz_admin_token'); setMe(null); setToken(''); setError(''); setMessage(''); setLocked(true); };
+  const lockApp = () => { adminToken.clear(); setMe(null); setToken(''); setError(''); setMessage(''); setLocked(true); };
   const canLock = bioOn && biometricStored();
   /** Sign out: the server session is revoked and the fingerprint sign-in on this phone is switched off. */
-  const logout = () => execute(async () => { nativePushSignedIn(false); try { await request('/admin/logout', { method: 'POST' }); } catch { /* offline: still forget it here */ } finally { sessionStorage.removeItem('fayz_admin_token'); await desktopSession.clear(); biometricDisable(); localStorage.removeItem(BIO_FLAG); setBioOn(false); setMe(null); setToken(''); } }, '');
+  const logout = () => execute(async () => { nativePushSignedIn(false); try { await request('/admin/logout', { method: 'POST' }); } catch { /* offline: still forget it here */ } finally { adminToken.clear(); await desktopSession.clear(); biometricDisable(); localStorage.removeItem(BIO_FLAG); setBioOn(false); setMe(null); setToken(''); } }, '');
   /** Edit: load the full product (variants incl. switched-off ones) before the editor opens. */
   const openProduct = (p?: Product) => execute(async () => {
     if (!p) { setProduct(emptyProduct); setEditingProduct(true); return; }
@@ -208,7 +212,7 @@ function App() {
     <button className="btn btn-primary btn-lg btn-block" onClick={unlock}><Icon name="fingerprint" size={22} />Barmoq izi bilan ochish</button>
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
-  if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { sessionStorage.removeItem('fayz_admin_token'); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
+  if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
   if (token && me?.role === 'courier') return <CourierApp request={request} me={me} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} />;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
