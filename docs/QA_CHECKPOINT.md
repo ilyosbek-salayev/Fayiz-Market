@@ -12,10 +12,10 @@ git-ignored `.local-qa/`.
 | Admin PWA UI (local, Chrome 390×844) | PASS 15/15 | `scripts/ui-qa/admin-pwa-ui.mjs`: headers, manifest, iOS tags, SW scope, login, persisted session, `?order=` deep link, Biz haqimizda, no overflow, offline shell, 0 CSP violations, sign-out clears token, SW cache = interface only |
 | Regression | PASS | API 31 + 154 + 85 + 26; browser+Electron 22; About UI 13 |
 | Production deploy | PASS | `2dfb153` → `5ab10ebb`; verify: `/admin-app/` 200 + CSP, manifest, sw.js, web-push key 401 no-store; smoke 16/16 |
+| iOS Simulator (iPhone 18 Pro, iOS 27.2) | PASS (simulator) | customer app build 61 launched: production store, categories, products via `fayzapp://` proxy, safe areas OK (`ios-sim/customer-home.png`); production Admin PWA opened in iOS Safari → login screen (`ios-sim/admin-pwa-safari.png`). Not done in the simulator: Add to Home Screen, sign-in, push (needs taps / production credentials) |
 | Production PWA (read-only, Chrome 390 px) | PASS | loads, SW registered at /admin-app/, login screen, no CSP errors (only /favicon.ico 404 → icon link added) |
 
-NOT TESTED: real iPhone (install, iOS Web Push delivery, badge, background/closed), iOS Simulator (runtime not
-installed). Apple's push service was replaced by a local mock that follows the same protocol.
+NOT TESTED: real iPhone (install, iOS Web Push delivery, badge, background/closed). Apple's push service was replaced by a local mock that follows the same protocol.
 
 ## 2026-12-07 (later) — About us, FCM, multiplatform builds
 

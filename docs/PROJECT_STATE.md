@@ -45,7 +45,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Clients reading `features` / `maintenance` / `theme` / `about` | in the code-12 APKs and the iOS build; installed 1.2.4/code-11 apps ignore them | owner installs new APKs |
 | iOS signing, TestFlight, App Store | BLOCKED — Apple Developer team, privacy-policy/support URLs, in-app account deletion (docs/IOS_APP_STORE.md) | owner |
 | iPhone Admin PWA on a real iPhone (install, login, push, badge, background) | NOT TESTED | owner: docs/IPHONE_ADMIN_GUIDE.md checklist |
-| iOS Simulator smoke | BLOCKED — iOS 27.2 simulator runtime (8.3 GB) still downloading (`xcodebuild -downloadPlatform iOS`) | rerun when installed |
+| iOS Simulator | runtime installed 2026-12-08; customer app + Admin PWA (Safari) render from production (simulator) | taps/sign-in on a real iPhone |
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |
 | Signing for distribution (Android debug cert, macOS, Windows) | decision pending | owner |
