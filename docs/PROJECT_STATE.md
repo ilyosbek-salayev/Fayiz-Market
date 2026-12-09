@@ -17,6 +17,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Android | 1.2.4 / versionCode **12** release APKs in `dist/Android/` (admin with Firebase), not distributed; same certificate as 1.2.3 |
 | iPhone | `apps/ios/FayzMarket.xcodeproj`: FayzCustomer + FayzAdmin targets; unsigned Release archives build 62 in `artifacts/archives/ios/`; **no IPA** — no Apple team/certificate/profile/device on this Mac (docs/IOS_APP_STORE.md) |
 | dist | installers only: `dist/{Android,Windows,macOS}` (iPhone/ appears when signed IPAs exist); technical files in `artifacts/`; backups + credential notes in `~/FayzMarket-Private/` |
+| iPhone Customer | **Customer PWA live**: https://fayz-market-api.ilyosbeksalayev240.workers.dev/app/ («Fayz Market»); free, no Apple account; real iPhone not tested yet |
 | iPhone Admin | **Admin PWA live**: https://fayz-market-api.ilyosbeksalayev240.workers.dev/admin-app/ (Safari → Add to Home Screen → «Fayz Admin»); Web Push server ready (`WEB_PUSH_VAPID_JWK`); real iPhone not tested yet |
 | About us | live in production API; **no content yet** — owner fills it in Sozlamalar → Biz haqimizda (row hidden in apps until then) |
 | Desktop | 1.2.4 DMG arm64 (ad-hoc, Gatekeeper-rejected) / EXE x64 (unsigned) rebuilt 2026-12-07 with the About panel |
@@ -47,7 +48,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | iOS IPAs for the owner's iPhone (both apps) | BLOCKED — needs an Apple ID/team + the iPhone (docs/IOS_APP_STORE.md «Signing») | owner |
 | Admin iPhone push when closed (APNs) | BLOCKED — paid Apple Developer Program + APNs key + Firebase iOS app | owner decision |
 | iOS signing, TestFlight, App Store | BLOCKED — Apple Developer team, privacy-policy/support URLs, in-app account deletion (docs/IOS_APP_STORE.md) | owner |
-| iPhone Admin PWA on a real iPhone (install, login, push, badge, background) | NOT TESTED | owner: docs/IPHONE_ADMIN_GUIDE.md checklist |
+| iPhone Customer + Admin PWAs on a real iPhone (install, login, push, badge, background) | NOT TESTED | owner: docs/IPHONE_PWA_GUIDE.md checklist |
 | iOS Simulator | runtime installed 2026-12-08; customer app + Admin PWA (Safari) render from production (simulator) | taps/sign-in on a real iPhone |
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |

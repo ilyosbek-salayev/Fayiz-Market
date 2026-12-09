@@ -38,7 +38,7 @@ push to main ──► Cloudflare Workers Builds (Git integration, root dir "/",
 
 ## Admin PWA
 
-`predeploy.mjs` runs `scripts/build-admin-pwa.mjs` on every production deploy → `build/pwa` (Workers Static Assets,
+`predeploy.mjs` runs `scripts/build-pwa.mjs` on every production deploy → `build/pwa` (Workers Static Assets,
 `/admin-app/`, headers in `build/pwa/_headers`). Wrangler reads the assets after the custom build, so a fresh
 Workers Builds checkout works. Installed iPhones pick up the new interface on the next open (network-first HTML).
 Web Push key: secret `WEB_PUSH_VAPID_JWK` (P-256 JWK). Replacing it makes every phone re-subscribe automatically

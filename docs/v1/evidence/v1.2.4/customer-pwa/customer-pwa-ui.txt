@@ -1,0 +1,15 @@
+Customer PWA — headless Chrome 390×844, local Worker, static files + headers as in production. NOT an iPhone.
+2026-12-09T11:04:56.252Z
+PASS GET /app/ → 200 with CSP and frame denial
+PASS manifest: «Fayz Market», standalone, own id /app/ (separate from Fayz Admin)
+PASS iOS Home Screen tags + own icon
+PASS service worker scope /app/
+PASS catalog loads from the API (same origin)
+PASS Profil → Biz haqimizda with the Telegram link
+PASS no horizontal overflow at 390 px
+PASS reopened app keeps its data (cart, profile, cached storefront live in the same storage)
+PASS offline open: cached shell + cached storefront
+PASS service-worker cache holds interface files only
+PASS no Content-Security-Policy violations
+
+PASS 11 · FAIL 0

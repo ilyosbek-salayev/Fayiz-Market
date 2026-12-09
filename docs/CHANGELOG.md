@@ -3,6 +3,13 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-09 (later) — iPhone Customer PWA (1.2.4)
+
+- Free, permanent iPhone install for both apps without an Apple Developer account: «Fayz Market» at `/app/` (new)
+  and «Fayz Admin» at `/admin-app/` (Web Push, badge). `scripts/build-pwa.mjs` builds both in the deploy gate.
+- Customer PWA: manifest (id `/app/`), own icon, iOS Home Screen tags, service worker (network-first HTML, interface
+  cache only), offline page; same customer code and design as Android. Native iOS targets kept for App Store later.
+
 ## 2026-12-09 — native iPhone Admin app, strict dist (1.2.4)
 
 - `apps/ios/FayzMarket.xcodeproj`: second target **FayzAdmin** (`uz.fayzmarket.admin`, «Fayz Admin», own icon) next to

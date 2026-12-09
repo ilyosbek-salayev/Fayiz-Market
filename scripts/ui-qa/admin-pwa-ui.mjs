@@ -1,6 +1,6 @@
 // Admin PWA in headless Chrome at iPhone size: build/pwa served exactly like Workers Static Assets (same _headers,
 // same origin as the API, which is proxied to an ISOLATED local Worker). No production contact.
-//   node scripts/build-admin-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs
+//   node scripts/build-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs
 // Not covered here (needs a real iPhone): Add to Home Screen, iOS Web Push delivery, Home Screen badge.
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd(), WPORT = 8872, UPORT = 8871, API = `http://127.0.0.1:${WPORT}`, UI = `http://127.0.0.1:${UPORT}`;
 const PWA = path.join(ROOT, 'build/pwa');
-if (!existsSync(path.join(PWA, 'admin-app/index.html'))) throw new Error('run node scripts/build-admin-pwa.mjs first');
+if (!existsSync(path.join(PWA, 'admin-app/index.html'))) throw new Error('run node scripts/build-pwa.mjs first');
 const out = path.join(ROOT, 'docs/v1/evidence/v1.2.4/admin-pwa'); mkdirSync(out, { recursive: true });
 const headerBlocks = []; let cur = null;
 for (const line of readFileSync(path.join(PWA, '_headers'), 'utf8').split('\n')) { if (!line.trim()) continue; if (!line.startsWith(' ')) { cur = { pattern: line.trim(), headers: {} }; headerBlocks.push(cur); } else { const i = line.indexOf(':'); cur.headers[line.slice(0, i).trim()] = line.slice(i + 1).trim(); } }

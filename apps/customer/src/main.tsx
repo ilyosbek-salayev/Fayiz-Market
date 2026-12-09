@@ -27,7 +27,11 @@ type Tab = 'home' | 'catalog' | 'cart' | 'orders' | 'profile';
 type StoredOrder = { id: number; orderNumber: string; accessToken: string; total: number; status: string; paymentMethod?: string };
 type OrderDetail = OrderView;
 type Profile = { customerName: string; phone: string; address: string };
-const API = import.meta.env.VITE_API_URL || (location.pathname.startsWith('/__app/') ? location.origin : 'http://localhost:8787');
+// /__app/ = Android/iPhone app shell, /app/ = installed iPhone PWA on the production Worker: the API is the page origin.
+const PWA = location.pathname.startsWith('/app/');
+const API = import.meta.env.VITE_API_URL || (location.pathname.startsWith('/__app/') || PWA ? location.origin : 'http://localhost:8787');
+// PWA only: offline shell + automatic updates (network-first HTML; never caches catalog/orders/account data).
+if (PWA && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).then(reg => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update().catch(() => undefined); })).catch(() => undefined);
 const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) || '') as T; } catch { return fallback; } };
 // Customer session token (module scope so every API call can attach it). Order-token calls pass their own header.
 let customerToken = '';

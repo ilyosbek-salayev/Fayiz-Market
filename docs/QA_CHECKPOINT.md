@@ -3,6 +3,15 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-09 (later) — iPhone Customer PWA
+
+| Check | Result | How |
+|---|---|---|
+| Customer PWA UI (local, Chrome 390×844) | PASS 11/11 | `scripts/ui-qa/customer-pwa-ui.mjs`: CSP/frame denial, manifest «Fayz Market» id /app/, iOS tags + icon, SW scope, catalog, Biz haqimizda, no overflow, data kept on reopen, offline shell, SW cache = interface only, 0 CSP violations |
+| Regression | PASS | typecheck, unit 93, browser+Electron 22, Admin PWA 15, About UI 13 |
+
+NOT TESTED: real iPhone (Add to Home Screen, ordering, push) for either PWA.
+
 ## 2026-12-09 — native iPhone apps (Customer + Admin), dist cleanup
 
 | Check | Result | How |

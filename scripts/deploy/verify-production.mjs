@@ -35,6 +35,10 @@ checks.push(['admin PWA /admin-app/ 200 with CSP + frame denial', pwa.status ===
 const man = await fetch(`${API}/admin-app/manifest.webmanifest`).then(r => r.json()).catch(() => ({}));
 checks.push(['admin PWA manifest «Fayz Admin» standalone', man.name === 'Fayz Admin' && man.display === 'standalone']);
 checks.push(['admin PWA service worker served', (await fetch(`${API}/admin-app/sw.js`)).status === 200]);
+const shop = await fetch(`${API}/app/`);
+checks.push(['customer PWA /app/ 200 with CSP + frame denial', shop.status === 200 && /frame-ancestors 'none'/.test(shop.headers.get('content-security-policy') || '')]);
+const shopMan = await fetch(`${API}/app/manifest.webmanifest`).then(r => r.json()).catch(() => ({}));
+checks.push(['customer PWA manifest «Fayz Market» standalone', shopMan.name === 'Fayz Market' && shopMan.display === 'standalone']);
 const wk = await fetch(`${API}/admin/web-push/key`);
 checks.push(['web push key needs a session (401) and is never cached', wk.status === 401 && /no-store/.test(wk.headers.get('cache-control') || '')]);
 let failed = 0;

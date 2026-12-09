@@ -80,7 +80,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts` |
 | Admin | `apps/admin/src/main.tsx` | `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
-| Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-admin-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_ADMIN_GUIDE.md](IPHONE_ADMIN_GUIDE.md) |
+| Customer PWA (iPhone) | `apps/customer/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}`; `main.tsx` (`/app/` → API = origin, SW registration) | built by `scripts/build-pwa.mjs` → `build/pwa/app` → `/app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
+| Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
 | Desktop | `apps/desktop/main.cjs`, `preload.cjs`, `bridge-policy.cjs` | `api-url.json`; same admin bundle (About panel included) |
 | iPhone (customer) | `apps/ios/FayzCustomer/FayzCustomerApp.swift` | `WebViewController.swift` (bridge, links, location), `AppSchemeHandler.swift` (fayzapp://app: bundle + API proxy), `AppConfig.swift` (production URL); bundle id `uz.fayzmarket.customer`; no iOS admin target |
 
@@ -98,7 +99,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Android emulator | `scripts/android-qa/qa.sh regression` (docs/v1/QA_ANDROID.md) |
 | About us API (local) | `node scripts/v1/about-verify.mjs` |
 | Web Push (local, mock push service) | `node scripts/v1/webpush-verify.mjs` |
-| Admin PWA UI (local, Chrome 390 px) | `node scripts/build-admin-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs` |
+| Customer PWA UI (local, Chrome 390 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/customer-pwa-ui.mjs` |
+| Admin PWA UI (local, Chrome 390 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs` |
 | Admin PWA production (read-only) | `node scripts/ui-qa/admin-pwa-production.mjs <png>` |
 | About us UI (local, Chrome) | `npm run build:admin && npm run build:customer && node scripts/ui-qa/about-ui.mjs` |
 | Android upgrade (emulator) | `scripts/android-qa/qa.sh emulator start` then `node scripts/android-qa/upgrade.mjs <dir with *-debug.apk>` |
