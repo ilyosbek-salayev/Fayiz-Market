@@ -9,6 +9,8 @@ git-ignored `.local-qa/`.
 |---|---|---|
 | Customer PWA UI (local, Chrome 390×844) | PASS 11/11 | `scripts/ui-qa/customer-pwa-ui.mjs`: CSP/frame denial, manifest «Fayz Market» id /app/, iOS tags + icon, SW scope, catalog, Biz haqimizda, no overflow, data kept on reopen, offline shell, SW cache = interface only, 0 CSP violations |
 | Regression | PASS | typecheck, unit 93, browser+Electron 22, Admin PWA 15, About UI 13 |
+| Production deploy | PASS | `16d6bdb` → `28c6e342`; verify incl. `/app/` + `/admin-app/` (CSP, manifests), smoke 16/16 |
+| iOS Simulator Safari (production /app/) | PASS (simulator) | real store, categories, tab bar render in WebKit (`ios-sim/customer-pwa-safari.png`); Add to Home Screen needs a real tap |
 
 NOT TESTED: real iPhone (Add to Home Screen, ordering, push) for either PWA.
 
