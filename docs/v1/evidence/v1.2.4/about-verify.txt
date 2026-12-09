@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — About us + remote config. Isolated local Worker.
-2026-12-09T17:42:19.771Z
+2026-12-09T17:48:12.668Z
 PASS fresh store: about has no placeholder fields or links
 PASS safe defaults: theme yellow, maintenance off, features {}
 PASS ETag + If-None-Match → 304 when unchanged

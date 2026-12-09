@@ -146,6 +146,8 @@ try {
   const c3 = await fetch(API + '/categories');
   check(c3.headers.get('x-fayz-cache') !== 'hit' && (await c3.json()).categories.length === before + 1, 'admin change clears the cache: new category visible at once');
   check((await fetch(API + '/admin/orders', { headers: { Authorization: owner } })).headers.get('x-fayz-cache') === null, 'admin and personal data are never cached');
+  await fetch(API + '/storefront'); const sf1 = await fetch(API + '/storefront'), tag = sf1.headers.get('etag');
+  check(sf1.headers.get('x-fayz-cache') === 'hit' && (await fetch(API + '/storefront', { headers: { 'If-None-Match': `W/${tag}` } })).status === 304, 'cached storefront still answers 304 to a weak (W/) If-None-Match');
 
   // Maintenance / write freeze is enforced by the server, not only by the apps.
   check((await call('/admin/settings', { method: 'PUT', auth: manager, body: { maintenance_mode: '1' } })).status === 403, 'manager cannot switch maintenance → 403');

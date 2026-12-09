@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Business Analytics. Isolated local Worker.
-2026-12-09T17:39:59.908Z
+2026-12-09T17:46:48.320Z
 PASS no data yet: collecting=false, zero counts, conversion/duration null (no fake numbers)
 PASS today = 24 hourly buckets, Asia/Tashkent
 PASS anonymous → 401
@@ -48,6 +48,7 @@ PASS 20 heartbeats < 4 s locally
 PASS repeated GET /categories served from the 15 s micro cache
 PASS admin change clears the cache: new category visible at once
 PASS admin and personal data are never cached
+PASS cached storefront still answers 304 to a weak (W/) If-None-Match
 PASS manager cannot switch maintenance → 403
 PASS owner switches maintenance on
 PASS maintenance: POST /orders refused with the owner message (old apps too)
@@ -71,4 +72,4 @@ PASS the phone is free for a new registration (not PHONE_TAKEN; 60 s resend rule
 PASS GET /privacy: policy incl. analytics disclosure, strict CSP
 PASS GET /account-deletion: in-app + web steps, no scripts
 
-PASS 70 · FAIL 0
+PASS 71 · FAIL 0

@@ -20,7 +20,12 @@ export const microCache: MiddlewareHandler<Env> = async (c, next) => {
   if (hit && Date.now() - hit.at < TTL_MS) {
     c.header('X-Fayz-Cache', 'hit');
     if (hit.cacheControl) c.header('Cache-Control', hit.cacheControl);
-    if (hit.etag) { c.header('ETag', hit.etag); if (c.req.header('If-None-Match') === hit.etag) return c.body(null, 304); }
+    if (hit.etag) {
+      c.header('ETag', hit.etag);
+      // Same rule as the storefront route: a list of tags, weak (W/) form accepted — the CDN weakens tags when it compresses.
+      const inm = c.req.header('If-None-Match');
+      if (inm && inm.split(',').map(v => v.trim().replace(/^W\//, '')).includes(hit.etag.replace(/^W\//, ''))) return c.body(null, 304);
+    }
     c.header('Content-Type', hit.type);
     return c.body(hit.body.slice(0), 200);
   }
