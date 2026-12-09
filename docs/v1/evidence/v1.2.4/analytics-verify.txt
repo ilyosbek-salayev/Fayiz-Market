@@ -1,0 +1,58 @@
+Fayz Market 1.2.4 — Business Analytics. Isolated local Worker.
+2026-12-09T16:43:00.705Z
+PASS no data yet: collecting=false, zero counts, conversion/duration null (no fake numbers)
+PASS today = 24 hourly buckets, Asia/Tashkent
+PASS anonymous → 401
+PASS courier → 403
+PASS manager without permission → 403
+PASS manager cannot grant himself access → 403
+PASS owner grants manager access → manager 200
+PASS client cannot send order_created (server-side only) → 400
+PASS client cannot send payment_confirmed → 400
+PASS unknown event name → 400
+PASS malformed session id → 400
+PASS more than 40 events in one batch → 400
+PASS journey batch accepted (204)
+PASS retry of the same batch accepted (idempotent)
+PASS order with analyticsSession accepted
+PASS malformed analyticsSession never blocks an order (201)
+PASS collecting=true after first sessions
+PASS sessions 3, visitors 2 (unique), new 2
+PASS page views 1 and business clicks 2 (retry did not double count)
+PASS orders 2, confirmed 1, paid 1, revenue = received payment only
+PASS conversion = sessions with an order / sessions = 33.33%
+PASS session_end recorded (best effort)
+PASS funnel 3→2→2→2→1→1→1→1 (server-confirmed order/payment stages)
+PASS funnel conversion and drop-off rates
+PASS abandoned carts: 1 session with cart but no order
+PASS platform split android 1 / ios_pwa 2
+PASS traffic sources incl. sanitized UTM campaign and orders per source
+PASS most viewed products (ghost session ignored, retry not doubled)
+PASS best sellers from real order items
+PASS popular categories
+PASS searches 1, no-result searches 5
+PASS no-result terms: normalized, shown only if ≥2, phone/e-mail never stored
+PASS no phone number or e-mail anywhere in the analytics response
+PASS hourly series adds up (sessions, revenue)
+PASS admin analytics response is never cached by the network (no-store)
+PASS live: 2 active sessions / users (ended session excluded), marked approximate
+PASS range over 366 days → 400
+PASS future range → 400
+PASS last 7 days: 7 daily buckets + previous period for comparison
+PASS analytics disabled: ingest answers 204 without storing
+PASS storefront tells the apps analytics is off
+PASS no session stored while disabled
+PASS catalog unaffected
+PASS 20 heartbeats < 4 s locally
+PASS test customer registered (dev OTP)
+PASS account deletion requires explicit confirmation → 400
+PASS account deletion without session → 401
+PASS customer deletes own account → 200
+PASS session revoked after deletion
+PASS old phone + password no longer sign in
+PASS order kept as a business record after account deletion
+PASS the phone is free for a new registration (not PHONE_TAKEN; 60 s resend rule still applies)
+PASS GET /privacy: policy incl. analytics disclosure, strict CSP
+PASS GET /account-deletion: in-app + web steps, no scripts
+
+PASS 54 · FAIL 0

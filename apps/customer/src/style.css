@@ -394,3 +394,6 @@
 .about-social[data-platform="telegram"] .about-social-icon { color: #229ED9; }
 .about-social[data-platform="instagram"] .about-social-icon { color: #D62976; }
 .about-screen a.info-row, .about-screen a.info-row span { text-decoration: none; color: inherit; }
+
+/* Account deletion row: destructive action in the danger colour. */
+.info-row.danger-row > div > span:first-child, .info-row.danger-row > svg { color: var(--danger); }

@@ -9,7 +9,7 @@ import { storefrontRevision } from './storefront';
  * without updating this, so a deploy can never silently run code ahead of its schema (incident 2026-11-30: 1.2.4
  * code went live through a Git build while 0010 was still pending, breaking the admin dashboard after sign-in).
  */
-export const REQUIRED_MIGRATION = '0010_realtime_push_reads.sql';
+export const REQUIRED_MIGRATION = '0011_analytics.sql';
 
 type VersionMetadata = { id?: string; tag?: string; timestamp?: string };
 

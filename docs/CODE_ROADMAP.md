@@ -35,6 +35,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `delivery.ts` | couriers, delivery state machine | `/admin/couriers`, `/courier/deliveries*` |
 | `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `theme.default`, `texts`, `about`, `revision` + ETag), branding/banner admin, store route |
 | `about.ts` | «Biz haqimizda»: settings `about_*` + `about_links` (JSON), https/platform-host validation, public view (no empty/inactive items) | `/admin/about` (GET staff, PUT owner) | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
+| `analytics.ts` | business analytics: ingest (whitelist, dedupe by seq, daily aggregates), order link, dashboard queries, live, settings, retention — [ANALYTICS_ARCHITECTURE.md](ANALYTICS_ARCHITECTURE.md) | `POST /analytics/events`, `/admin/analytics`, `/admin/analytics/live`, `/admin/analytics/settings` |
+| `legal.ts` | public privacy policy and account-deletion page (store requirement), contacts from settings | `/privacy`, `/account-deletion` |
 | `webpush.ts` | Admin PWA Web Push: VAPID (secret `WEB_PUSH_VAPID_JWK`), aes128gcm, push-service allowlist, subscriptions in `push_tokens` (`platform='webpush'`), per-admin badge, self test | `/admin/web-push` (POST/DELETE), `/admin/web-push/key`, `/admin/web-push/test` |
 | `sync.ts` | dashboard sync counters (pending / unread / awaiting payment), mark order viewed | `/admin/sync`, `/admin/orders/:id/view` |
 | `realtime.ts` | `OrderHub` Durable Object (hibernating WebSockets), `publishSync` | `/admin/realtime` |
@@ -44,7 +46,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 
 ## Database
 
-- Migrations: `apps/api/migrations/0001…0010` (lock: `apps/api/migrations.lock.json`). Policy:
+- Migrations: `apps/api/migrations/0001…0011` (0011 = analytics_sessions/visitors/daily/orders) (lock: `apps/api/migrations.lock.json`). Policy:
   [DATABASE_POLICY.md](DATABASE_POLICY.md).
 - Tables (production, 2026-12-07): `admins`, `sessions`, `login_attempts`, `customers`, `customer_sessions`,
   `otp_codes`, `email_codes`, `telegram_auth_replays`, `categories`, `products`, `product_images`, `product_variants`,
@@ -77,8 +79,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 
 | App | Entry | Notes |
 |---|---|---|
-| Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts` |
-| Admin | `apps/admin/src/main.tsx` | `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
+| Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts`, `analytics.ts` (events, opt-out); account deletion + Maxfiylik in Profil |
+| Admin | `apps/admin/src/main.tsx` | `analytics.tsx` («Analitika»), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
 | Customer PWA (iPhone) | `apps/customer/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}`; `main.tsx` (`/app/` → API = origin, SW registration) | built by `scripts/build-pwa.mjs` → `build/pwa/app` → `/app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
 | Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
@@ -98,6 +100,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Browser UI | `node scripts/ui-qa/v124-ui.mjs`, `scripts/ui-qa/real-device-fixes-ui.mjs` |
 | Android emulator | `scripts/android-qa/qa.sh regression` (docs/v1/QA_ANDROID.md) |
 | About us API (local) | `node scripts/v1/about-verify.mjs` |
+| Analytics + account deletion + legal pages (local) | `node scripts/v1/analytics-verify.mjs` |
+| Analytics UI (customer PWA → admin, local) | `node scripts/build-pwa.mjs && node scripts/ui-qa/analytics-ui.mjs` |
 | Web Push (local, mock push service) | `node scripts/v1/webpush-verify.mjs` |
 | Customer PWA UI (local, Chrome 390 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/customer-pwa-ui.mjs` |
 | Admin PWA UI (local, Chrome 390 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/admin-pwa-ui.mjs` |

@@ -1,5 +1,5 @@
 Customer PWA — headless Chrome 390×844, local Worker, static files + headers as in production. NOT an iPhone.
-2026-12-09T11:04:56.252Z
+2026-12-09T16:54:22.508Z
 PASS GET /app/ → 200 with CSP and frame denial
 PASS manifest: «Fayz Market», standalone, own id /app/ (separate from Fayz Admin)
 PASS iOS Home Screen tags + own icon

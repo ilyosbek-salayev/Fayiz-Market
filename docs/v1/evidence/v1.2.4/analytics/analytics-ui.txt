@@ -1,0 +1,16 @@
+Fayz Market 1.2.4 — Analytics UI (headless Chrome, isolated local Worker)
+2026-12-09T16:55:15.154Z
+PASS customer PWA sent batches with the campaign attribution
+PASS product_view, add_to_cart, search_no_results delivered
+PASS hidden app → session_end beacon recorded by the server (1 session, ended)
+PASS no phone, e-mail, name or address in any analytics request
+PASS Profil shows Maxfiylik: statistics switch + privacy policy
+PASS after opt-out the app sends nothing
+PASS Analitika page: KPI cards, funnel, live strip
+PASS traffic source shows Instagram campaign
+PASS top products list shows the viewed product
+PASS desktop 1280: no horizontal overflow
+PASS 30-day period switches the chart to days
+PASS phone 390: no horizontal overflow
+
+PASS 12 · FAIL 0

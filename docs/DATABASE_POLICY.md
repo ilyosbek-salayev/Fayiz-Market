@@ -48,4 +48,5 @@ owner's explicit approval and a fresh export taken immediately before.
 | 0007 | 2026-11-25 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.0-20261125-055823.sql |
 | 0008 | 2026-11-25 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.1-20261125-075843.sql |
 | 0009 | 2026-11-26 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.2-20261126-210745.sql |
+| 0011 | 2026-12-09 16:57Z (manual apply, additive analytics tables; counts unchanged) | ~/FayzMarket-Private/backups/fayz-market-before-0011-20261209-165643.sql (sha256 9e68740b…bd0a7e83); bookmark 000000f0-00000000-0000513c-f95893dc45495fc9c20ce697f5a2924e |
 | 0010 | **2026-12-07 11:45Z** (late — see PROJECT_STATE incident) | ~/FayzMarket-Private/backups/fayz-market-before-0010-20261207-114435.sql (sha256 09e4c950…e2be63); bookmark 00000098-00000000-0000513a-5e4a79751d7f0e34d012f3c3debf0fee |

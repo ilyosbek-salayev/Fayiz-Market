@@ -3,6 +3,18 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-09 (evening) — Business Analytics, account deletion, legal pages
+
+| Check | Result | How |
+|---|---|---|
+| Unit | PASS 100/100 | incl. 7 analytics (privacy filters, whitelist, Tashkent days) |
+| Analytics + deletion + legal API (local Worker) | PASS 54/54 | `scripts/v1/analytics-verify.mjs`: access by role, server-only events rejected, retry dedupe, funnel, revenue = received only, sources/UTM, no PII in response, kill switch, order never blocked, account deletion keeps orders |
+| Analytics UI (Chrome, local) | PASS 12/12 | `scripts/ui-qa/analytics-ui.mjs`: real customer PWA events (campaign, product, cart, search, end beacon), opt-out stops sending, admin page desktop/phone light/dark, no overflow |
+| Regression | PASS | API 31 + 154 + 85 + 26 + 22; UI 11 + 15 + 13 + 22 |
+| Migration 0011 production | PASS | backup + bookmark, counts before = after, health ok |
+
+NOT TESTED: analytics from the Android APK / real iPhone (needs the next build / device).
+
 ## 2026-12-09 (later) — iPhone Customer PWA
 
 | Check | Result | How |

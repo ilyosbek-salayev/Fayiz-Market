@@ -6,6 +6,7 @@ import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
 import { BannerCarousel, paymentMethodNames, paymentStatusBadge, paymentStatusNames, type PaymentOption } from '../../../packages/ui/src/storefront';
 import { LocationStrip, StoreScreen, useStorefront, useUserLocation, type UserLocation } from './storefront';
+import { analyticsOptedOut, analyticsSessionId, initAnalytics, setAnalyticsOptOut, setAnalyticsRemote, track } from './analytics';
 import { AboutScreen, hasAbout } from './about';
 import { formatDateTime, friendlyError, isNetworkFailure, nativeDebug, nativeReload, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { EmptyState, Field, ProductCard, ProductImage, ProductSkeleton, SectionHeader, Sheet, Toast, revealOnFocus } from './components';
@@ -32,6 +33,7 @@ const PWA = location.pathname.startsWith('/app/');
 const API = import.meta.env.VITE_API_URL || (location.pathname.startsWith('/__app/') || PWA ? location.origin : 'http://localhost:8787');
 // PWA only: offline shell + automatic updates (network-first HTML; never caches catalog/orders/account data).
 if (PWA && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).then(reg => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update().catch(() => undefined); })).catch(() => undefined);
+initAnalytics(API);
 const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) || '') as T; } catch { return fallback; } };
 // Customer session token (module scope so every API call can attach it). Order-token calls pass their own header.
 let customerToken = '';
@@ -100,11 +102,12 @@ function App() {
   const { storefront } = useStorefront(api);
   const brand = useBrand(storefront?.brand);
   const [userLocation,setUserLocation] = useUserLocation();
-  const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false);
+  const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false); const [deleteAsk,setDeleteAsk] = useState(false); const [deleting,setDeleting] = useState(false); const [statsOff,setStatsOff] = useState(analyticsOptedOut());
   const [online,setOnline] = useState(() => navigator.onLine);
   useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online',on); window.addEventListener('offline',off); return () => { window.removeEventListener('online',on); window.removeEventListener('offline',off); }; },[]);
   // Server default theme applies only until the customer picks a theme themselves.
   useEffect(() => { const d = storefront?.theme?.default; if(d && themes[d] && localStorage.getItem('fayz_theme_chosen')!=='1') setTheme(d); },[storefront?.theme?.default]);
+  useEffect(() => { if(storefront) setAnalyticsRemote(storefront.features?.analytics !== false); },[storefront?.features?.analytics]);
   const maintenance = storefront?.maintenance?.enabled ? (storefront.maintenance.message || 'Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.') : '';
   const [fulfillment,setFulfillment] = useState<'delivery'|'pickup'>('delivery');
   const [paymentMethod,setPaymentMethod] = useState('cash');
@@ -116,12 +119,14 @@ function App() {
   const mapsKey = settings.google_maps_key || undefined;
   const dark = theme==='black';
   const signIn = useCallback((token:string, who:Customer) => {
-    customerToken = token; setCustomer(who); setAuthSheet(null); setQuickLogin(false); setLocked(false);
+    customerToken = token; setCustomer(who); setAuthSheet(null); setQuickLogin(false); setLocked(false); track('login_success');
     if(localStorage.getItem(BIO_FLAG)==='1' && biometricStored()) void biometricEnable(token); else localStorage.setItem('fayz_customer_token',token);
     setProfile(old => ({ ...old, customerName: old.customerName.trim() || who.name, phone: who.phone && who.phoneVerified ? who.phone : old.phone }));
     setToast({message:`Xush kelibsiz, ${who.name || 'mijoz'}!`});
   },[]);
-  const signOut = async () => { try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
+  const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
+  // Account deletion (store requirement): the server erases the login identity; orders stay as business records.
+  const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:'Hisobingiz oʻchirildi'}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
   const restore = useCallback(async (token:string) => { customerToken = token; try { const r = await api<{customer:Customer}>('/auth/me'); setCustomer(r.customer); return true; } catch { customerToken=''; return false; } },[]);
   useEffect(() => {
     void api<AuthConfig>('/auth/config').then(setAuthConfig).catch(() => setAuthConfig(null));
@@ -190,6 +195,7 @@ function App() {
   const feeText = (isPickup:boolean) => isPickup ? 'Qoʻshilmaydi' : feePending(false) ? 'Operator aniqlaydi' : feeFor(false) ? money(feeFor(false)) : 'Bepul';
   function quantity(product:Product, delta:number, variant:ProductVariant|null=null) {
     const key = lineKey(product.id, variant?.id), limit = variant ? variant.stock : product.stock;
+    if(delta<0 && (cart[key]||0)+delta<=0) track('remove_from_cart',{productId:product.id});
     setCartProducts(old => ({...old,[product.id]:product}));
     setCart(old => { const next={...old}; const count=Math.min(limit,Math.max(0,(next[key]||0)+delta)); if(count) next[key]=count; else delete next[key]; return next; });
   }
@@ -241,13 +247,25 @@ function App() {
       if(changed) { setCheckout(false); setCartNotice('Narx, variant yoki qoldiq oʻzgardi. Savatni qayta tekshiring.'); await load(); return; }
       // Pickup still sends a readable address so a server that predates pickup accepts the order unchanged.
       const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : profile.address.trim();
-      const result=await api<{order:StoredOrder}>('/orders',{method:'POST',body:JSON.stringify({customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod})});
+      track('button_click',{target:'place_order'});
+      const result=await api<{order:StoredOrder}>('/orders',{method:'POST',body:JSON.stringify({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod})});
       setSavedOrders(old => [{...result.order,paymentMethod},...old]); setCart({}); setCartProducts({}); setCheckout(false); setConfirmation(result.order.orderNumber); setTab('orders'); setCartNotice(''); setAttempted(false); setDeliveryDetails('');
     } catch(e) { setCheckoutError('Buyurtma yuborilmadi: '+friendlyError(e)); } finally { setSubmitting(false); }
   }
   const go = (next:Tab) => { setSelected(null); setTab(next); window.scrollTo({top:0}); };
-  const openSearch = () => { go('catalog'); setFocusSearch(true); };
+  const openSearch = () => { track('button_click',{target:'search_open'}); go('catalog'); setFocusSearch(true); };
   useEffect(() => { if(focusSearch && tab==='catalog') { searchRef.current?.focus(); setFocusSearch(false); } },[focusSearch,tab]);
+  // Usage statistics (analytics.ts): screens and business steps, derived from state so no screen is missed.
+  const screenName = selected ? 'product' : checkout ? 'checkout' : aboutOpen ? 'about' : tab;
+  useEffect(() => { track('screen_view',{screen:screenName}); if(screenName==='catalog') track('catalog_view'); if(screenName==='checkout') track('checkout_start'); if(screenName==='about') track('about_us_view'); },[screenName]);
+  useEffect(() => { if(selected) track('product_view',{productId:selected.id}); },[selected?.id]);
+  useEffect(() => { const c=categories.find(x => x.slug===category || String(x.id)===category); if(c) track('category_view',{categoryId:c.id}); },[category]);
+  const searched = useRef('');
+  useEffect(() => {
+    const term = search.trim(); if(loading || term.length<2 || term===searched.current) return;
+    const t = setTimeout(() => { searched.current = term; track('search'); if(!products.length && !error) track('search_no_results',{term}); },1500);
+    return () => clearTimeout(t);
+  },[search,loading,products.length,error]);
   /** Opens the product page; the full product (variants included) is fetched in the background. */
   const openProduct = (product:Product) => {
     setSelected(product); window.scrollTo({top:0});
@@ -256,7 +274,7 @@ function App() {
   /** A product with variants is added from its page (the variant must be chosen); the card opens that page. */
   const addToCart = (product:Product, variant:ProductVariant|null=null) => {
     if(hasVariants(product) && !variant) { openProduct(product); return; }
-    quantity(product,1,variant); setToast({message:variant ? `Savatga qoʻshildi: ${variant.label}` : 'Savatga qoʻshildi',action:'Savatni ochish',onAction:() => go('cart')});
+    track('add_to_cart',{productId:product.id}); quantity(product,1,variant); setToast({message:variant ? `Savatga qoʻshildi: ${variant.label}` : 'Savatga qoʻshildi',action:'Savatni ochish',onAction:() => go('cart')});
   };
   const closeCheckout = useCallback(() => setCheckout(false),[]);
   // Android Back: a non-home tab returns home; the product page returns to the list (sheets handle themselves).
@@ -276,14 +294,15 @@ function App() {
   /** Checkout uses the address the customer confirmed earlier — never a raw, unconfirmed GPS fix. */
   const openCheckout = () => { setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
   const bannerAction = (target:string) => {
+    track('banner_click');
     if(target==='store') setStoreOpen(true);
     else if(target==='catalog') go('catalog');
     else if(target.startsWith('category:')) { setCategory(target.slice(9)); go('catalog'); }
     else if(target.startsWith('product:')) void openSlug(target.slice(8));
   };
-  const payOnline = async (order:OrderView) => { setPaying(order.id); try { const r=await api<{url:string}>(`/orders/${order.id}/payment/link`,{headers:orderHeaders(order.id)}); openExternal(r.url); setToast({message:'Toʻlov sahifasi ochildi. Toʻlovdan soʻng shu yerga qayting.'}); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
+  const payOnline = async (order:OrderView) => { track('button_click',{target:'pay_online'}); setPaying(order.id); try { const r=await api<{url:string}>(`/orders/${order.id}/payment/link`,{headers:orderHeaders(order.id)}); openExternal(r.url); setToast({message:'Toʻlov sahifasi ochildi. Toʻlovdan soʻng shu yerga qayting.'}); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
   const claimTransfer = async (order:OrderView) => { setPaying(order.id); try { await api(`/orders/${order.id}/payment/claim`,{method:'POST',headers:orderHeaders(order.id)}); setToast({message:'Doʻkon toʻlovni tekshiradi'}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
-  const share = (product:Product) => { const text=`Fayz Market: ${product.name} — ${API}/p/${product.slug}`; if(window.FayzNative) window.FayzNative.share(text); else navigator.share?.({text}).catch(() => navigator.clipboard?.writeText(text)); };
+  const share = (product:Product) => { track('button_click',{target:'share'}); const text=`Fayz Market: ${product.name} — ${API}/p/${product.slug}`; if(window.FayzNative) window.FayzNative.share(text); else navigator.share?.({text}).catch(() => navigator.clipboard?.writeText(text)); };
 
   const card = (p:Product, rail=false) => <ProductCard key={p.id} product={p} rail={rail} inCart={inCartOf(p.id)} onOpen={() => openProduct(p)} onAdd={() => addToCart(p)} />;
   const errorState = error && <div className="state-card" role="alert">
@@ -388,7 +407,9 @@ function App() {
           {bio==='available' && <label className="info-row as-btn toggle-row"><Icon name="fingerprint" size={20} /><div><span>Barmoq izi bilan kirish</span><span className="t-caption">Sessiya telefon xavfsiz xotirasida shifrlanadi</span></div><input type="checkbox" checked={localStorage.getItem(BIO_FLAG)==='1'} onChange={toggleBiometric} /></label>}
           {bio==='none' && <div className="info-row"><Icon name="fingerprint" size={20} /><div><span>Barmoq izi</span><span className="t-caption">Telefon sozlamalarida barmoq izini qoʻshing</span></div></div>}
           <button className="info-row as-btn" onClick={signOut}><Icon name="logout" size={20} /><div><span>Chiqish</span></div><Icon name="chevron" size={18} /></button>
+          <button className="info-row as-btn danger-row" onClick={() => setDeleteAsk(true)}><Icon name="trash" size={20} /><div><span>Hisobni oʻchirish</span></div><Icon name="chevron" size={18} /></button>
         </div>
+        {deleteAsk && <div className="banner banner-error" role="alertdialog" aria-label="Hisobni oʻchirish"><Icon name="alert" size={20} /><div><strong>Hisob butunlay oʻchiriladi</strong><p className="t-caption">Ism, telefon, email va kirish maʼlumotlari oʻchiriladi. Buyurtmalar tarixi doʻkonda hisob-kitob uchun saqlanadi.</p><div className="cta-row"><button className="btn btn-danger" disabled={deleting} onClick={deleteAccount}>{deleting ? 'Oʻchirilmoqda…' : 'Ha, oʻchirish'}</button><button className="btn btn-secondary" onClick={() => setDeleteAsk(false)}>Bekor qilish</button></div></div></div>}
       </section> : <section className="panel account-cta">
         <div className="account-row"><span className="empty-icon small"><Icon name="user" size={24} /></span><div><strong>Hisobingizga kiring</strong><span className="t-caption">Buyurtmalaringiz barcha qurilmalarda saqlanadi, yetkazilgandan keyin baho qoldirasiz.</span></div></div>
         {authConfig?.phone.codeLogin ? <div className="cta-stack"><button className="btn btn-primary btn-lg btn-block" onClick={() => setQuickLogin(true)}><Icon name="phone" size={20} />Telefon raqam bilan kirish</button><button className="btn btn-secondary btn-block" onClick={() => setAuthSheet('login')}>Boshqa usullar: parol, email</button></div>
@@ -406,6 +427,10 @@ function App() {
       {hasAbout(storefront?.about) && <section className="panel"><div className="info-rows"><button className="info-row as-btn" onClick={() => setAboutOpen(true)}><Icon name="store" size={20} /><div><span>Biz haqimizda</span><span className="t-caption">Kompaniya, ijtimoiy tarmoqlar, aloqa</span></div><Icon name="chevron" size={18} /></button></div></section>}
       <section className="panel"><SectionHeader title="Doʻkon bilan aloqa" /><div className="info-rows">{storefront?.store.configured && <button className="info-row as-btn" onClick={() => setStoreOpen(true)}><Icon name="store" size={20} /><div><span className="t-caption">Doʻkon manzili</span><span>{storefront.store.address||storefront.store.name}</span></div><Icon name="chevron" size={18} /></button>}<div className="info-row"><Icon name="phone" size={20} /><div><span className="t-caption">Telefon</span><span className="num">{settings.contact_phone||'Aloqa raqami kiritilmagan'}</span></div></div>{settings.delivery_info && <div className="info-row"><Icon name="truck" size={20} /><div><span className="t-caption">Yetkazib berish</span><span>{settings.delivery_info}</span></div></div>}</div></section>
       {debug && <section className="panel"><SectionHeader title="Texnik sozlamalar" /><p className="t-caption panel-note">Faqat sinov (debug) ilovasida koʻrinadi.</p><div className="info-rows"><button className="info-row as-btn" onClick={openApiSettings}><Icon name="server" size={20} /><div><span>Server (API) manzili</span><span className="t-caption">Server manzilini oʻzgartirish</span></div><Icon name="chevron" size={18} /></button><button className="info-row as-btn" onClick={nativeReload}><Icon name="refresh" size={20} /><div><span>Ilovani qayta yuklash</span><span className="t-caption">Serverdan maʼlumotlarni qaytadan olish</span></div><Icon name="chevron" size={18} /></button></div></section>}
+      <section className="panel"><SectionHeader title="Maxfiylik" /><div className="info-rows">
+        <label className="info-row as-btn toggle-row"><Icon name="chart" size={20} /><div><span>Anonim statistika</span><span className="t-caption">Ilovani yaxshilash uchun umumiy foydalanish statistikasi</span></div><input type="checkbox" checked={!statsOff} onChange={e => { setAnalyticsOptOut(!e.target.checked); setStatsOff(!e.target.checked); }} /></label>
+        <button className="info-row as-btn" onClick={() => openExternal(`${API}/privacy`)}><Icon name="shield" size={20} /><div><span>Maxfiylik siyosati</span></div><Icon name="chevron" size={18} /></button>
+      </div></section>
       <p className="t-caption app-version">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION}</p>
     </div>;
   }

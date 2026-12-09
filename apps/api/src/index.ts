@@ -19,6 +19,8 @@ import { registerSync } from './sync';
 import { registerHealth } from './health';
 import { registerAbout } from './about';
 import { registerWebPush } from './webpush';
+import { SESSION_ID, linkOrder, registerAnalytics } from './analytics';
+import { registerLegal } from './legal';
 
 export { OrderHub };
 
@@ -27,7 +29,7 @@ app.use('*', (c, next) => bodyLimit({ maxSize: c.req.path === '/admin/images' ? 
 const ctxOf = (c: { executionCtx: unknown }) => { try { return c.executionCtx as { waitUntil(p: Promise<unknown>): void }; } catch { return undefined; } };
 // Realtime: after any successful change, every open dashboard is told to refresh (see realtime.ts). Sign-in and
 // code requests change no shop data and are left out.
-const QUIET = /^\/(auth|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime)(\/|$)/;
+const QUIET = /^\/(auth|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime|analytics|admin\/analytics)(\/|$)/;
 app.use('*', async (c, next) => {
   await next();
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS' && c.res.status < 400 && !QUIET.test(c.req.path)) publishSync(c.env, ctxOf(c));
@@ -135,6 +137,8 @@ app.post('/orders', async c => {
     address: z.string().trim().max(500).default(''),
     location: coordinates.optional(), deliveryDetails: z.string().trim().max(300).default(''),
     fulfillment: z.enum(['delivery', 'pickup']).default('delivery'), paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    // Analytics session of the app (random id). A bad value is dropped, never an order failure.
+    analyticsSession: z.string().regex(SESSION_ID).optional().catch(undefined),
   }));
   const s = await settingsMap(c.env.DB), store = await storeLocation(c.env.DB), options = checkoutOptions(c.env, s, store);
   if (input.fulfillment === 'delivery' && input.address.length < 5) fail(400, 'VALIDATION_ERROR', 'Yetkazib berish manzilini toʻliq kiriting');
@@ -192,6 +196,7 @@ app.post('/orders', async c => {
   if (!order) fail(500, 'ORDER_FAILED', 'Buyurtma yaratilmadi');
   await orderEvent(c.env.DB, order!.id, 'customer', customer?.id ?? null, 'order_created', { location: !!location, fulfillment: input.fulfillment, payment: paymentMethod });
   // Lock-screen safe: order reference, item count and total only — no name, phone or address.
+  linkOrder(c.env, ctxOf(c), order!.id, input.analyticsSession);
   const units = lines.reduce((a, l) => a + l.quantity, 0);
   await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order!.id, kind: 'new_order', title: 'Yangi buyurtma!', body: `Fayz Market'ga yangi buyurtma kelib tushdi. ${orderNumber} · ${units} dona · ${money(total)}${pickup ? ' · olib ketish' : ''}` });
   return c.json({ order: { id: order!.id, orderNumber, total, status: 'new', accessToken: token, fulfillment: input.fulfillment, paymentMethod, paymentStatus: 'pending', deliveryFee, deliveryFeePending, discountTotal } }, 201);
@@ -438,7 +443,7 @@ app.get('/admin/reports/summary', async c => {
   const daily = await c.env.DB.prepare("SELECT date(created_at) AS day,COUNT(*) AS orders,SUM(total) AS total FROM orders WHERE status!='cancelled' GROUP BY date(created_at) ORDER BY day DESC LIMIT 30").all();
   return c.json({ orders, payments, inventory, daily: daily.results });
 });
-app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
+app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200), support_email: z.union([z.literal(''), z.string().trim().email().max(120)]) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
 
 registerCustomers(app);
 registerDelivery(app);
@@ -447,6 +452,8 @@ registerSync(app);
 registerStorefront(app);
 registerAbout(app);
 registerWebPush(app);
+registerAnalytics(app);
+registerLegal(app);
 registerPayments(app);
 
 export default app;

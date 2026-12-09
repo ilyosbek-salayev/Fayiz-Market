@@ -270,6 +270,24 @@ export function registerCustomers(app: App) {
     return c.json({ ok: true });
   });
 
+  /**
+   * Account deletion (Google Play / App Store requirement; web path: /account-deletion). The login identity is
+   * erased: name, phone, e-mail, password, Telegram link, sessions and push tokens; review author names are blanked.
+   * Orders stay as business records (accounting, warranty, disputes) and remain linked only to the anonymous row.
+   */
+  app.delete('/auth/me', async c => {
+    const me = requireCustomer(c);
+    await parse(c, z.object({ confirm: z.literal('DELETE') }));
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE customers SET name='',phone=NULL,phone_verified_at=NULL,password_hash=NULL,telegram_id=NULL,telegram_username='',email=NULL,email_verified_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(me.id),
+      c.env.DB.prepare("UPDATE product_reviews SET author_name='' WHERE customer_id=?").bind(me.id),
+      c.env.DB.prepare("DELETE FROM push_tokens WHERE audience='customer' AND principal_id=?").bind(me.id),
+      c.env.DB.prepare('DELETE FROM customer_sessions WHERE customer_id=?').bind(me.id),
+    ]);
+    console.log(JSON.stringify({ event: 'customer_account_deleted', customer: me.id }));
+    return c.json({ ok: true });
+  });
+
   app.get('/customer/orders', async c => {
     const me = requireCustomer(c);
     const rows = await c.env.DB.prepare('SELECT * FROM orders WHERE customer_id=? ORDER BY id DESC LIMIT 50').bind(me.id).all<any>();

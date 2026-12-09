@@ -3,6 +3,20 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-09 (evening) — Business Analytics, account deletion, legal pages (1.2.4)
+
+- Migration **0011** (additive, 4 analytics tables) applied to production 16:57Z; restore point
+  `~/FayzMarket-Private/backups/fayz-market-before-0011-20261209-165643.sql`; row counts unchanged.
+- Admin «Analitika»: live users (approximate), visitors (new/returning), sessions and average duration, orders,
+  confirmed revenue (pending excluded), conversion, page views, business clicks, logins, 8-step funnel with
+  server-confirmed order/payment stages, platforms and versions, traffic sources + UTM campaigns, top viewed / added /
+  sold products, view→sale rate, categories, no-result searches, period filters (Asia/Tashkent) with comparison.
+  Owner can switch statistics off and grant managers access. Docs: ANALYTICS_ARCHITECTURE.md, ANALYTICS_PRIVACY.md.
+- Customer app: whitelisted events in batches, heartbeat, best-effort session end, opt-out in Profil → Maxfiylik,
+  order linked to its visit; analytics failures never affect shopping.
+- Customer account deletion in the app (`DELETE /auth/me`): identity erased, orders kept as business records.
+- Public pages `GET /privacy` and `GET /account-deletion` (contacts from settings; new optional setting `support_email`).
+
 ## 2026-12-09 (later) — iPhone Customer PWA (1.2.4)
 
 - Free, permanent iPhone install for both apps without an Apple Developer account: «Fayz Market» at `/app/` (new)

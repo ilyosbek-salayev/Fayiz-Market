@@ -9,7 +9,7 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | User-facing version | **1.2.4** (version lock — [PRODUCTION_RULES.md](PRODUCTION_RULES.md)) |
 | Git | `main` = `origin/main`; About module `8a9461f`, iOS target `5066408` (see git log) |
 | Production Worker | `fayz-market-api`; `GET /health` shows the exact commit/deployment. Every push of `main` deploys (Workers Builds). Rollback floor `4f030d8e` (OrderHub) |
-| Production D1 | `fayz-market`, migrations **0001–0010** applied (0010 on 2026-12-07 11:45Z) |
+| Production D1 | `fayz-market`, migrations **0001–0011** applied (0011 analytics on 2026-12-09 16:57Z) |
 | R2 | `fayz-market-images` — untouched |
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |
 | Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; verified with an FCM validate-only call), `WEB_PUSH_VAPID_JWK` (2026-12-08, generated straight into the secret) |

@@ -6,6 +6,7 @@ import { BrandMark, type Brand } from '../../../packages/ui/src/brand';
 import { openExternal } from '../../../packages/ui/src/native';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { SocialIcon, isSafeLink, platformName, type About } from '../../../packages/ui/src/social';
+import { track } from './analytics';
 
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
@@ -25,7 +26,12 @@ export function AboutScreen({ about, brand, dark, offline, version, onClose }: {
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, []);
-  const open = (url: string) => { if (isSafeLink(url)) openExternal(url); };
+  const open = (url: string) => {
+    if (!isSafeLink(url)) return;
+    const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+    if (/(^|\.)(t\.me|telegram\.me)$/.test(host)) track('telegram_click'); else if (/(^|\.)instagram\.com$/.test(host)) track('instagram_click');
+    openExternal(url);
+  };
   const links = (about.links || []).filter(l => isSafeLink(l.url));
   const tel = about.phone ? about.phone.replace(/[^\d+]/g, '') : '';
   const logoBrand = about.logo ? { ...brand, logoLight: about.logo, logoDark: about.logo } : brand;

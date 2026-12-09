@@ -8,6 +8,7 @@ import { paymentMethodNames, paymentStatusBadge, paymentStatusNames } from '../.
 import { NumberInput } from '../../../packages/ui/src/NumberInput';
 import { AboutPanel } from './about-admin';
 import { BannersView, BrandPanel, OrderPayment, PaymentSettingsPanel, StorePanel, ThemePanel, useAdminTheme, type PaymentRow } from './storefront-admin';
+import { AnalyticsView } from './analytics';
 import { NETWORK_MESSAGE, formatDateTime, formatDay, friendlyError, nativeDebug, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { ConfirmDialog, EmptyState, Field, IconAction, MetricCard, Modal, Panel, Thumb, Toggle } from './components';
 import { CourierApp } from './courier';
@@ -29,7 +30,7 @@ declare global { interface Window { fayzDesktop?: { request: (input: { path: str
 
 const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
 registerServiceWorker();
-type View = 'dashboard' | 'products' | 'categories' | 'orders' | 'banners' | 'reviews' | 'settings' | 'integrations';
+type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'banners' | 'reviews' | 'settings' | 'integrations';
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
@@ -41,6 +42,7 @@ const roleNames: Record<string, string> = staffRoles;
 const emptyProduct = { name: '', slug: '', description: '', categoryId: 0, price: 0, stock: 0, active: true, featured: false, images: [] as string[], ...emptyExtras };
 const views: [View, string, IconName, string][] = [
   ['dashboard', 'Boshqaruv', 'chart', 'Savdo va ombor holati'],
+  ['analytics', 'Analitika', 'users', 'Tashriflar, konversiya va mahsulotlar'],
   ['products', 'Mahsulotlar', 'box', 'Katalog, narx va qoldiq'],
   ['categories', 'Kategoriyalar', 'layers', 'Katalog boʻlimlari'],
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
@@ -235,7 +237,7 @@ function App() {
     {busy && <div className="progress" aria-hidden="true" />}
     <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Boʻlimlar">
       <div className="side-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong>{brand.name}</strong><span>Boshqaruv paneli</span></div><button className="icon-btn side-close" onClick={closeMenu} aria-label="Menyuni yopish"><Icon name="close" /></button></div>
-      <nav className="side-nav">{views.filter(([key]) => (key !== 'integrations' || role === 'owner')).map(([key, label, icon]) => <button key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : undefined}><Icon name={icon} size={20} /><span>{label}</span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</button>)}</nav>
+      <nav className="side-nav">{views.filter(([key]) => (key !== 'integrations' || role === 'owner') && (key !== 'analytics' || role === 'owner' || role === 'manager')).map(([key, label, icon]) => <button key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : undefined}><Icon name={icon} size={20} /><span>{label}</span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</button>)}</nav>
       <div className="side-foot"><div className="side-user"><span className="avatar-sm"><Icon name="user" size={18} /></span><div><span className="t-caption">{me?.name || me?.email || 'Rol'}</span><strong>{roleNames[role] || role}</strong></div></div>{canLock && <button className="btn btn-secondary btn-block" onClick={lockApp} disabled={busy}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={logout} disabled={busy} title="Sessiya yopiladi, barmoq izi bilan kirish oʻchadi"><Icon name="logout" size={18} />Hisobdan chiqish</button></div>
     </aside>
     <div className={`drawer-backdrop${menuOpen ? ' show' : ''}`} data-open={menuOpen} onClick={closeMenu} aria-hidden="true" />
@@ -267,6 +269,8 @@ function App() {
               </tbody></table></div>}
           </Panel>
         </>}
+
+        {view === 'analytics' && <AnalyticsView request={request} role={role} />}
 
         {view === 'products' && <>
           <div className="list-meta"><span className="num">{loading ? 'Yuklanmoqda...' : `${total} ta mahsulot`}</span>{pages > 1 && <span className="num">{page}-sahifa</span>}</div>

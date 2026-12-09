@@ -10,6 +10,7 @@
     "0007_v1_storefront.sql": "d9d9613420e4a1947f05d736529e7feaf18760a8ce18ed2e1e63b17b94833e25",
     "0008_phone_login_delivery_fee.sql": "ba58798c1f2f62dd89d3b9a8f9e60dab2bc9827b02e4ac157d145b732f3d66e0",
     "0009_variants_checkout.sql": "c68d06825e4f4f6f3e8ae6a78ce1e876734e0fdab9483d234368c11ed48b5496",
-    "0010_realtime_push_reads.sql": "9183b2fce66311253e6653ff4b14571afbe2ddcaedcea087b4dc3f9157e19685"
+    "0010_realtime_push_reads.sql": "9183b2fce66311253e6653ff4b14571afbe2ddcaedcea087b4dc3f9157e19685",
+    "0011_analytics.sql": "7458898abd8180a17563ed61bd80938ff6fc09f7b46255a48ab69302a3b4fa66"
   }
 }
