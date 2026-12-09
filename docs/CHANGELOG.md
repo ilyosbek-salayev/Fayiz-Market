@@ -3,6 +3,19 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-09 (night) — performance, Android API 36, updates, maintenance, migration plan (1.2.4)
+
+- Load test on staging: 1 000 concurrent shoppers failed with «D1 DB is overloaded» (29 % errors) → 15 s per-isolate
+  cache for public catalogue reads (`microcache.ts`) → 1 000 users p95 167 ms, 0 % errors. Stock race: 150 orders vs
+  stock 100 → exactly 100 accepted, stock 0.
+- Android **versionCode 13**: customer targets **API 36** (Play requirement): edge-to-edge + keyboard insets,
+  predictive-back opt-out, notification permission asked once after the first order; `appVersionCode()` bridge.
+- Admin update notice (`/admin/app-release`, Sozlamalar → «Admin ilova yangilanishi»); maintenance switch for the
+  owner (Sozlamalar → «Texnik xizmat rejimi») now also enforced by `POST /orders` (503 MAINTENANCE).
+- Analytics: unknown session → `{restart:true}` (no silently dropped events); switch cached 30 s.
+- Public `/settings` hides internal keys. Desktop DMG/EXE rebuilt with «Analitika».
+- Docs: PERFORMANCE_REPORT, GOOGLE_PLAY_RELEASE, AUTOMATIC_UPDATES, CLIENT_MIGRATION (+ scripts/migrate, scripts/load).
+
 ## 2026-12-09 (evening) — Business Analytics, account deletion, legal pages (1.2.4)
 
 - Migration **0011** (additive, 4 analytics tables) applied to production 16:57Z; restore point

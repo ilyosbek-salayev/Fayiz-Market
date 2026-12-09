@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Admin PWA Web Push. Isolated local Worker; mock push service verifies VAPID + decrypts (not Apple's real service).
-2026-12-09T16:52:51.921Z
+2026-12-09T17:42:29.231Z
 PASS GET /admin/web-push/key returns the public VAPID key (private key never leaves the secret)
 PASS response does not contain the private key
 PASS anonymous key request → 401

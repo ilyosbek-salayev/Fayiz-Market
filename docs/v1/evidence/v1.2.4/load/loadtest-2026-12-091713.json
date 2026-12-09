@@ -1,0 +1,231 @@
+{
+  "at": "2026-12-09T17:13:02.982Z",
+  "target": "fayz-market-api-staging.ilyosbeksalayev240.workers.dev",
+  "stageSeconds": 40,
+  "thinkTime": "3–7 s",
+  "mix": "browse 55% · search 20% · lists 10% · heartbeat 10% · order ≈1.7% of actions",
+  "admins": 2,
+  "realtimeSockets": {
+    "requested": 20,
+    "open": 20
+  },
+  "stoppedBecause": "stage 1000 not stable (p95 258 ms, errors 29.37 %)",
+  "totalRequests": 23255,
+  "estimatedRowsWritten": 31456,
+  "stages": [
+    {
+      "vus": 250,
+      "seconds": 47,
+      "requests": 3333,
+      "rps": 70.9,
+      "p50": 191,
+      "p95": 282,
+      "p99": 404,
+      "errorRate": 0,
+      "timeouts": 0,
+      "analyticsRateLimited": 250,
+      "orders": 30,
+      "realtimeMessages": 600,
+      "codes": {
+        "200": 2273,
+        "201": 30,
+        "204": 780,
+        "429": 250
+      },
+      "groups": {
+        "admin": {
+          "n": 42,
+          "p50": 252,
+          "p95": 413
+        },
+        "storefront": {
+          "n": 250,
+          "p50": 265,
+          "p95": 318
+        },
+        "analytics": {
+          "n": 1030,
+          "p50": 193,
+          "p95": 254
+        },
+        "admin-analytics": {
+          "n": 14,
+          "p50": 319,
+          "p95": 371
+        },
+        "catalog": {
+          "n": 858,
+          "p50": 190,
+          "p95": 234
+        },
+        "lists": {
+          "n": 308,
+          "p50": 148,
+          "p95": 177
+        },
+        "product": {
+          "n": 503,
+          "p50": 190,
+          "p95": 233
+        },
+        "search": {
+          "n": 298,
+          "p50": 190,
+          "p95": 237
+        },
+        "order": {
+          "n": 30,
+          "p50": 504,
+          "p95": 575
+        }
+      },
+      "pass": true
+    },
+    {
+      "vus": 500,
+      "seconds": 47,
+      "requests": 6555,
+      "rps": 140.1,
+      "p50": 186,
+      "p95": 295,
+      "p99": 413,
+      "errorRate": 0,
+      "timeouts": 0,
+      "analyticsRateLimited": 500,
+      "orders": 54,
+      "realtimeMessages": 1080,
+      "codes": {
+        "200": 4439,
+        "201": 54,
+        "204": 1562,
+        "429": 500
+      },
+      "groups": {
+        "admin": {
+          "n": 42,
+          "p50": 258,
+          "p95": 401
+        },
+        "storefront": {
+          "n": 500,
+          "p50": 289,
+          "p95": 364
+        },
+        "analytics": {
+          "n": 2062,
+          "p50": 188,
+          "p95": 269
+        },
+        "admin-analytics": {
+          "n": 14,
+          "p50": 329,
+          "p95": 470
+        },
+        "search": {
+          "n": 596,
+          "p50": 183,
+          "p95": 241
+        },
+        "catalog": {
+          "n": 1678,
+          "p50": 185,
+          "p95": 238
+        },
+        "product": {
+          "n": 1037,
+          "p50": 184,
+          "p95": 244
+        },
+        "lists": {
+          "n": 572,
+          "p50": 143,
+          "p95": 177
+        },
+        "order": {
+          "n": 54,
+          "p50": 483,
+          "p95": 565
+        }
+      },
+      "pass": true
+    },
+    {
+      "vus": 1000,
+      "seconds": 47,
+      "requests": 13217,
+      "rps": 282.2,
+      "p50": 130,
+      "p95": 258,
+      "p99": 381,
+      "errorRate": 29.37,
+      "timeouts": 34,
+      "analyticsRateLimited": 866,
+      "orders": 98,
+      "realtimeMessages": 1080,
+      "codes": {
+        "200": 6193,
+        "201": 54,
+        "204": 2222,
+        "429": 866,
+        "500": 3848
+      },
+      "groups": {
+        "admin": {
+          "n": 48,
+          "p50": 172,
+          "p95": 414
+        },
+        "storefront": {
+          "n": 1000,
+          "p50": 220,
+          "p95": 339
+        },
+        "analytics": {
+          "n": 4133,
+          "p50": 130,
+          "p95": 247
+        },
+        "admin-analytics": {
+          "n": 16,
+          "p50": 241,
+          "p95": 399
+        },
+        "search": {
+          "n": 1270,
+          "p50": 127,
+          "p95": 230
+        },
+        "catalog": {
+          "n": 3344,
+          "p50": 129,
+          "p95": 223
+        },
+        "product": {
+          "n": 2016,
+          "p50": 126,
+          "p95": 226
+        },
+        "lists": {
+          "n": 1258,
+          "p50": 115,
+          "p95": 171
+        },
+        "order": {
+          "n": 98,
+          "p50": 281,
+          "p95": 456
+        }
+      },
+      "pass": false
+    }
+  ],
+  "stockRace": {
+    "stockBefore": 100,
+    "attempts": 150,
+    "accepted": 100,
+    "outOfStock409": 50,
+    "other": 0,
+    "stockAfter": 0,
+    "pass": true
+  }
+}

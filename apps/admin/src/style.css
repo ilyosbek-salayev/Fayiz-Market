@@ -515,3 +515,4 @@ tr.unseen td, .m-card.unseen .m-card-row strong { font-weight: 700; }
 .table.compact td, .table.compact th { padding-top: 8px; padding-bottom: 8px; }
 @media (max-width: 1023px) { .an-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 759px) { .an-toolbar { flex-wrap: nowrap; } .an-toolbar .chips-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; } .an-toolbar .chip { flex: none; } .an-toolbar:has(.an-custom) { flex-wrap: wrap; } .an-bars li { grid-template-columns: minmax(0, 1fr) auto; } .an-bars .an-bar-track { grid-column: 1 / -1; grid-row: 2; } .an-custom { width: 100%; } .an-custom input { flex: 1; min-width: 0; } }
+.update-hash { display: block; margin-top: 2px; font-family: ui-monospace, Menlo, monospace; }

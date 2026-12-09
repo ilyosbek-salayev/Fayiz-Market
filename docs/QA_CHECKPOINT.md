@@ -3,6 +3,20 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-09 (night) — performance, Android API 36, updates, migration rehearsal
+
+| Check | Result | How |
+|---|---|---|
+| Load test (staging, 3–7 s think time) | PASS up to 1 000 VUs after fix | `scripts/load/loadtest.mjs`: 50/100/250/500 p95 ≤ 295 ms 0 %; 1 000: 29 % D1 overload → micro cache → p95 167 ms 0 %; 2 500+ NOT TESTED (quota) |
+| Stock consistency under concurrency | PASS (every run) | 150 parallel orders vs stock 100 → 100 accepted, stock 0, never negative |
+| Android customer API 36 | PASS 12/12 EMULATOR (Android 16) | `scripts/android-qa/target36-check.mjs`: edge-to-edge, IME, Back, notification permission once, analytics platform android |
+| API (analytics + deletion + legal + cache + release + maintenance) | PASS 70/70 | `scripts/v1/analytics-verify.mjs` |
+| Regression | PASS | unit 100; API 31 + 154 + 85 + 26 + 22; UI 11 + 15 + 14 + 13 + 22 |
+| Restore rehearsal from a production snapshot | PASS 6/6 | `export-source.sh` (read-only) + `rehearse-import.mjs`: 37 tables same counts, integrity, FK, hashes |
+| APK signing | PASS | code 13, cert SHA-256 93f0f845… = 1.2.3/12 |
+
+NOT TESTED: real phones, signed AAB, Windows runtime, desktop auto-update (blocked by signing).
+
 ## 2026-12-09 (evening) — Business Analytics, account deletion, legal pages
 
 | Check | Result | How |

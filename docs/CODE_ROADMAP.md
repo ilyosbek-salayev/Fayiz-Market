@@ -36,6 +36,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `theme.default`, `texts`, `about`, `revision` + ETag), branding/banner admin, store route |
 | `about.ts` | «Biz haqimizda»: settings `about_*` + `about_links` (JSON), https/platform-host validation, public view (no empty/inactive items) | `/admin/about` (GET staff, PUT owner) | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
 | `analytics.ts` | business analytics: ingest (whitelist, dedupe by seq, daily aggregates), order link, dashboard queries, live, settings, retention — [ANALYTICS_ARCHITECTURE.md](ANALYTICS_ARCHITECTURE.md) | `POST /analytics/events`, `/admin/analytics`, `/admin/analytics/live`, `/admin/analytics/settings` |
+| `microcache.ts` | 15 s per-isolate cache of public catalogue GETs (`/storefront`, `/categories`, `/settings`, `/products`), cleared by any write — D1 overload fix ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)) | — |
+| `releases.ts` | Android Admin update notice (versionCode, https URL, SHA-256), owner-only write | `/admin/app-release` |
 | `legal.ts` | public privacy policy and account-deletion page (store requirement), contacts from settings | `/privacy`, `/account-deletion` |
 | `webpush.ts` | Admin PWA Web Push: VAPID (secret `WEB_PUSH_VAPID_JWK`), aes128gcm, push-service allowlist, subscriptions in `push_tokens` (`platform='webpush'`), per-admin badge, self test | `/admin/web-push` (POST/DELETE), `/admin/web-push/key`, `/admin/web-push/test` |
 | `sync.ts` | dashboard sync counters (pending / unread / awaiting payment), mark order viewed | `/admin/sync`, `/admin/orders/:id/view` |
@@ -80,7 +82,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | App | Entry | Notes |
 |---|---|---|
 | Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts`, `analytics.ts` (events, opt-out); account deletion + Maxfiylik in Profil |
-| Admin | `apps/admin/src/main.tsx` | `analytics.tsx` («Analitika»), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
+| Admin | `apps/admin/src/main.tsx` | `analytics.tsx` («Analitika»), `app-update.tsx` (update banner, release + maintenance panels), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
 | Customer PWA (iPhone) | `apps/customer/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}`; `main.tsx` (`/app/` → API = origin, SW registration) | built by `scripts/build-pwa.mjs` → `build/pwa/app` → `/app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
 | Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
@@ -109,10 +111,13 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | About us UI (local, Chrome) | `npm run build:admin && npm run build:customer && node scripts/ui-qa/about-ui.mjs` |
 | Android upgrade (emulator) | `scripts/android-qa/qa.sh emulator start` then `node scripts/android-qa/upgrade.mjs <dir with *-debug.apk>` |
 | Production (read-only) | `node scripts/deploy/verify-production.mjs` |
+| Android API 36 behaviour (emulator) | `scripts/android-qa/qa.sh emulator start && node scripts/android-qa/target36-check.mjs` |
+| Load test (staging only) | `LT_BASE=<staging> LT_TOKEN_FILE=<file> node scripts/load/loadtest.mjs 50,100,250,500,1000` |
+| Account move: snapshot + restore rehearsal | `scripts/migrate/export-source.sh` → `node scripts/migrate/rehearse-import.mjs <dir>` ([CLIENT_MIGRATION.md](CLIENT_MIGRATION.md)) |
 
 ## Build and deploy
 
-`scripts/build-apks.sh` (`npm run build:apks`), `scripts/build-ios.sh simulator|device|archive|ipa`, desktop:
+`scripts/build-apks.sh` (`npm run build:apks`), Play bundle `cd apps/android && ./gradlew :customer:bundleRelease -PfayzPlay` ([GOOGLE_PLAY_RELEASE.md](GOOGLE_PLAY_RELEASE.md)), `scripts/build-ios.sh simulator|device|archive|ipa`, desktop:
 `cd apps/desktop && VITE_API_URL=<prod> npm run prepare:web && npx electron-builder --mac dmg --arm64 -c.directories.output=<tmp outside the repo>`
 (and `--win nsis --x64`; building inside the iCloud-synced repo breaks codesign), then `env -u VITE_API_URL npm run build:admin`
 to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).

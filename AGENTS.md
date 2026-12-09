@@ -19,6 +19,13 @@ its rules into other files — link to it.
 Skip `node_modules`, `dist`, `build`, `apps/android/*/build`, `apps/desktop/release*`, `apps/mobile` (dead Expo
 folder), lockfiles, screenshots, evidence PNGs and large logs unless the task is about them.
 
+## Topic docs (read only when the task needs them)
+
+[ANALYTICS_ARCHITECTURE.md](docs/ANALYTICS_ARCHITECTURE.md) · [ANALYTICS_PRIVACY.md](docs/ANALYTICS_PRIVACY.md) ·
+[AUTOMATIC_UPDATES.md](docs/AUTOMATIC_UPDATES.md) · [CLIENT_MIGRATION.md](docs/CLIENT_MIGRATION.md) ·
+[PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md) · [GOOGLE_PLAY_RELEASE.md](docs/GOOGLE_PLAY_RELEASE.md).
+Load tests run on staging only (`scripts/load/loadtest.mjs` refuses production).
+
 ## Release folders
 
 `dist/` holds only finished installers (`Android/`, `iPhone/`, `Windows/`, `macOS/`); technical output goes to

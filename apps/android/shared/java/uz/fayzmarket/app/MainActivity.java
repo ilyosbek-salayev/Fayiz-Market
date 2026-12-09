@@ -29,7 +29,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import java.io.File;
 import java.io.InputStream;
 
@@ -39,6 +42,8 @@ import java.io.InputStream;
  */
 public final class MainActivity extends Activity {
   private WebView web;
+  /** Holds the WebView; on Android 15+ (edge-to-edge) its padding keeps content clear of the system bars and keyboard. */
+  private FrameLayout root;
   private ValueCallback<Uri[]> files;
   private Uri captureUri;
   private File captureFile;
@@ -46,7 +51,7 @@ public final class MainActivity extends Activity {
   private String geoOrigin;
   private volatile String pendingOrderId;
   private Biometrics biometrics;
-  private static final int PICK_FILE = 41, CAPTURE_PHOTO = 42, LOCATION_PERMISSION = 43;
+  private static final int PICK_FILE = 41, CAPTURE_PHOTO = 42, LOCATION_PERMISSION = 43, NOTIFICATION_PERMISSION = 44;
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
@@ -54,7 +59,19 @@ public final class MainActivity extends Activity {
     clearStaleServerOverride();
     web = new WebView(this);
     web.setBackgroundColor(Color.parseColor("#FAFAF7"));
-    setContentView(web);
+    root = new FrameLayout(this);
+    root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    setContentView(root);
+    if (edgeToEdge()) {
+      // Android 15+ draws apps under the status/navigation bars and no longer resizes for the keyboard: pad the
+      // container by the bars, cutout and keyboard so the web page keeps exactly the area it had before.
+      root.setOnApplyWindowInsetsListener((v, insets) -> {
+        android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+        v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+        return WindowInsets.CONSUMED;
+      });
+    }
     applySystemBars("#FAFAF7", true);
     createChannels();
     WebSettings settings = web.getSettings();
@@ -208,7 +225,22 @@ public final class MainActivity extends Activity {
 
   // ---------- Notifications ----------
   private void createChannels() { Notifier.channels(this); }
-  private void showNotification(String key, String title, String body, String orderId) { Notifier.show(this, key, title, body, orderId); }
+  private void showNotification(String key, String title, String body, String orderId) {
+    askNotificationPermissionOnce();
+    Notifier.show(this, key, title, body, orderId);
+  }
+  /**
+   * Android 13+ apps targeting API 33+ must ask for POST_NOTIFICATIONS. Asked once, the first time the page wants to
+   * show a notice (an order status change), never at start-up; the answer is final until the user changes settings.
+   */
+  void askNotificationPermissionOnce() {
+    if (Build.VERSION.SDK_INT < 33 || getApplicationInfo().targetSdkVersion < 33) return;
+    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+    android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+    if (prefs.getBoolean("notification_permission_asked", false)) return;
+    prefs.edit().putBoolean("notification_permission_asked", true).apply();
+    requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION);
+  }
   /** FCM token issued or rotated: hand it to the page, which registers it for the signed-in session. */
   private void deliverPushToken(String token) {
     runOnUiThread(() -> {
@@ -246,9 +278,19 @@ public final class MainActivity extends Activity {
   }
   private void openAppSettings() { try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException ignored) { } }
   private boolean debuggable() { return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+  /** True when the system enforces edge-to-edge (Android 15+ for apps targeting API 35+). */
+  private boolean edgeToEdge() { return Build.VERSION.SDK_INT >= 35 && getApplicationInfo().targetSdkVersion >= 35; }
   private void applySystemBars(String color, boolean light) {
     try {
       int value = Color.parseColor(color);
+      if (edgeToEdge()) {
+        // Bar colours are ignored on Android 15+: the container behind the bars carries the colour instead.
+        root.setBackgroundColor(value);
+        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) controller.setSystemBarsAppearance(light ? mask : 0, mask);
+        return;
+      }
       getWindow().setStatusBarColor(value);
       int flags = getWindow().getDecorView().getSystemUiVisibility();
       flags = light ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -300,6 +342,11 @@ public final class MainActivity extends Activity {
       if (!Push.configured(MainActivity.this)) return "unconfigured";
       return Push.token(MainActivity.this).isEmpty() ? "pending" : "ready";
     }
+    /** Installed versionCode (update notice in the admin app compares it with the published release). */
+    @JavascriptInterface public long appVersionCode() {
+      try { android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0); return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; } catch (Exception e) { return 0; }
+    }
+    @JavascriptInterface public void requestNotifications() { runOnUiThread(MainActivity.this::askNotificationPermissionOnce); }
     @JavascriptInterface public boolean notificationsEnabled() { return Notifier.enabled(MainActivity.this); }
     @JavascriptInterface public boolean batteryRestricted() {
       if (Build.VERSION.SDK_INT < 23) return false;

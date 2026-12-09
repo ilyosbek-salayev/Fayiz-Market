@@ -4,15 +4,17 @@ Bu hujjat doʻkon egasi (super admin) uchun: tizim nimalarni qila oladi, kundali
 
 ## 1. Tarkib
 
-| Qism | Kim uchun | Qayerda |
+| Qism | Kim uchun | Qanday oʻrnatiladi |
 |---|---|---|
-| **Fayz Market** (Android) | Xaridorlar | `dist/apk/v1.2.1/fayz-market-customer.apk` |
-| **Fayz Market Admin** (Android) | Egasi, administratorlar, kuryerlar | `dist/apk/v1.2.1/fayz-market-admin.apk` |
-| **Fayz Market Admin** (macOS) | Egasi, administratorlar | `dist/desktop/fayz-market-admin-1.2.1-macos-arm64.dmg` |
-| **Fayz Market Admin** (Windows) | Egasi, administratorlar | `dist/desktop/fayz-market-admin-1.2.1-windows-x64-setup.exe` |
+| **Fayz Market** (Android) | Xaridorlar | `dist/Android/FayzMarket-Customer-v1.2.4.apk` — telefonga yuboring, oching, «Oʻrnatish» (Google Play’ga chiqqach — Play’dan) |
+| **Fayz Admin** (Android) | Egasi, menejerlar, kuryerlar | `dist/Android/FayzMarket-Admin-v1.2.4.apk` — xuddi shunday |
+| **Fayz Market** (iPhone) | Xaridorlar | Safari’da `…workers.dev/app/` → Ulashish → «Bosh ekranga qoʻshish» |
+| **Fayz Admin** (iPhone) | Egasi, menejerlar | Safari’da `…workers.dev/admin-app/` → «Bosh ekranga qoʻshish» (docs/IPHONE_PWA_GUIDE.md) |
+| **Fayz Admin** (Windows) | Egasi, menejerlar | `dist/Windows/FayzMarket-Admin-v1.2.4.exe` → «More info → Run anyway» (imzosiz) |
+| **Fayz Admin** (macOS) | Egasi, menejerlar | `dist/macOS/FayzMarket-Admin-v1.2.4.dmg` → ilovani Applications’ga torting; birinchi marta oʻng tugma → «Open» |
 | Server | — | Cloudflare Worker `fayz-market-api`, D1 `fayz-market`, R2 `fayz-market-images` |
 
-Foydalanuvchiga mahsulot nomi «Fayz Market V1» sifatida koʻrsatiladi. Texnik versiya **1.2.1** (Android versionCode 8), shuning uchun ilova eski versiya ustidan yangilanadi.
+Versiya hamma joyda **V1.2.4**; Android versiya kodi **13** — eski ilova ustidan maʼlumot yoʻqolmasdan oʻrnatiladi.
 
 Android APK’lar endi **release** build:
 
@@ -74,6 +76,22 @@ Android APK’lar endi **release** build:
 **Olib ketish buyurtmasi.** Holatlar ketma-ketligi: Tasdiqlash → Tayyorlanmoqda → **Olib ketishga tayyor** → **Topshirildi**. Bunday buyurtmaga kuryer kerak emas.
 
 **Koʻrinish.** Sozlamalar → Koʻrinish → Yorugʻ / Qorongʻi / Tizim boʻyicha. Bu sozlama faqat shu qurilmaga tegishli.
+
+**Analitika.** Menyu → Analitika.
+
+- Bugun / Kecha / 7 kun / 30 kun / Shu oy / Shu yil / Oraliq — Toshkent vaqti; har bir raqam oldingi davr bilan taqqoslanadi.
+- «Hozir ilovada» — oxirgi 3 daqiqadagi faol foydalanuvchilar (taxminiy).
+- Voronka: tashrif → katalog → mahsulot → savat → rasmiylashtirish → buyurtma → tasdiq → toʻlov. Buyurtma va toʻlov raqamlari haqiqiy buyurtmalardan olinadi; kutilayotgan toʻlov tushumga qoʻshilmaydi.
+- «Trafik manbalari»: reklama havolasiga `?utm_source=instagram&utm_campaign=aksiya` qoʻshsangiz, oʻsha kampaniya alohida koʻrinadi.
+- Pastda: statistikani oʻchirish va menejerlarga ruxsat berish. Shaxsiy maʼlumot (ism, telefon, manzil) yigʻilmaydi.
+
+**Buyurtmalarni vaqtincha toʻxtatish.** Sozlamalar → «Texnik xizmat rejimi» → «Buyurtmalarni toʻxtatish». Katalog ochiq qoladi, yangi buyurtma qabul qilinmaydi (eski ilovalarda ham). Qayta yoqish — shu yerda.
+
+**Admin ilovani yangilash (Android).** Yangi APK’ni (masalan, Google Drive yoki saytga) yuklang → Sozlamalar → «Admin ilova yangilanishi»: versiya kodi, havola va SHA-256 (`artifacts/metadata/SHA256SUMS.txt`) → Saqlash. Xodimlarning ilovasida «Yangi versiya bor → Yuklab olish» chiqadi; Android oʻrnatishdan oldin tasdiq soʻraydi.
+
+**Mijoz hisobini oʻchirish.** Mijoz oʻzi: Profil → Hisobni oʻchirish. Veb yoʻli: `…/account-deletion`. Buyurtmalar tarixi hisob-kitob uchun qoladi. Maxfiylik siyosati: `…/privacy` (aloqa maʼlumotlari Sozlamalardan olinadi — telefon va email’ni toʻldiring).
+
+**Keyingi bosqichlar (sizning qaroringiz kerak):** Google Play — docs/GOOGLE_PLAY_RELEASE.md; Cloudflare’ni mijoz hisobiga koʻchirish va doimiy domen — docs/CLIENT_MIGRATION.md; yangilanishlar — docs/AUTOMATIC_UPDATES.md.
 
 ## 4. Cheklovlar (ochiq aytilmoqda)
 

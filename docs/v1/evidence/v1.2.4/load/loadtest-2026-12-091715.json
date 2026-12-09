@@ -1,0 +1,95 @@
+{
+  "at": "2026-12-09T17:15:13.851Z",
+  "target": "fayz-market-api-staging.ilyosbeksalayev240.workers.dev",
+  "stageSeconds": 15,
+  "thinkTime": "3–7 s",
+  "mix": "browse 55% · search 20% · lists 10% · heartbeat 10% · order ≈1.7% of actions",
+  "admins": 2,
+  "realtimeSockets": {
+    "requested": 20,
+    "open": 20
+  },
+  "stoppedBecause": "stage 1000 not stable (p95 211 ms, errors 13.98 %)",
+  "totalRequests": 5000,
+  "estimatedRowsWritten": 9984,
+  "stages": [
+    {
+      "vus": 1000,
+      "seconds": 22,
+      "requests": 5000,
+      "rps": 227.9,
+      "p50": 135,
+      "p95": 211,
+      "p99": 253,
+      "errorRate": 13.98,
+      "timeouts": 0,
+      "analyticsRateLimited": 840,
+      "orders": 19,
+      "realtimeMessages": 340,
+      "codes": {
+        "200": 2410,
+        "201": 17,
+        "204": 1034,
+        "429": 840,
+        "500": 699
+      },
+      "groups": {
+        "admin": {
+          "n": 18,
+          "p50": 170,
+          "p95": 274
+        },
+        "storefront": {
+          "n": 1000,
+          "p50": 186,
+          "p95": 235
+        },
+        "analytics": {
+          "n": 2143,
+          "p50": 111,
+          "p95": 189
+        },
+        "admin-analytics": {
+          "n": 6,
+          "p50": 237,
+          "p95": 290
+        },
+        "search": {
+          "n": 297,
+          "p50": 125,
+          "p95": 180
+        },
+        "catalog": {
+          "n": 775,
+          "p50": 122,
+          "p95": 187
+        },
+        "product": {
+          "n": 472,
+          "p50": 125,
+          "p95": 183
+        },
+        "lists": {
+          "n": 270,
+          "p50": 105,
+          "p95": 145
+        },
+        "order": {
+          "n": 19,
+          "p50": 282,
+          "p95": 386
+        }
+      },
+      "pass": false
+    }
+  ],
+  "stockRace": {
+    "stockBefore": 0,
+    "attempts": 150,
+    "accepted": 0,
+    "outOfStock409": 0,
+    "other": 150,
+    "stockAfter": 0,
+    "pass": true
+  }
+}

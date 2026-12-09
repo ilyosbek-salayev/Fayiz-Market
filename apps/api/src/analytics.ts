@@ -79,7 +79,13 @@ export function dailyRows(events: Batch['events']) {
   return rows;
 }
 
-export const analyticsEnabled = async (db: D1Database) => (await db.prepare("SELECT value FROM settings WHERE key='feature_analytics'").first<{ value: string }>())?.value !== '0';
+// The switch is read at most every 30 s per isolate (one D1 read less per batch); the owner's change applies within 30 s.
+let flag: { at: number; on: boolean } | null = null;
+export const analyticsEnabled = async (db: D1Database) => {
+  if (flag && Date.now() - flag.at < 30_000) return flag.on;
+  flag = { at: Date.now(), on: (await db.prepare("SELECT value FROM settings WHERE key='feature_analytics'").first<{ value: string }>())?.value !== '0' };
+  return flag.on;
+};
 
 /** Builds the statements for one batch (exported for unit tests). Duplicates (retries) are dropped by `last_seq`. */
 export function batchStatements(db: D1Database, b: Batch, day: string) {
@@ -179,7 +185,10 @@ export function registerAnalytics(app: App) {
     // Only a session start creates rows; it is rate limited per (hashed) IP. Later batches can only update the
     // session they know both random ids of.
     if (batch.session.start && !(await hit(c.env.DB, `an:${(await sha256(clientIp(c))).slice(0, 20)}`, 240, 600))) fail(429, 'RATE_LIMITED', 'Juda koʻp soʻrov');
-    await c.env.DB.batch(batchStatements(c.env.DB, batch, tashkentDay()));
+    const done = await c.env.DB.batch(batchStatements(c.env.DB, batch, tashkentDay()));
+    // The app believes its visit is registered but this server does not know it (e.g. its start arrived while statistics
+    // were switched off): nothing was stored, so the app re-sends the same events with start=true.
+    if (!batch.session.start && done.at(-1)?.meta.changes === 0) return c.json({ restart: true });
     if (Math.random() < 0.005) { const job = retention(c.env.DB).catch(e => console.error(JSON.stringify({ event: 'analytics_retention_failed', error: String(e) }))); try { c.executionCtx.waitUntil(job); } catch { await job; } }
     return c.body(null, 204);
   });
@@ -196,6 +205,7 @@ export function registerAnalytics(app: App) {
     if (input.enabled !== undefined) entries.push(['feature_analytics', input.enabled ? '1' : '0']);
     if (input.managerAccess !== undefined) entries.push(['analytics_manager_access', input.managerAccess ? '1' : '0']);
     if (entries.length) await c.env.DB.batch(putSettings(c.env.DB, entries));
+    flag = null;
     return c.json({ ok: true });
   });
 

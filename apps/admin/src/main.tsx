@@ -9,6 +9,7 @@ import { NumberInput } from '../../../packages/ui/src/NumberInput';
 import { AboutPanel } from './about-admin';
 import { BannersView, BrandPanel, OrderPayment, PaymentSettingsPanel, StorePanel, ThemePanel, useAdminTheme, type PaymentRow } from './storefront-admin';
 import { AnalyticsView } from './analytics';
+import { AppReleasePanel, MaintenancePanel, UpdateBanner } from './app-update';
 import { NETWORK_MESSAGE, formatDateTime, formatDay, friendlyError, nativeDebug, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { ConfirmDialog, EmptyState, Field, IconAction, MetricCard, Modal, Panel, Thumb, Toggle } from './components';
 import { CourierApp } from './courier';
@@ -215,7 +216,7 @@ function App() {
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
-  if (token && me?.role === 'courier') return <CourierApp request={request} me={me} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} />;
+  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} /></>;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
       <div className="login-brand"><BrandMark size={56} brand={brand} dark={darkTheme} /><div><h1>{brand.name}</h1><p>Boshqaruv paneliga kirish</p></div></div>
@@ -252,6 +253,7 @@ function App() {
       </header>
       {error && !(view === 'settings' && loaded !== 'settings') && <div className="banner banner-error page-banner" role="alert"><Icon name={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} size={20} /><div><strong>{error === NETWORK_MESSAGE ? 'Aloqa yoʻq' : 'Amal bajarilmadi'}</strong>{error}<div className="banner-actions">{retry}</div></div></div>}
       {notices.length > 0 && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{n.orderId && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
+      <UpdateBanner request={request} />
       <main className="view" key={view}>
 
         {view === 'dashboard' && <>
@@ -356,6 +358,8 @@ function App() {
           {role === 'owner' && <StaffPanel request={request} meId={me?.id} />}
           <PasswordPanel request={request} />
           {securityPanel}
+          {role === 'owner' && <MaintenancePanel request={request} />}
+          {role === 'owner' && <AppReleasePanel request={request} />}
           {/* Developer-only: exists only in debug builds and only for the super admin. Release builds are locked to production. */}
           {debug && role === 'owner' && <Panel title="Texnik sozlamalar" subtitle="Faqat ishlab chiquvchi (debug) build’ida va faqat super admin uchun. Doʻkonga beriladigan ilovada boʻlmaydi."><button className="btn btn-secondary" onClick={openApiSettings}><Icon name="server" size={18} />Server (API) manzili</button></Panel>}
         </div>)}

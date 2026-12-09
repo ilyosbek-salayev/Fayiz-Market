@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Business Analytics. Isolated local Worker.
-2026-12-09T16:43:00.705Z
+2026-12-09T17:39:59.908Z
 PASS no data yet: collecting=false, zero counts, conversion/duration null (no fake numbers)
 PASS today = 24 hourly buckets, Asia/Tashkent
 PASS anonymous → 401
@@ -16,6 +16,7 @@ PASS journey batch accepted (204)
 PASS retry of the same batch accepted (idempotent)
 PASS order with analyticsSession accepted
 PASS malformed analyticsSession never blocks an order (201)
+PASS unknown session → {restart:true} so the app re-sends with start
 PASS collecting=true after first sessions
 PASS sessions 3, visitors 2 (unique), new 2
 PASS page views 1 and business clicks 2 (retry did not double count)
@@ -44,6 +45,21 @@ PASS storefront tells the apps analytics is off
 PASS no session stored while disabled
 PASS catalog unaffected
 PASS 20 heartbeats < 4 s locally
+PASS repeated GET /categories served from the 15 s micro cache
+PASS admin change clears the cache: new category visible at once
+PASS admin and personal data are never cached
+PASS manager cannot switch maintenance → 403
+PASS owner switches maintenance on
+PASS maintenance: POST /orders refused with the owner message (old apps too)
+PASS maintenance: browsing works, apps see the notice
+PASS maintenance off: orders accepted again
+PASS manager cannot publish an app release → 403
+PASS release URL must be https → 400
+PASS release needs a 64-hex SHA-256 → 400
+PASS owner publishes the release notice
+PASS courier (admin APK user) sees the release notice
+PASS release notice requires a staff session
+PASS public /settings hides internal keys (release link, analytics access)
 PASS test customer registered (dev OTP)
 PASS account deletion requires explicit confirmation → 400
 PASS account deletion without session → 401
@@ -55,4 +71,4 @@ PASS the phone is free for a new registration (not PHONE_TAKEN; 60 s resend rule
 PASS GET /privacy: policy incl. analytics disclosure, strict CSP
 PASS GET /account-deletion: in-app + web steps, no scripts
 
-PASS 54 · FAIL 0
+PASS 70 · FAIL 0

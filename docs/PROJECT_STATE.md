@@ -14,13 +14,13 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |
 | Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; verified with an FCM validate-only call), `WEB_PUSH_VAPID_JWK` (2026-12-08, generated straight into the secret) |
 | Deploy pipeline | push `main` → Workers Builds → `predeploy.mjs` gate → deploy; GitHub Actions verify + production-verify ([DEPLOYMENT.md](DEPLOYMENT.md)) |
-| Android | 1.2.4 / versionCode **12** release APKs in `dist/Android/` (admin with Firebase), not distributed; same certificate as 1.2.3 |
+| Android | 1.2.4 / versionCode **13** release APKs in `dist/Android/` (customer targetSdk 36, admin 28; analytics, account deletion, update notice), not distributed; same certificate as 1.2.3. Play AAB: unsigned build check only (`artifacts/store/google-play/`) |
 | iPhone | `apps/ios/FayzMarket.xcodeproj`: FayzCustomer + FayzAdmin targets; unsigned Release archives build 62 in `artifacts/archives/ios/`; **no IPA** — no Apple team/certificate/profile/device on this Mac (docs/IOS_APP_STORE.md) |
 | dist | installers only: `dist/{Android,Windows,macOS}` (iPhone/ appears when signed IPAs exist); technical files in `artifacts/`; backups + credential notes in `~/FayzMarket-Private/` |
 | iPhone Customer | **Customer PWA live**: https://fayz-market-api.ilyosbeksalayev240.workers.dev/app/ («Fayz Market»); free, no Apple account; real iPhone not tested yet |
 | iPhone Admin | **Admin PWA live**: https://fayz-market-api.ilyosbeksalayev240.workers.dev/admin-app/ (Safari → Add to Home Screen → «Fayz Admin»); Web Push server ready (`WEB_PUSH_VAPID_JWK`); real iPhone not tested yet |
 | About us | live in production API; **no content yet** — owner fills it in Sozlamalar → Biz haqimizda (row hidden in apps until then) |
-| Desktop | 1.2.4 DMG arm64 (ad-hoc, Gatekeeper-rejected) / EXE x64 (unsigned) rebuilt 2026-12-07 with the About panel |
+| Desktop | 1.2.4 DMG arm64 (ad-hoc, Gatekeeper-rejected) / EXE x64 (unsigned) rebuilt 2026-12-09 with «Analitika» |
 | dist | new layout + BUILD_MANIFEST.json/SHA256SUMS.txt; old builds moved to ~/.Trash/fayz-dist-cleanup-20261207 (906 MB, freed when the Trash is emptied) |
 
 ## Admin authentication (2026-12-07 diagnosis)
@@ -53,3 +53,8 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |
 | Signing for distribution (Android debug cert, macOS, Windows) | decision pending | owner |
+| Google Play upload key + signed AAB, developer account, store graphics | BLOCKED (docs/GOOGLE_PLAY_RELEASE.md) | owner |
+| Move to the client's Cloudflare account / custom domain | prepared + rehearsed (docs/CLIENT_MIGRATION.md), not executed | client access + owner go-ahead |
+| Load test 2 500–10 000 users | NOT TESTED (shared daily quota); 1 000 users PASS on staging (docs/PERFORMANCE_REPORT.md) | paid plan or separate account |
+| Personal-data localization (Uzbek law) | open legal question | owner + lawyer |
+| Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling upgrade pending | next maintenance |

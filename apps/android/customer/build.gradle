@@ -2,14 +2,22 @@ plugins { id 'com.android.application' }
 android {
     namespace 'uz.fayzmarket.customer'
     compileSdk 35
-    defaultConfig { applicationId 'uz.fayzmarket.customer'; minSdk 23; targetSdk 28; versionCode 12; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
+    defaultConfig { applicationId 'uz.fayzmarket.customer'; minSdk 23; targetSdk 36; versionCode 13; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
     // Release = what the shop receives: not debuggable, production API only, no developer settings. It is signed with
     // the same certificate as every earlier build (~/.android/debug.keystore) so it installs over 1.0–1.2.0 in place;
     // move to a dedicated release key only together with a Play Store release (that needs one reinstall).
     defaultConfig { manifestPlaceholders = [appLabel: 'Fayz Market'] }
+    // Google Play (docs/GOOGLE_PLAY_RELEASE.md): `-PfayzPlay` signs the release bundle with the private UPLOAD key whose
+    // location and passwords come from ~/.gradle/gradle.properties or the environment — never from this repository.
+    // Without them the AAB is left unsigned (build check only; Play rejects it). The sideloaded APKs keep the old cert.
+    def env = { String k -> (project.findProperty(k) ?: System.getenv(k.replaceAll(/([A-Z])/, '_$1').toUpperCase()))?.toString() }
+    def uploadStore = env('fayzUploadStoreFile')
+    signingConfigs {
+        if (uploadStore) upload { storeFile file(uploadStore); storePassword env('fayzUploadStorePassword'); keyAlias env('fayzUploadKeyAlias') ?: 'upload'; keyPassword env('fayzUploadKeyPassword') ?: env('fayzUploadStorePassword') }
+    }
     buildTypes {
         debug { resValue 'string', 'default_api_url', (project.findProperty('fayzApiUrl') ?: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev').toString() }
-        release { minifyEnabled false; debuggable false; signingConfig signingConfigs.debug }
+        release { minifyEnabled false; debuggable false; signingConfig project.hasProperty('fayzPlay') ? (uploadStore ? signingConfigs.upload : null) : signingConfigs.debug }
         staging {
             initWith release
             versionNameSuffix '-staging'

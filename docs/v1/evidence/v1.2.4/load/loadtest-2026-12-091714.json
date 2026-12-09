@@ -1,0 +1,95 @@
+{
+  "at": "2026-12-09T17:14:09.278Z",
+  "target": "fayz-market-api-staging.ilyosbeksalayev240.workers.dev",
+  "stageSeconds": 25,
+  "thinkTime": "3–7 s",
+  "mix": "browse 55% · search 20% · lists 10% · heartbeat 10% · order ≈1.7% of actions",
+  "admins": 2,
+  "realtimeSockets": {
+    "requested": 20,
+    "open": 20
+  },
+  "stoppedBecause": "stage 1000 not stable (p95 447 ms, errors 25.57 %)",
+  "totalRequests": 8436,
+  "estimatedRowsWritten": 13124,
+  "stages": [
+    {
+      "vus": 1000,
+      "seconds": 32,
+      "requests": 8286,
+      "rps": 258.5,
+      "p50": 205,
+      "p95": 447,
+      "p99": 601,
+      "errorRate": 25.57,
+      "timeouts": 0,
+      "analyticsRateLimited": 919,
+      "orders": 48,
+      "realtimeMessages": 360,
+      "codes": {
+        "200": 3659,
+        "201": 18,
+        "204": 1571,
+        "429": 919,
+        "500": 2119
+      },
+      "groups": {
+        "admin": {
+          "n": 30,
+          "p50": 284,
+          "p95": 782
+        },
+        "storefront": {
+          "n": 1000,
+          "p50": 355,
+          "p95": 623
+        },
+        "analytics": {
+          "n": 3061,
+          "p50": 206,
+          "p95": 377
+        },
+        "admin-analytics": {
+          "n": 10,
+          "p50": 327,
+          "p95": 591
+        },
+        "catalog": {
+          "n": 1763,
+          "p50": 198,
+          "p95": 361
+        },
+        "product": {
+          "n": 1069,
+          "p50": 193,
+          "p95": 371
+        },
+        "search": {
+          "n": 675,
+          "p50": 194,
+          "p95": 356
+        },
+        "lists": {
+          "n": 630,
+          "p50": 151,
+          "p95": 235
+        },
+        "order": {
+          "n": 48,
+          "p50": 420,
+          "p95": 1047
+        }
+      },
+      "pass": false
+    }
+  ],
+  "stockRace": {
+    "stockBefore": 100,
+    "attempts": 150,
+    "accepted": 100,
+    "outOfStock409": 50,
+    "other": 0,
+    "stockAfter": 0,
+    "pass": true
+  }
+}

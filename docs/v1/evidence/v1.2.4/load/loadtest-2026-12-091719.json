@@ -1,0 +1,94 @@
+{
+  "at": "2026-12-09T17:19:24.186Z",
+  "target": "fayz-market-api-staging.ilyosbeksalayev240.workers.dev",
+  "stageSeconds": 30,
+  "thinkTime": "3–7 s",
+  "mix": "browse 55% · search 20% · lists 10% · heartbeat 10% · order ≈1.7% of actions",
+  "admins": 2,
+  "realtimeSockets": {
+    "requested": 20,
+    "open": 20
+  },
+  "stoppedBecause": "all requested stages ran",
+  "totalRequests": 10066,
+  "estimatedRowsWritten": 14966,
+  "stages": [
+    {
+      "vus": 1000,
+      "seconds": 37,
+      "requests": 9916,
+      "rps": 269.1,
+      "p50": 101,
+      "p95": 167,
+      "p99": 240,
+      "errorRate": 0,
+      "timeouts": 0,
+      "analyticsRateLimited": 760,
+      "orders": 81,
+      "realtimeMessages": 1620,
+      "codes": {
+        "200": 6494,
+        "201": 81,
+        "204": 2581,
+        "429": 760
+      },
+      "groups": {
+        "admin": {
+          "n": 36,
+          "p50": 153,
+          "p95": 270
+        },
+        "storefront": {
+          "n": 1000,
+          "p50": 87,
+          "p95": 170
+        },
+        "analytics": {
+          "n": 3341,
+          "p50": 122,
+          "p95": 161
+        },
+        "admin-analytics": {
+          "n": 12,
+          "p50": 235,
+          "p95": 281
+        },
+        "catalog": {
+          "n": 2404,
+          "p50": 87,
+          "p95": 157
+        },
+        "product": {
+          "n": 1428,
+          "p50": 134,
+          "p95": 174
+        },
+        "search": {
+          "n": 818,
+          "p50": 87,
+          "p95": 167
+        },
+        "lists": {
+          "n": 796,
+          "p50": 87,
+          "p95": 129
+        },
+        "order": {
+          "n": 81,
+          "p50": 308,
+          "p95": 368
+        }
+      },
+      "pass": true
+    }
+  ],
+  "stockRace": {
+    "stockBefore": 100,
+    "attempts": 150,
+    "accepted": 100,
+    "outOfStock409": 33,
+    "other": 17,
+    "stockAfter": 0,
+    "pass": true
+  }
+}

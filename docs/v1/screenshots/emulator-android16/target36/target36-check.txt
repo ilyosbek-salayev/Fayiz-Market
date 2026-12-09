@@ -1,0 +1,16 @@
+Fayz Market customer APK, targetSdk 36 — EMULATOR qa-android16 Android 16 (API 36)
+2026-12-09T17:33:23.576Z
+PASS debug APK installed in place: versionCode 13, versionName 1.2.4
+PASS targetSdk 36 on the device
+PASS edge-to-edge: page starts below the status bar and ends above the navigation bar
+PASS keyboard open: page area ends above the keyboard (IME insets)
+PASS Back closes the product page and keeps the app open
+PASS no notification prompt at start-up
+PASS requestNotifications() shows the Android 13+ notification permission dialog
+PASS permission granted after Allow
+PASS second request does not ask again
+PASS analytics session recorded with platform android
+PASS app version 1.2.4 and OS family reported
+PASS screenshots saved (home, keyboard, permission, dark)
+
+PASS 12 · FAIL 0

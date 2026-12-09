@@ -1,10 +1,10 @@
 Fayz Market 1.2.4 — server checks. Isolated local Worker; push = MOCK FCM (not real Firebase).
-2026-12-09T16:51:27.578Z
+2026-12-09T17:40:16.727Z
 PASS realtime: dashboard WebSocket opens with the session token as subprotocol
 PASS realtime: an unknown session token is refused
 PASS sync: version + pending/unread counters from the server
 PASS realtime: a new order reaches every open dashboard of the account (both devices)
-INFO realtime latency (order created → dashboards signalled, local) — 5 ms
+INFO realtime latency (order created → dashboards signalled, local) — 17 ms
 PASS realtime: signals carry no customer data (dashboards fetch it with their own session)
 PASS sync: new order → version, pending and unread +1
 PASS badge: viewing the order on device A clears «unread» on device B; «pending» stays until confirmation

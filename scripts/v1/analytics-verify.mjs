@@ -80,6 +80,10 @@ try {
   await send({ ...s2, start: false, end: true }, [{ seq: 6, name: 'session_end' }]);
   const s3 = session({ visitor: s2.visitor, platform: 'ios_pwa', os: 'ios' });
   await send(s3, [{ seq: 1, name: 'app_open' }]);
+  // A visit the server does not know (start lost or sent while statistics were off) is asked to restart.
+  const lost = session();
+  const lr = await send({ ...lost, start: false }, [{ seq: 1, name: 'app_open' }]);
+  check(lr.status === 200 && lr.data?.restart === true, 'unknown session → {restart:true} so the app re-sends with start', `${lr.status} ${JSON.stringify(lr.data)}`);
   // Session for which no start was ever accepted cannot create rows.
   const ghost = session();
   await send({ ...ghost, start: false }, [{ seq: 1, name: 'product_view', productId: product }]);
@@ -134,6 +138,35 @@ try {
   // Realtime: analytics traffic must not wake the dashboards (QUIET path) — indirect: endpoint answers fast.
   const t0 = Date.now(); for (let i = 0; i < 20; i++) await send({ ...s3, start: false }, []);
   check(Date.now() - t0 < 4000, '20 heartbeats < 4 s locally', `${Date.now() - t0} ms`);
+
+  // Micro cache for public catalogue reads (microcache.ts): repeated reads hit memory, an admin write clears it.
+  await fetch(API + '/categories'); const c2 = await fetch(API + '/categories'); const before = (await c2.json()).categories.length;
+  check(c2.headers.get('x-fayz-cache') === 'hit', 'repeated GET /categories served from the 15 s micro cache');
+  await call('/admin/categories', { method: 'POST', auth: owner, body: { name: 'Yangi boʻlim', slug: 'yangi-bolim' } });
+  const c3 = await fetch(API + '/categories');
+  check(c3.headers.get('x-fayz-cache') !== 'hit' && (await c3.json()).categories.length === before + 1, 'admin change clears the cache: new category visible at once');
+  check((await fetch(API + '/admin/orders', { headers: { Authorization: owner } })).headers.get('x-fayz-cache') === null, 'admin and personal data are never cached');
+
+  // Maintenance / write freeze is enforced by the server, not only by the apps.
+  check((await call('/admin/settings', { method: 'PUT', auth: manager, body: { maintenance_mode: '1' } })).status === 403, 'manager cannot switch maintenance → 403');
+  check((await call('/admin/settings', { method: 'PUT', auth: owner, body: { maintenance_mode: '1', maintenance_message: 'Texnik ishlar, 10 daqiqa' } })).status === 200, 'owner switches maintenance on');
+  const frozen = await call('/orders', { method: 'POST', body: { customerName: 'Sinov Mijoz', phone: '+998907778899', address: 'Toshkent, Chilonzor 9-kvartal', note: '', items: [{ productId: product, quantity: 1 }] } });
+  check(frozen.status === 503 && frozen.data?.error?.code === 'MAINTENANCE' && /Texnik ishlar/.test(frozen.data.error.message), 'maintenance: POST /orders refused with the owner message (old apps too)', `${frozen.status} ${JSON.stringify(frozen.data)}`);
+  check((await call('/products')).status === 200 && (await call('/storefront')).data.maintenance?.enabled === true, 'maintenance: browsing works, apps see the notice');
+  await call('/admin/settings', { method: 'PUT', auth: owner, body: { maintenance_mode: '0' } });
+  check((await call('/orders', { method: 'POST', body: { customerName: 'Sinov Mijoz', phone: '+998907778899', address: 'Toshkent, Chilonzor 9-kvartal', note: '', items: [{ productId: product, quantity: 1 }] } })).status === 201, 'maintenance off: orders accepted again');
+
+  // Android Admin update notice.
+  const rel = { versionCode: 14, url: 'https://example.invalid/FayzMarket-Admin-v1.2.4.apk', sha256: 'a'.repeat(64), notes: 'Sinov' };
+  check((await call('/admin/app-release', { method: 'PUT', auth: manager, body: { adminAndroid: rel } })).status === 403, 'manager cannot publish an app release → 403');
+  check((await call('/admin/app-release', { method: 'PUT', auth: owner, body: { adminAndroid: { ...rel, url: 'http://example.invalid/a.apk' } } })).status === 400, 'release URL must be https → 400');
+  check((await call('/admin/app-release', { method: 'PUT', auth: owner, body: { adminAndroid: { ...rel, sha256: 'xyz' } } })).status === 400, 'release needs a 64-hex SHA-256 → 400');
+  check((await call('/admin/app-release', { method: 'PUT', auth: owner, body: { adminAndroid: rel } })).status === 200, 'owner publishes the release notice');
+  const seen = await call('/admin/app-release', { auth: courier });
+  check(seen.status === 200 && seen.data.adminAndroid?.versionCode === 14, 'courier (admin APK user) sees the release notice', JSON.stringify(seen.data));
+  check((await call('/admin/app-release')).status === 401, 'release notice requires a staff session');
+  const pub = (await call('/settings')).data.settings;
+  check(!('release_admin_android' in pub) && !('analytics_manager_access' in pub), 'public /settings hides internal keys (release link, analytics access)', Object.keys(pub).join(','));
 
   // Account deletion (store requirement) and public legal pages.
   const phone = '+998935551122';

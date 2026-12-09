@@ -100,6 +100,18 @@ try {
   await admin.screenshot({ path: path.join(out, 'admin-analytics-phone-dark.png'), fullPage: true });
   await admin.evaluate(() => { document.documentElement.dataset.theme = 'yellow'; }); await pause(300);
   await admin.screenshot({ path: path.join(out, 'admin-analytics-phone-light.png'), fullPage: true });
+
+  // Android Admin update notice: the APK bridge reports versionCode 13, the owner published 14.
+  await call('/admin/app-release', 'PUT', { adminAndroid: { versionCode: 14, url: 'https://example.invalid/FayzMarket-Admin-v1.2.4.apk', sha256: 'ab'.repeat(32), notes: 'Yangi versiya: analitika' } }, token);
+  const apk = await (await browser.createBrowserContext()).newPage(); await apk.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await apk.evaluateOnNewDocument(() => { window.__opened = []; window.FayzNative = { appVersionCode: () => 13, openExternal: u => window.__opened.push(u) }; });
+  await apk.goto(UI + '/admin-app/', { waitUntil: 'networkidle0' });
+  await apk.type('input[type=email]', OWNER.email); await apk.type('input[type=password]', OWNER.password);
+  await click(apk, 'Kirish'); await pause(2500);
+  check(/Ilovaning yangi versiyasi bor/.test(await text(apk)) && /SHA-256/.test(await text(apk)), 'admin APK (code 13) shows the update notice for code 14 with its SHA-256');
+  await apk.screenshot({ path: path.join(out, 'admin-update-notice.png') });
+  await click(apk, 'Yuklab olish'); await pause(300);
+  check((await apk.evaluate(() => window.__opened[0])) === 'https://example.invalid/FayzMarket-Admin-v1.2.4.apk', '«Yuklab olish» opens the https APK link outside the app (Android asks to confirm the install)');
 } catch (e) { check(false, 'unexpected error', e?.stack || e); }
 finally {
   await browser?.close().catch(() => undefined);

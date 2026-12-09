@@ -21,6 +21,8 @@ import { registerAbout } from './about';
 import { registerWebPush } from './webpush';
 import { SESSION_ID, linkOrder, registerAnalytics } from './analytics';
 import { registerLegal } from './legal';
+import { registerReleases } from './releases';
+import { clearMicroCache, microCache } from './microcache';
 
 export { OrderHub };
 
@@ -32,7 +34,7 @@ const ctxOf = (c: { executionCtx: unknown }) => { try { return c.executionCtx as
 const QUIET = /^\/(auth|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime|analytics|admin\/analytics)(\/|$)/;
 app.use('*', async (c, next) => {
   await next();
-  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS' && c.res.status < 400 && !QUIET.test(c.req.path)) publishSync(c.env, ctxOf(c));
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS' && c.res.status < 400 && !QUIET.test(c.req.path)) { clearMicroCache(); publishSync(c.env, ctxOf(c)); }
 });
 const pageFrom = (raw: string | undefined) => Math.min(1000, Math.max(1, Number(raw) || 1));
 const limitFrom = (raw: string | undefined) => Math.min(50, Math.max(1, Number(raw) || 20));
@@ -50,6 +52,8 @@ app.use('*', async (c, next) => {
 });
 // Credentials an owner entered in Admin → Integratsiyalar (encrypted in D1) override same-named Cloudflare secrets.
 app.use('*', withManagedSecrets);
+// Public catalogue reads: 15 s per-isolate cache (microcache.ts) — protects the single D1 database under load.
+app.use('*', microCache);
 
 app.onError((error, c) => {
   if (error instanceof ZodError) return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Kiritilgan maʼlumot notoʻgʻri', details: error.flatten() } }, 400);
@@ -80,7 +84,8 @@ app.use('/orders/*', customerSession);
 registerHealth(app);
 app.get('/settings', async c => {
   const rows = await c.env.DB.prepare('SELECT key,value FROM settings').all<{ key: string; value: string }>();
-  return c.json({ settings: Object.fromEntries(rows.results.map(row => [row.key, row.value])) });
+  // Internal staff-only keys (analytics access, admin APK release link) are never public.
+  return c.json({ settings: Object.fromEntries(rows.results.filter(row => !/^(analytics_|release_)/.test(row.key)).map(row => [row.key, row.value])) });
 });
 app.get('/categories', async c => {
   const rows = await c.env.DB.prepare('SELECT id,name,slug FROM categories ORDER BY name').all();
@@ -141,6 +146,9 @@ app.post('/orders', async c => {
     analyticsSession: z.string().regex(SESSION_ID).optional().catch(undefined),
   }));
   const s = await settingsMap(c.env.DB), store = await storeLocation(c.env.DB), options = checkoutOptions(c.env, s, store);
+  // Maintenance / write freeze (e.g. the account move, docs/CLIENT_MIGRATION.md): enforced here too, so apps that do
+  // not read the flag (1.2.4 code 11 and older) cannot place an order either.
+  if (s.maintenance_mode === '1' || s.maintenance_mode === 'true') fail(503, 'MAINTENANCE', s.maintenance_message || 'Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.');
   if (input.fulfillment === 'delivery' && input.address.length < 5) fail(400, 'VALIDATION_ERROR', 'Yetkazib berish manzilini toʻliq kiriting');
   if (!(options.fulfillment as readonly string[]).includes(input.fulfillment)) fail(409, 'FULFILLMENT_UNAVAILABLE', 'Doʻkondan olib ketish hozircha mavjud emas');
   const paymentMethod = input.paymentMethod ?? 'cash';
@@ -214,7 +222,7 @@ async function requireAdmin(c: any, next: () => Promise<void>) {
   c.set('admin', row); await next();
 }
 /** Couriers share the admin app but may only reach their own account endpoints under /admin. */
-const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync', '/admin/web-push', '/admin/web-push/key', '/admin/web-push/test']);
+const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync', '/admin/web-push', '/admin/web-push/key', '/admin/web-push/test', '/admin/app-release']);
 async function confineCourier(c: any, next: () => Promise<void>) {
   if (c.get('admin').role === 'courier' && !COURIER_ADMIN_PATHS.has(c.req.path)) fail(403, 'FORBIDDEN', 'Kuryer uchun ruxsat yoʻq');
   await next();
@@ -443,7 +451,7 @@ app.get('/admin/reports/summary', async c => {
   const daily = await c.env.DB.prepare("SELECT date(created_at) AS day,COUNT(*) AS orders,SUM(total) AS total FROM orders WHERE status!='cancelled' GROUP BY date(created_at) ORDER BY day DESC LIMIT 30").all();
   return c.json({ orders, payments, inventory, daily: daily.results });
 });
-app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200), support_email: z.union([z.literal(''), z.string().trim().email().max(120)]) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
+app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200), support_email: z.union([z.literal(''), z.string().trim().email().max(120)]), maintenance_mode: z.enum(['0', '1']), maintenance_message: z.string().trim().max(200) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
 
 registerCustomers(app);
 registerDelivery(app);
@@ -454,6 +462,7 @@ registerAbout(app);
 registerWebPush(app);
 registerAnalytics(app);
 registerLegal(app);
+registerReleases(app);
 registerPayments(app);
 
 export default app;

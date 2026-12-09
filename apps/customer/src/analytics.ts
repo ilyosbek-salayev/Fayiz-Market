@@ -85,7 +85,9 @@ async function flush(end = false, beacon = false) {
   try {
     const r = await fetch(base + '/analytics/events', { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'application/json' } });
     // 2xx: delivered. 4xx (except 429): the batch is invalid and is dropped instead of being retried forever.
-    if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) done();
+    const restart = r.status === 200 && (await r.json().catch(() => ({})) as { restart?: boolean }).restart;
+    if (restart) { const cur = readSession(); if (cur?.id === s.id) store.set(SID, JSON.stringify({ ...cur, started: false })); }
+    else if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) done();
   } catch { /* offline: keep the queue, retry on the next flush */ } finally { busy = false; }
   if (queue.length) schedule();
 }
