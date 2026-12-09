@@ -1,0 +1,434 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+/* Begin PBXFileReference section */
+		F1A000000000000000000001 /* FayzCustomer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FayzCustomer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1A000000000000000000002 /* FayzCustomer-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "FayzCustomer-Info.plist"; sourceTree = "<group>"; };
+		F1B000000000000000000001 /* FayzAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FayzAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1B000000000000000000002 /* FayzAdmin-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "FayzAdmin-Info.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F1S000000000000000000010 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		F1A000000000000000000010 /* FayzCustomer */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FayzCustomer;
+			sourceTree = "<group>";
+		};
+		F1B000000000000000000010 /* FayzAdmin */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FayzAdmin;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F1A000000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1B000000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F1M000000000000000000030 = {
+			isa = PBXGroup;
+			children = (
+				F1S000000000000000000010 /* Shared */,
+				F1A000000000000000000010 /* FayzCustomer */,
+				F1B000000000000000000010 /* FayzAdmin */,
+				F1A000000000000000000002 /* FayzCustomer-Info.plist */,
+				F1B000000000000000000002 /* FayzAdmin-Info.plist */,
+				F1M000000000000000000031 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F1M000000000000000000031 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F1A000000000000000000001 /* FayzCustomer.app */,
+				F1B000000000000000000001 /* FayzAdmin.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F1A000000000000000000040 /* FayzCustomer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1A000000000000000000060;
+			buildPhases = (
+				F1A000000000000000000021 /* Sources */,
+				F1A000000000000000000020 /* Frameworks */,
+				F1A000000000000000000022 /* Resources */,
+				F1A000000000000000000023 /* Bundle web app */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F1S000000000000000000010 /* Shared */,
+				F1A000000000000000000010 /* FayzCustomer */,
+			);
+			name = FayzCustomer;
+			productName = FayzCustomer;
+			productReference = F1A000000000000000000001 /* FayzCustomer.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F1B000000000000000000040 /* FayzAdmin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1B000000000000000000060;
+			buildPhases = (
+				F1B000000000000000000021 /* Sources */,
+				F1B000000000000000000020 /* Frameworks */,
+				F1B000000000000000000022 /* Resources */,
+				F1B000000000000000000023 /* Bundle web app */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F1S000000000000000000010 /* Shared */,
+				F1B000000000000000000010 /* FayzAdmin */,
+			);
+			name = FayzAdmin;
+			productName = FayzAdmin;
+			productReference = F1B000000000000000000001 /* FayzAdmin.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F1M000000000000000000050 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					F1A000000000000000000040 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					F1B000000000000000000040 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = F1M000000000000000000070;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F1M000000000000000000030;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F1M000000000000000000031 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F1A000000000000000000040 /* FayzCustomer */,
+				F1B000000000000000000040 /* FayzAdmin */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F1A000000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1B000000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		F1A000000000000000000023 /* Bundle web app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle web app";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies the web app built by scripts/build-ios.sh (build/ios/web-$FAYZ_WEB_APP) into the app bundle.\nset -e\nSRC=\"${PROJECT_DIR}/../../build/ios/web-${FAYZ_WEB_APP}\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nif [ ! -f \"$SRC/index.html\" ] || ! grep -q '/__app/' \"$SRC/index.html\"; then echo \"error: build the web app first: scripts/build-ios.sh\"; exit 1; fi\nrm -rf \"$DEST\"\nmkdir -p \"$DEST\"\n/usr/bin/rsync -a --delete --exclude '.DS_Store' --exclude '* 2.*' \"$SRC/\" \"$DEST/\"\n";
+		};
+		F1B000000000000000000023 /* Bundle web app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle web app";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies the web app built by scripts/build-ios.sh (build/ios/web-$FAYZ_WEB_APP) into the app bundle.\nset -e\nSRC=\"${PROJECT_DIR}/../../build/ios/web-${FAYZ_WEB_APP}\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nif [ ! -f \"$SRC/index.html\" ] || ! grep -q '/__app/' \"$SRC/index.html\"; then echo \"error: build the web app first: scripts/build-ios.sh\"; exit 1; fi\nrm -rf \"$DEST\"\nmkdir -p \"$DEST\"\n/usr/bin/rsync -a --delete --exclude '.DS_Store' --exclude '* 2.*' \"$SRC/\" \"$DEST/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F1A000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1B000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F1M000000000000000000071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F1M000000000000000000072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F1A000000000000000000061 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				FAYZ_WEB_APP = customer;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FayzCustomer-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fayz Market";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.shopping";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Yetkazib berish manzilini va doʻkongacha yoʻlni koʻrsatish uchun joylashuvingiz faqat siz soʻraganingizda ishlatiladi.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2.4;
+				PRODUCT_BUNDLE_IDENTIFIER = uz.fayzmarket.customer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F1A000000000000000000062 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				FAYZ_WEB_APP = customer;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FayzCustomer-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fayz Market";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.shopping";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Yetkazib berish manzilini va doʻkongacha yoʻlni koʻrsatish uchun joylashuvingiz faqat siz soʻraganingizda ishlatiladi.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2.4;
+				PRODUCT_BUNDLE_IDENTIFIER = uz.fayzmarket.customer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F1B000000000000000000061 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				FAYZ_WEB_APP = admin;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FayzAdmin-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fayz Admin";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mahsulot rasmini suratga olish uchun kamera ishlatiladi.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Mahsulot rasmini galereyadan tanlash uchun.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kuryer yetkazib berayotganda joylashuvi faqat yetkazish vaqtida yuboriladi.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2.4;
+				PRODUCT_BUNDLE_IDENTIFIER = uz.fayzmarket.admin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F1B000000000000000000062 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				FAYZ_WEB_APP = admin;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FayzAdmin-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fayz Admin";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mahsulot rasmini suratga olish uchun kamera ishlatiladi.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Mahsulot rasmini galereyadan tanlash uchun.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kuryer yetkazib berayotganda joylashuvi faqat yetkazish vaqtida yuboriladi.";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2.4;
+				PRODUCT_BUNDLE_IDENTIFIER = uz.fayzmarket.admin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F1A000000000000000000060 /* Build configuration list for PBXNativeTarget "FayzCustomer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1A000000000000000000061 /* Debug */,
+				F1A000000000000000000062 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F1B000000000000000000060 /* Build configuration list for PBXNativeTarget "FayzAdmin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1B000000000000000000061 /* Debug */,
+				F1B000000000000000000062 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F1M000000000000000000070 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1M000000000000000000071 /* Debug */,
+				F1M000000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F1M000000000000000000050 /* Project object */;
+}

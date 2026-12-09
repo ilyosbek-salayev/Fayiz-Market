@@ -39,11 +39,13 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     private func forward(_ task: WKURLSchemeTask) {
         let incoming = task.request
         guard let source = incoming.url, var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else { return fail(task, URLError(.badURL)) }
-        parts.scheme = AppConfig.apiBase.scheme; parts.host = AppConfig.apiBase.host; parts.port = nil
+        let base = AppRuntime.apiBase
+        parts.scheme = base.scheme; parts.host = base.host; parts.port = base.port
         guard let target = parts.url else { return fail(task, URLError(.badURL)) }
         var request = URLRequest(url: target)
         request.httpMethod = incoming.httpMethod
-        request.httpBody = incoming.httpBody
+        // WebKit hands larger bodies (image uploads) to scheme handlers as a stream, small ones as data.
+        request.httpBody = incoming.httpBody ?? incoming.httpBodyStream.map(Self.readAll)
         for (key, value) in incoming.allHTTPHeaderFields ?? [:] where !["host", "origin", "referer"].contains(key.lowercased()) {
             request.setValue(value, forHTTPHeaderField: key)
         }
@@ -56,6 +58,13 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             headers.removeValue(forKey: "Content-Length")
             self.finish(task, status: http?.statusCode ?? 502, headers: headers, body: data ?? Data(), url: source)
         }.resume()
+    }
+
+    private static func readAll(_ stream: InputStream) -> Data {
+        var data = Data(); let size = 64 * 1024; var buffer = [UInt8](repeating: 0, count: size)
+        stream.open(); defer { stream.close() }
+        while stream.hasBytesAvailable { let n = stream.read(&buffer, maxLength: size); if n <= 0 { break }; data.append(buffer, count: n) }
+        return data
     }
 
     // MARK: helpers (WebKit throws if a stopped task is answered — always check)

@@ -1,5 +1,5 @@
 Admin PWA — headless Chrome 390×844, local Worker, static files + headers as in production. NOT an iPhone.
-2026-12-08T10:04:28.324Z
+2026-12-09T10:55:54.739Z
 PASS GET /admin-app/ → 200 with CSP, X-Frame-Options DENY, nosniff
 PASS manifest: «Fayz Admin», standalone, icons incl. maskable
 PASS iOS Home Screen tags: capable, title, apple-touch-icon, viewport-fit=cover

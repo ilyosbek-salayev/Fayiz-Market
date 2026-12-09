@@ -1,0 +1,8 @@
+iOS SIMULATOR (FFD5F289-3D6B-460C-A468-98224E11B7EB) — DEBUG builds, isolated local Worker. Not a physical iPhone.
+2026-12-09T10:51:21.906Z
+PASS local Worker seeded (owner, product, order)
+PASS FayzAdmin launched with the owner session (dashboard screenshot)
+PASS FayzAdmin opened the order like a notification tap (marked seen on the server)
+PASS FayzCustomer launched against the same local API (screenshot)
+
+PASS 4 · FAIL 0

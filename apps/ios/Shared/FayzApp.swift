@@ -1,14 +1,17 @@
-// Fayz Market — iPhone customer app. A thin native shell around the same React customer app the Android APK ships
-// (apps/customer), mirroring apps/android/shared/java/uz/fayzmarket/app/MainActivity.java:
+// Fayz Market iPhone apps (Customer and Admin targets share this shell; AppConfig.swift in each target differs).
+// A thin native shell around the same React apps the Android APKs ship (apps/customer, apps/admin), mirroring
+// apps/android/shared/java/uz/fayzmarket/app/MainActivity.java:
 //   • the bundled web app is served from fayzapp://app/__app/… (AppSchemeHandler), so the page and the API share one
 //     origin and the web code needs no iOS-specific API address;
-//   • every other request on that origin is forwarded to the ONE production API (same D1/R2 as Android);
+//   • every other request on that origin is forwarded to the ONE production API (same D1/R2 as Android/desktop);
 //   • external links (Telegram, Instagram, websites, tel:, maps) leave the app through iOS (app if installed, else Safari);
-//   • a tiny window.FayzNative bridge: openExternal, share, setSystemBars; geolocation through Core Location.
+//   • window.FayzNative bridge: openExternal, share, setSystemBars, notify (local notification + tap → order),
+//     badge, keepScreenOn, apiBase (realtime WebSocket); geolocation through Core Location.
 import SwiftUI
+import UserNotifications
 
 @main
-struct FayzCustomerApp: App {
+struct FayzApp: App {
     @StateObject private var bars = SystemBars()
     var body: some Scene {
         WindowGroup {

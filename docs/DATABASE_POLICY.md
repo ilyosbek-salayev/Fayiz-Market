@@ -29,7 +29,7 @@ needs the owner's separate approval for that exact statement.
   bookmark, applies them, re-checks, and only then lets Wrangler upload the Worker.
 - **Manual (destructive or emergency), from `apps/api`:**
   1. `npx wrangler d1 time-travel info fayz-market --env production` (note the bookmark)
-  2. `npx wrangler d1 export fayz-market --remote --env production --output ../../dist/backups/fayz-market-before-<NNNN>-<UTC>.sql` and record its SHA-256 (dist/ is git-ignored)
+  2. `npx wrangler d1 export fayz-market --remote --env production --output ~/FayzMarket-Private/backups/fayz-market-before-<NNNN>-<UTC>.sql` and record its SHA-256 (outside the repository and iCloud Documents)
   3. count key tables (admins, products, categories, orders, order_items, settings, notifications, sessions, `SUM(stock)`)
   4. `npx wrangler d1 migrations apply fayz-market --remote --env production`
   5. repeat the counts (allow for legitimate new orders) and `GET /health` → `schema.ok: true`
@@ -44,8 +44,8 @@ owner's explicit approval and a fresh export taken immediately before.
 
 | Migration | Applied to production | Restore point |
 |---|---|---|
-| 0001–0006 | 2026-11-22 and earlier | dist/backups/*pre-0005*, *pre-0006* |
-| 0007 | 2026-11-25 | dist/backups/fayz-market-before-1.2.0-20261125-055823.sql |
-| 0008 | 2026-11-25 | dist/backups/fayz-market-before-1.2.1-20261125-075843.sql |
-| 0009 | 2026-11-26 | dist/backups/fayz-market-before-1.2.2-20261126-210745.sql |
-| 0010 | **2026-12-07 11:45Z** (late — see PROJECT_STATE incident) | dist/backups/fayz-market-before-0010-20261207-114435.sql (sha256 09e4c950…e2be63); bookmark 00000098-00000000-0000513a-5e4a79751d7f0e34d012f3c3debf0fee |
+| 0001–0006 | 2026-11-22 and earlier | ~/FayzMarket-Private/backups/*pre-0005*, *pre-0006* |
+| 0007 | 2026-11-25 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.0-20261125-055823.sql |
+| 0008 | 2026-11-25 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.1-20261125-075843.sql |
+| 0009 | 2026-11-26 | ~/FayzMarket-Private/backups/fayz-market-before-1.2.2-20261126-210745.sql |
+| 0010 | **2026-12-07 11:45Z** (late — see PROJECT_STATE incident) | ~/FayzMarket-Private/backups/fayz-market-before-0010-20261207-114435.sql (sha256 09e4c950…e2be63); bookmark 00000098-00000000-0000513a-5e4a79751d7f0e34d012f3c3debf0fee |

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Writes dist/BUILD_MANIFEST.json and dist/SHA256SUMS.txt for the release layout
-//   dist/android/{customer,admin}/*.apk|aab · dist/ios/*.ipa|*.xcarchive · dist/windows/*.exe · dist/macos/*.dmg
+// Writes artifacts/metadata/BUILD_MANIFEST.json and artifacts/metadata/SHA256SUMS.txt (never into dist/) for
+//   dist/Android/*.apk · dist/iPhone/*.ipa · dist/Windows/*.exe · dist/macOS/*.dmg  (installers)
+//   artifacts/archives/ios/*.xcarchive · artifacts/store/*.aab                          (technical)
 // Only files that exist are listed (never placeholders). Test status per artifact comes from a JSON map
 // (artifact path → text), e.g. node scripts/release/build-manifest.mjs .local-qa/release-tests.json
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), dist = join(root, 'dist');
+const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), meta = join(root, 'artifacts/metadata');
 const tests = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
@@ -39,7 +40,7 @@ function describe(path) {
     e.platform = 'ios';
     const info = join(path, 'Info.plist');
     if (existsSync(info)) e.buildNumber = Number(sh('plutil', ['-extract', 'ApplicationProperties.CFBundleVersion', 'raw', info]).trim()) || null;
-    const appDir = join(path, 'Products/Applications/FayzCustomer.app');
+    const appDir = join(path, 'Products/Applications', readdirSync(join(path, 'Products/Applications'))[0] || '');
     e.signing = existsSync(appDir) && /not signed/.test(sh('codesign', ['-dv', appDir])) ? 'UNSIGNED archive — not installable on an iPhone; needs an Apple Developer team to sign/export an .ipa' : 'see codesign';
   } else if (name.endsWith('.dmg')) {
     e.platform = 'macos'; e.signing = 'ad-hoc signed, not notarized — Gatekeeper rejects it (no Developer ID)';
@@ -49,8 +50,9 @@ function describe(path) {
   return e;
 }
 
-const dirs = ['android/customer', 'android/admin', 'ios', 'windows', 'macos'].map(d => join(dist, d)).filter(existsSync);
+const dirs = ['dist/Android', 'dist/iPhone', 'dist/Windows', 'dist/macOS', 'artifacts/archives/ios', 'artifacts/store'].map(d => join(root, d)).filter(existsSync);
 const artifacts = dirs.flatMap(d => readdirSync(d).filter(n => /\.(apk|aab|ipa|xcarchive|exe|dmg)$/.test(n)).map(n => describe(join(d, n))));
-writeFileSync(join(dist, 'BUILD_MANIFEST.json'), JSON.stringify({ product: 'Fayz Market', version, generatedAt: new Date().toISOString(), gitCommit: commit, productionApi: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev', artifacts }, null, 2) + '\n');
-writeFileSync(join(dist, 'SHA256SUMS.txt'), artifacts.map(a => `${a.sha256}  ${relative('dist', a.path)}${a.path.endsWith('.xcarchive') ? '  (directory: sha256 over relative paths + contents)' : ''}`).join('\n') + '\n');
+mkdirSync(meta, { recursive: true });
+writeFileSync(join(meta, 'BUILD_MANIFEST.json'), JSON.stringify({ product: 'Fayz Market', version, generatedAt: new Date().toISOString(), gitCommit: commit, productionApi: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev', artifacts }, null, 2) + '\n');
+writeFileSync(join(meta, 'SHA256SUMS.txt'), artifacts.map(a => `${a.sha256}  ${a.path}${a.path.endsWith('.xcarchive') ? '  (directory: sha256 over relative paths + contents)' : ''}`).join('\n') + '\n');
 for (const a of artifacts) console.log(`${a.platform.padEnd(8)} ${a.application.padEnd(9)} build ${String(a.buildNumber).padEnd(4)} ${(a.sizeBytes / 1e6).toFixed(1).padStart(6)} MB  ${a.sha256.slice(0, 12)}  ${a.path}`);

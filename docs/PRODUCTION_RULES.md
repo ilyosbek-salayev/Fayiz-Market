@@ -75,3 +75,18 @@ labelled EMULATOR, and real-device or external-service items stay NOT TESTED unt
 
 Start-of-task protocol and token economy: [AGENTS.md](../AGENTS.md). Never rewrite working modules or regenerate
 working code; keep patches minimal; reuse existing scripts and tests.
+
+## 10. Release folders (permanent)
+
+- `dist/` contains **only finished installers**, exactly:
+  `dist/Android/FayzMarket-Customer-v1.2.4.apk`, `dist/Android/FayzMarket-Admin-v1.2.4.apk`,
+  `dist/iPhone/FayzMarket-Customer-v1.2.4.ipa`, `dist/iPhone/FayzMarket-Admin-v1.2.4.ipa` (only signed, installable IPAs),
+  `dist/Windows/FayzMarket-Admin-v1.2.4.exe`, `dist/macOS/FayzMarket-Admin-v1.2.4.dmg`. One file per app and platform:
+  a successful new build replaces the old one; a failed build never removes the working installer.
+- Everything else goes to the git-ignored `artifacts/`: `archives/` (xcarchive, worker bundles), `store/` (AAB),
+  `metadata/` (BUILD_MANIFEST.json, SHA256SUMS.txt), `reports/` (logs, test reports). Simulator/device builds and
+  temporary files stay in `build/`. Database backups and credential notes live outside the repository in
+  `~/FayzMarket-Private/` (never in Git, never in iCloud Documents). Nothing technical is deleted outright —
+  superseded items go to the Trash.
+- Build scripts follow this: `scripts/build-apks.sh`, `scripts/build-ios.sh`, `scripts/package-desktop.sh`,
+  `scripts/release/build-manifest.mjs`.

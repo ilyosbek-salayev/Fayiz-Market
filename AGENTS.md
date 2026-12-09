@@ -19,6 +19,11 @@ its rules into other files — link to it.
 Skip `node_modules`, `dist`, `build`, `apps/android/*/build`, `apps/desktop/release*`, `apps/mobile` (dead Expo
 folder), lockfiles, screenshots, evidence PNGs and large logs unless the task is about them.
 
+## Release folders
+
+`dist/` holds only finished installers (`Android/`, `iPhone/`, `Windows/`, `macOS/`); technical output goes to
+`artifacts/`, backups to `~/FayzMarket-Private/` — [PRODUCTION_RULES.md §10](docs/PRODUCTION_RULES.md).
+
 ## Language
 
 Reports to the owner: Uzbek (Latin). Code, identifiers, commits and comments: English.

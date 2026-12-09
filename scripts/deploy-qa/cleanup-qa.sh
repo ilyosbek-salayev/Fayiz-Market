@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Removes ONLY records created by scripts/deploy-qa (names/emails starting with "QA-PROD"/"qa-prod-")
-# from the production D1, after a full export to dist/backups/. Optional args: R2 object keys to delete.
+# from the production D1, after a full export to ~/FayzMarket-Private/backups/. Optional args: R2 object keys to delete.
 set -euo pipefail
 cd "$(dirname "$0")/../../apps/api"
 export CLOUDFLARE_ACCOUNT_ID=8c9b943ebbbb7bcff4386e624c4482ca
-mkdir -p ../../dist/backups
-npx wrangler d1 export fayz-market --env production --remote --output "../../dist/backups/fayz-market-before-qa-cleanup-$(date +%Y%m%d-%H%M%S).sql" >/dev/null
+mkdir -p "$HOME/FayzMarket-Private/backups"
+npx wrangler d1 export fayz-market --env production --remote --output "$HOME/FayzMarket-Private/backups/fayz-market-before-qa-cleanup-$(date +%Y%m%d-%H%M%S).sql" >/dev/null
 npx wrangler d1 execute fayz-market --env production --remote --json --command "$(cat <<'SQL'
 DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE customer_name LIKE 'QA-PROD%');
 DELETE FROM notifications WHERE order_id IN (SELECT id FROM orders WHERE customer_name LIKE 'QA-PROD%');

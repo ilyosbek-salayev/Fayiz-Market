@@ -15,7 +15,7 @@ import { useBackClose } from '../../../packages/ui/src/back';
 import { NotificationSettings, WebPushSettings } from './notification-settings';
 import { badgeText, useLiveSync } from './live';
 import { registerNativePush, nativePushSignedIn, pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
-import { PWA, adminToken, pendingUrlOrder, registerServiceWorker, resyncWebPush, setBadge } from './pwa';
+import { IOS_SHELL, PWA, adminToken, pendingUrlOrder, registerServiceWorker, resyncWebPush, setBadge } from './pwa';
 import { CharacteristicsEditor, VariantsEditor, emptyExtras, syncVariants, type VariantDraft } from './variants';
 import { ImagePicker, IntegrationsView, OrderDelivery, PasswordPanel, ReviewsView, StaffPanel, roleNames as staffRoles, useNotifications, type Notice, type OrderExtras } from './expansion';
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, desktopSession } from '../../../packages/ui/src/native';
@@ -97,7 +97,7 @@ function App() {
   const live = useLiveSync(request, API, token, !!me && !locked, () => { void refreshQuietly(); });
   const counters = live.info?.counters || {};
   const pending = me && me.role !== 'courier' ? counters.pending || 0 : 0, unread = me && me.role !== 'courier' ? counters.unread || 0 : 0;
-  useEffect(() => { if (PWA && live.info) setBadge(me?.role === 'courier' ? (counters.assigned || 0) : unread); }, [unread, counters.assigned, !!live.info]);
+  useEffect(() => { if ((PWA || IOS_SHELL) && live.info) setBadge(me?.role === 'courier' ? (counters.assigned || 0) : unread); }, [unread, counters.assigned, !!live.info]);
   useNotifications(request, me ? `staff-${me.id}` : 'staff', me && me.role !== 'courier' ? live.info?.latestNotice : undefined, fresh => setNotices(old => [...fresh, ...old].slice(0, 5)));
   useEffect(() => { document.title = pending ? `(${badgeText(pending)}) Fayz Market Admin` : 'Fayz Market Admin'; window.fayzDesktop?.setBadge?.(pending); }, [pending]);
   // Android push (FCM, when this build is configured for it): the device token is bound to this sign-in.

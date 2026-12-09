@@ -3,7 +3,7 @@
 // installed over it (adb install -r: no uninstall, no data wipe) and must (1) keep the app data, (2) use the
 // production API regardless of that old setting, and (3) show no server / API control on the login screen or in
 // the Android menu. Production is only read (the apps open; nobody signs in).
-//   node scripts/android-qa/release-apk-check.mjs [dist/apk/v<version>]
+//   node scripts/android-qa/release-apk-check.mjs [dist/Android]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { adb, findNode, launch, pause, screenshot, setApiUrl, sh, versionOf, requireEmulator } from './lib.mjs';

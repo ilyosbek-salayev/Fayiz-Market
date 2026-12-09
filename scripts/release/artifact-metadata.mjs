@@ -1,6 +1,6 @@
 // Read-only release integrity report for the four Fayz Market distributives.
 // Prints JSON with size, SHA-256, package/bundle id, version, architecture and signing facts for each file.
-//   node scripts/release/artifact-metadata.mjs dist/apk/v1.1.2/fayz-market-customer-debug.apk dist/desktop/....dmg ...
+//   node scripts/release/artifact-metadata.mjs dist/Android/FayzMarket-Customer-v1.2.4.apk dist/macOS/FayzMarket-Admin-v1.2.4.dmg ...
 // Nothing is installed, opened or uploaded. A DMG is attached read-only (hdiutil -readonly -nobrowse) and detached.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

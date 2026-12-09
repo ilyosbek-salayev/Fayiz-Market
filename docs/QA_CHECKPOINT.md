@@ -3,6 +3,18 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-09 — native iPhone apps (Customer + Admin), dist cleanup
+
+| Check | Result | How |
+|---|---|---|
+| Build: simulator, device arm64 (unsigned), Release archive — both apps | PASS (build) | `scripts/build-ios.sh all …`, build 62, bundle ids `uz.fayzmarket.customer` / `uz.fayzmarket.admin`, version 1.2.4 |
+| Simulator smoke (iPhone 18 Pro, iOS 27.2, DEBUG, local Worker) | PASS 4/4 SIMULATOR | `scripts/ios-qa/simulator-smoke.mjs`: Admin dashboard with real data, order opened via notification-style deep link (server marked it seen), Customer catalog |
+| Code signing / provisioning / IPA | BLOCKED | no Apple account, certificate, profile or device on this Mac |
+| Typecheck + unit | PASS 93/93 | after admin web changes |
+| dist checksums after the move | PASS 4/4 | identical to the previous manifest |
+
+NOT TESTED: physical iPhone (install, login, uploads, keyboard, notifications), APNs push (blocked), IPA validity.
+
 ## 2026-12-08 — iPhone Admin PWA + Web Push
 
 | Check | Result | How |
@@ -43,7 +55,7 @@ App Store/TestFlight, AAB (no Google Play upload key — only the debug certific
 | Check | Result | How |
 |---|---|---|
 | Root cause | FOUND | prod Worker `4f030d8e` (1.2.4) vs D1 without 0010 (`wrangler d1 migrations list --remote`) |
-| Backup before migration | PASS | `dist/backups/fayz-market-before-0010-20261207-114435.sql` (50 KB, sha256 09e4c950…e2be63) + Time Travel bookmark `00000098-00000000-0000513a-5e4a79751d7f0e34d012f3c3debf0fee` |
+| Backup before migration | PASS | `~/FayzMarket-Private/backups/fayz-market-before-0010-20261207-114435.sql` (50 KB, sha256 09e4c950…e2be63) + Time Travel bookmark `00000098-00000000-0000513a-5e4a79751d7f0e34d012f3c3debf0fee` |
 | Migration 0010 on production | PASS | applied 11:45Z; counts before = after (admins 3, products 3, categories 4, orders 6, order_items 9, notifications 9, sessions 6, settings 29, stock 22) |
 | Failing admin queries now run | PASS | sync counters, order list with `seen`, live push join executed read-only on prod D1 |
 | Admin accounts | PRESERVED | 3 rows, hashes untouched, nothing reset |

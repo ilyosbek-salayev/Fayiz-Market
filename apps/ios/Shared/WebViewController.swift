@@ -1,11 +1,12 @@
 import CoreLocation
 import SwiftUI
 import UIKit
+import UserNotifications
 import WebKit
 
 /// Hosts the customer web app. Mirrors the Android shell's policy: our origin stays inside, everything else opens
 /// through iOS (Telegram/Instagram apps via universal links when installed, otherwise Safari; tel:, maps …).
-final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, CLLocationManagerDelegate {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
     private let bars: SystemBars
     private var webView: WKWebView!
     private let location = CLLocationManager()
@@ -21,7 +22,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.allowsInlineMediaPlayback = true
         let content = WKUserContentController()
         content.add(WeakMessageHandler(self), name: "fayz")
-        content.addUserScript(WKUserScript(source: Self.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        content.addUserScript(WKUserScript(source: Self.bridgeScript.replacingOccurrences(of: "__API_BASE__", with: AppRuntime.apiBase.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if !AppRuntime.qaScript.isEmpty { content.addUserScript(WKUserScript(source: AppRuntime.qaScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         config.userContentController = content
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -37,6 +39,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         #endif
         view = webView
         location.delegate = self
+        UNUserNotificationCenter.current().delegate = self
     }
 
     override func viewDidLoad() {
@@ -104,8 +107,46 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             DispatchQueue.main.async { self.bars.scheme = light ? .light : .dark }
         case "locate":
             if let id = body["id"] as? String { requestLocation(id) }
+        case "notify":
+            notify(id: body["id"] as? String ?? UUID().uuidString, title: body["title"] as? String ?? "", body: body["body"] as? String ?? "", orderId: body["orderId"] as? String ?? "")
+        case "badge":
+            setBadge((body["count"] as? Int) ?? 0)
+        case "keepScreenOn":
+            UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
+        case "openSettings":
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
         default: break
         }
+    }
+
+    // MARK: notifications while the app is open or just backgrounded (remote push needs APNs — see docs/IOS_APP_STORE.md)
+    private func notify(id: String, title: String, body: String, orderId: String) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title; content.body = body; content.sound = .default
+            content.userInfo = ["orderId": orderId]
+            content.threadIdentifier = orderId.isEmpty ? "fayz" : "order-\(orderId)"
+            center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) // same id replaces, never duplicates
+        }
+    }
+    private func setBadge(_ count: Int) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            guard s.authorizationStatus == .authorized || s.authorizationStatus == .provisional else { return }
+            UNUserNotificationCenter.current().setBadgeCount(max(0, count)) { _ in }
+        }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .list, .sound])
+    }
+    /// Tap on a notification → the admin app opens that order (same event the Android shell sends).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        let orderId = (response.notification.request.content.userInfo["orderId"] as? String) ?? ""
+        if let id = Int(orderId), id > 0 {
+            webView.evaluateJavaScript("window.__fayzPendingOrder=\(id);window.dispatchEvent(new CustomEvent('fayz-open-order',{detail:\(id)}))")
+        }
+        done()
     }
 
     // MARK: geolocation through Core Location (permission text: NSLocationWhenInUseUsageDescription)
@@ -145,7 +186,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         platform: function(){ return 'ios'; },
         openExternal: function(url){ post({op:'open', url:String(url)}); },
         share: function(text){ post({op:'share', text:String(text)}); },
-        setSystemBars: function(color, light){ post({op:'bars', color:String(color), light:!!light}); }
+        setSystemBars: function(color, light){ post({op:'bars', color:String(color), light:!!light}); },
+        notify: function(id, title, body, orderId){ post({op:'notify', id:String(id), title:String(title), body:String(body), orderId:String(orderId||'')}); },
+        setBadge: function(n){ post({op:'badge', count: Math.max(0, n|0)}); },
+        keepScreenOn: function(on){ post({op:'keepScreenOn', on:!!on}); },
+        openNotificationSettings: function(){ post({op:'openSettings'}); },
+        // Remote push (app closed) needs APNs + an Apple Developer team; until then notices arrive while the app runs.
+        pushStatus: function(){ return 'unconfigured'; },
+        pendingOrder: function(){ return String(window.__fayzPendingOrder || ''); },
+        acknowledgeOrder: function(){ window.__fayzPendingOrder = ''; },
+        // The realtime WebSocket cannot use the fayzapp:// origin; it connects to the production API directly.
+        apiBase: function(){ return '__API_BASE__'; }
       };
       var waiting = {}, seq = 0;
       window.__fayzLocation = function(id, error, coords){

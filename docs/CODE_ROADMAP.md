@@ -11,11 +11,12 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `apps/customer` | Customer web app (React 19 + Vite) → bundled into the Customer APK |
 | `apps/android` | Two Java WebView shells (`customer`, `admin`) + `shared` native code; Gradle |
 | `apps/desktop` | Electron admin (macOS DMG / Windows EXE); loads the admin bundle |
-| `apps/ios` | iPhone customer app: SwiftUI + WKWebView shell around the customer bundle (`FayzCustomer.xcodeproj`, `scripts/build-ios.sh`; App Store checklist [IOS_APP_STORE.md](IOS_APP_STORE.md)) |
+| `apps/ios` | iPhone apps — `FayzMarket.xcodeproj`: targets **FayzCustomer** (`uz.fayzmarket.customer`) and **FayzAdmin** (`uz.fayzmarket.admin`) sharing `Shared/` (shell, scheme handler, bridge, QA overrides in `AppRuntime.swift`, DEBUG only); per-target `AppConfig.swift`, icons, privacy manifest. Formerly: iPhone customer app: SwiftUI + WKWebView shell around the customer bundle (`FayzCustomer.xcodeproj`, `scripts/build-ios.sh`; App Store checklist [IOS_APP_STORE.md](IOS_APP_STORE.md)) |
 | `packages/shared` | Zod schemas, money/variant helpers shared by API and apps (`src/index.ts`) |
 | `packages/ui` | Design tokens, icons, storefront components, native bridge (`native.ts`), maps, formatting |
 | `scripts/deploy` | `predeploy.mjs` (deploy gate), `verify-production.mjs`, `rollback.mjs` (`--only-if-live-commit`) |
-| `scripts/release/build-manifest.mjs` | writes `dist/BUILD_MANIFEST.json` + `dist/SHA256SUMS.txt` |
+| `scripts/release/build-manifest.mjs` | writes `artifacts/metadata/BUILD_MANIFEST.json` + `SHA256SUMS.txt` |
+| `scripts/build-ios.sh`, `scripts/package-desktop.sh`, `scripts/build-apks.sh` | installers → `dist/{iPhone,macOS+Windows,Android}`, technical output → `artifacts/` |
 | `scripts/v1`, `scripts/ui-qa`, `scripts/android-qa`, `scripts/deploy-qa` | API, browser, emulator and production-read-only QA |
 | `apps/mobile` | dead Expo folder — not a workspace, never use |
 
@@ -110,9 +111,10 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 (and `--win nsis --x64`; building inside the iCloud-synced repo breaks codesign), then `env -u VITE_API_URL npm run build:admin`
 to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Release artifacts (`dist/`, git-ignored)
+## Release artifacts
 
-`dist/android/{customer,admin}/FayzMarket-*-v1.2.4.apk`, `dist/ios/FayzMarket-Customer-v1.2.4.xcarchive`,
-`dist/macos/FayzMarket-Admin-v1.2.4.dmg`, `dist/windows/FayzMarket-Admin-v1.2.4.exe`, `dist/BUILD_MANIFEST.json`,
-`dist/SHA256SUMS.txt` (`node scripts/release/build-manifest.mjs <tests.json>`). Never delete: `dist/backups/`,
-`dist/private-backups/`, `dist/release/*/worker` (recovery bundle), credential notes.
+`dist/` = installers only (rule: [PRODUCTION_RULES.md §10](PRODUCTION_RULES.md)): `dist/Android/FayzMarket-{Customer,Admin}-v1.2.4.apk`,
+`dist/iPhone/FayzMarket-{Customer,Admin}-v1.2.4.ipa` (only when signed), `dist/Windows/FayzMarket-Admin-v1.2.4.exe`,
+`dist/macOS/FayzMarket-Admin-v1.2.4.dmg`. Technical files (git-ignored `artifacts/`): `archives/ios/*.xcarchive`,
+`archives/worker/`, `store/*.aab`, `metadata/BUILD_MANIFEST.json` + `SHA256SUMS.txt`, `reports/`. Private (outside the
+repo): `~/FayzMarket-Private/{backups,credentials}`.

@@ -47,7 +47,7 @@ export function useLiveSync(request: Request, apiBase: string, token: string, en
       window.clearTimeout(retryTimer); window.clearInterval(beat); window.clearTimeout(pongWait);
       const previous = ws; ws = null; try { previous?.close(); } catch { /* closed */ }
       let current: WebSocket;
-      try { current = new WebSocket(apiBase.replace(/^http/, 'ws') + '/admin/realtime', ['fayz.v1', token]); ws = current; } catch { reconnectLater(); return; }
+      try { current = new WebSocket(realtimeBase(apiBase).replace(/^http/, 'ws') + '/admin/realtime', ['fayz.v1', token]); ws = current; } catch { reconnectLater(); return; }
       current.onopen = () => {
         if (stopped || ws !== current) return;
         state(true);
@@ -72,4 +72,10 @@ export function useLiveSync(request: Request, apiBase: string, token: string, en
     };
   }, [enabled, token, apiBase]);
   return { info, connected, sync };
+}
+
+/** The iPhone shell serves the app from fayzapp://app; its WebSocket goes straight to the production API it names. */
+function realtimeBase(apiBase: string): string {
+  if (!/^https?:/.test(apiBase)) { try { const b = (window as unknown as { FayzNative?: { apiBase?: () => string } }).FayzNative?.apiBase?.(); if (b && /^https:\/\//.test(b)) return b; } catch { /* old shell */ } }
+  return apiBase;
 }

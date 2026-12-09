@@ -3,6 +3,9 @@
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const PWA = typeof location !== 'undefined' && location.pathname.startsWith('/admin-app/');
+/** Native iPhone app (apps/ios, Admin target): same storage rules as the installed PWA, badge through the shell. */
+export const IOS_SHELL = typeof window !== 'undefined' && (() => { try { return (window as unknown as { FayzNative?: { platform?: () => string } }).FayzNative?.platform?.() === 'ios'; } catch { return false; } })();
+const PERSISTENT = PWA || IOS_SHELL;
 const KEY = 'fayz_admin_token', PERSIST = 'fayz_admin_pwa_token';
 
 /**
@@ -13,16 +16,17 @@ const KEY = 'fayz_admin_token', PERSIST = 'fayz_admin_pwa_token';
 export const adminToken = {
   get(): string {
     const now = sessionStorage.getItem(KEY); if (now) return now;
-    if (!PWA) return '';
+    if (!PERSISTENT) return '';
     try { const kept = localStorage.getItem(PERSIST); if (kept) { sessionStorage.setItem(KEY, kept); return kept; } } catch { /* storage blocked */ }
     return '';
   },
-  set(token: string) { sessionStorage.setItem(KEY, token); if (PWA) try { localStorage.setItem(PERSIST, token); } catch { /* storage full */ } },
+  set(token: string) { sessionStorage.setItem(KEY, token); if (PERSISTENT) try { localStorage.setItem(PERSIST, token); } catch { /* storage full */ } },
   /** Sign-out, expired session or lock: forget the token and every per-account trace kept on this device. */
   clear() {
     sessionStorage.removeItem(KEY);
     try { localStorage.removeItem(PERSIST); Object.keys(localStorage).filter(k => k.startsWith('fayz_notice_seen')).forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
-    if (PWA) { setBadge(0); void unsubscribeWebPush(); }
+    if (PERSISTENT) setBadge(0);
+    if (PWA) void unsubscribeWebPush();
   },
 };
 
@@ -51,6 +55,7 @@ export function pendingUrlOrder(): number {
 }
 
 export function setBadge(n: number) {
+  try { const native = (window as unknown as { FayzNative?: { setBadge?: (n: number) => void } }).FayzNative; if (native?.setBadge) { native.setBadge(n); return; } } catch { /* old shell */ }
   const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
   try { if (n > 0) void nav.setAppBadge?.(n).catch(() => undefined); else void nav.clearAppBadge?.().catch(() => undefined); } catch { /* unsupported */ }
 }

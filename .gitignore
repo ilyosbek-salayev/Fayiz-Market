@@ -46,3 +46,6 @@ apps/desktop/release-audit-*/
 
 # iOS build outputs (scripts/build-ios.sh)
 /build/
+
+# Technical build outputs (archives, metadata, reports) — never in dist/ (docs/PRODUCTION_RULES.md §10)
+/artifacts/

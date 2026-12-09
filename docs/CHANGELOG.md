@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-09 — native iPhone Admin app, strict dist (1.2.4)
+
+- `apps/ios/FayzMarket.xcodeproj`: second target **FayzAdmin** (`uz.fayzmarket.admin`, «Fayz Admin», own icon) next to
+  FayzCustomer; shared Swift shell (`Shared/`): request-body streaming for image uploads, local notifications +
+  tap → order, app badge, keep-screen-on, realtime WebSocket to the production API, camera/photo usage texts.
+- Admin web: persistent session and native badge inside the iPhone shell; Android/desktop unchanged.
+- `scripts/build-ios.sh customer|admin|all …`; unsigned archives build 62 → `artifacts/archives/ios/`.
+- `dist/` = installers only (`Android/`, `Windows/`, `macOS/`, `iPhone/` when signed); `artifacts/` for technical
+  files; backups/credential notes → `~/FayzMarket-Private/`; rule in PRODUCTION_RULES §10.
+
 ## 2026-12-08 — iPhone Admin PWA «Fayz Admin» (1.2.4)
 
 - Same admin code built for `/admin-app/` and served by the production Worker (Workers Static Assets, CSP with

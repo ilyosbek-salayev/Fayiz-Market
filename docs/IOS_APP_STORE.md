@@ -1,7 +1,9 @@
-# iPhone (customer) — build and App Store readiness
+# iPhone apps — build, signing, installation and App Store readiness
 
-Target: `apps/ios/FayzCustomer.xcodeproj` (SwiftUI + WKWebView shell around the same customer web app as the Android
-APK). Build: `scripts/build-ios.sh simulator|device|archive|ipa`. Checked 2026-12-07 with Xcode 27.2 / iOS SDK 27.2.
+Project: `apps/ios/FayzMarket.xcodeproj` with two targets — **FayzCustomer** (`uz.fayzmarket.customer`, «Fayz Market»,
+App Store later) and **FayzAdmin** (`uz.fayzmarket.admin`, «Fayz Admin», never on the public App Store). Both are
+SwiftUI + WKWebView shells around the same web apps as the Android APKs. Build:
+`scripts/build-ios.sh customer|admin|all simulator|device|archive|ipa`. Checked 2026-12-07 with Xcode 27.2 / iOS SDK 27.2.
 
 ## Technical checklist
 
@@ -19,8 +21,27 @@ APK). Build: `scripts/build-ios.sh simulator|device|archive|ipa`. Checked 2026-1
 | Encryption export | `ITSAppUsesNonExemptEncryption = NO` (HTTPS only) |
 | Backend | the one production API (same D1/R2 as Android) through `fayzapp://app` same-origin forwarding |
 | Signing | **BLOCKED** — no Apple Developer team, certificate or provisioning profile on this Mac (`security find-identity`: 0) |
-| `.xcarchive` | built **unsigned** (`dist/ios/FayzMarket-Customer-v1.2.4.xcarchive`) — proves the Release arm64 build; not uploadable |
+| `.xcarchive` | built **unsigned** (`artifacts/archives/ios/FayzMarket-{Customer,Admin}-v1.2.4.xcarchive`, build 62) — proves the Release arm64 build; not installable or uploadable |
 | `.ipa` | **not produced** — export needs the team (`DEVELOPMENT_TEAM=… scripts/build-ios.sh archive && … ipa`) |
+
+## Signing and installing on the owner's iPhone (both apps)
+
+State on this Mac (2026-12-09): no Apple account in Xcode, 0 signing certificates, 0 provisioning profiles, no
+iPhone connected → **no installable .ipa can be produced yet**. Unsigned archives exist only as build proof
+(`artifacts/archives/ios/`). Pick one path:
+
+| Path | Cost | Validity | What the owner does |
+|---|---|---|---|
+| A. Free Apple ID (Personal Team) | free | **7 days**, then reinstall from Xcode; max 3 apps per device; no push | Xcode → Settings → Accounts → «+» → Apple ID. Connect the iPhone by cable, «Trust», enable Developer Mode (Settings → Privacy & Security → Developer Mode). Then tell me the team; I run `DEVELOPMENT_TEAM=<id> IOS_EXPORT_METHOD=debugging scripts/build-ios.sh all ipa` |
+| B. Apple Developer Program (company/owner) | paid yearly — needs your explicit OK | profile **1 year** (certificate 1 year); APNs push possible | Enroll at developer.apple.com; register the iPhone UDID (Finder → select iPhone → click the line under its name until «UDID» shows → right-click → Copy); add the Apple ID to Xcode; I run `DEVELOPMENT_TEAM=<id> IOS_EXPORT_METHOD=release-testing scripts/build-ios.sh all ipa` (Ad Hoc) |
+
+The team ID is shown at developer.apple.com → Account → Membership details (10 characters). Install an Ad Hoc IPA by
+dragging it onto the iPhone in Finder (or Apple Configurator). The signed IPAs land in `dist/iPhone/`.
+
+**Admin push when the app is closed** needs path B: an APNs key (developer.apple.com → Keys → «Apple Push
+Notifications service»), the Firebase iOS app `uz.fayzmarket.admin` with that key uploaded, and the Firebase iOS SDK
+in the FayzAdmin target. Until then the Admin iPhone app shows new-order notifications while it is open or just in
+the background (local notifications + badge), and the Admin PWA's Web Push remains available as a fallback.
 
 ## Owner actions before TestFlight / App Store
 
@@ -47,7 +68,3 @@ Profil → Biz haqimizda (Telegram/Instagram open the app or Safari, phone opens
 and «Joylashuvimni aniqlash» permission prompt · swipe-back closes sheets · offline start with cached storefront ·
 notch/Dynamic Island and home-indicator safe areas · keyboard does not cover checkout fields.
 
-## Not in scope
-
-There is no iOS admin target; the admin uses the Android APK, macOS DMG and Windows EXE. An iPhone admin app would
-need a second target plus APNs (Firebase iOS app + APNs key) for order pushes.
