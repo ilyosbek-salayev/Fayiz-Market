@@ -12,6 +12,9 @@ git-ignored `.local-qa/`.
 | API extension suite | PASS 82/82 | `scripts/v1/analytics-verify.mjs` (+ idempotency, metrics, download route) |
 | UI/UX audit | PASS after fixes | 176 screens × (360/390/430/820 customer; 1280/1024/390/360 admin; light+dark): 0 horizontal scroll; screenshots `docs/v1/evidence/v1.2.4/ui-audit/` |
 | Regression | PASS | unit 101; API 31 + 154 + 85 + 26 + 22; UI 11 + 15 + 14 + 13 + 22 |
+| Android API 36 (final APK) | PASS 12/12 EMULATOR | `target36-check.mjs`, no crash in logcat |
+| Production deploy | PASS | `675cb47` → `27e7ae25`, smoke 16/16 |
+| Admin APK download | PASS | `publish-apk.sh admin`: downloaded file and `X-Content-SHA256` = b9dc1045…7275; unknown names → 404 |
 
 NOT TESTED: overload retry end-to-end (overload not reproducible on demand), Play In-App Updates (needs Play install),
 real iPhone Safari/PWA, Windows runtime, physical phones.
