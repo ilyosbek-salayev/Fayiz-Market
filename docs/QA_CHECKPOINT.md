@@ -3,6 +3,16 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-10 (later) — versionCode 14 release
+
+| Check | Result | How |
+|---|---|---|
+| APKs | PASS | code 14, versionName 1.2.4, customer targetSdk 36, same certificate 93f0f845… |
+| Play AAB | PASS | re-signed with the existing upload key (77:E9:B4:7C…), jarsigner verified, versionCode 14 |
+| Update 13 → 14 (both apps) | PASS 10/10 EMULATOR (debug twins) | `upgrade14-check.mjs`: in place, first install time kept; customer token, cart, orders, profile, theme kept; admin server session valid |
+| Pickup in checkout | PASS 4/4 | `pickup-ui.mjs`: shown when on, order created as pickup without courier fee; production `/storefront` offers pickup |
+| Admin APK download + notice | PASS | `publish-apk.sh admin`: downloaded SHA-256 = header = 571e4910…e923; notice row code 14 (bookmark 000000fb…ee2c3) |
+
 ## 2026-12-10 — upload key, idempotency, UI audit, updates, legal
 
 | Check | Result | How |

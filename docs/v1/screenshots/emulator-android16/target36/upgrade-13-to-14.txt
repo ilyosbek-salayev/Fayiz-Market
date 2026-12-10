@@ -1,0 +1,13 @@
+EMULATOR qa-android16 Android 16 (API 36)
+2026-12-10T09:59:32.898Z
+PASS customer: build 13 installed
+PASS admin: build 13 installed
+PASS customer: 13 → 14 in place, versionName 1.2.4, first install time kept
+PASS admin: 13 → 14 in place, versionName 1.2.4, first install time kept
+PASS customer: token, cart, saved order, profile and theme kept
+PASS customer: still signed in after the update (Profil shows the account)
+PASS customer: order history loads with the kept token
+PASS admin: server session still valid after the update (deploys/updates never sign out)
+PASS admin: local data kept (preferences)
+PASS note: the Android admin shell keeps the sign-in per app run (sessionStorage) unless fingerprint unlock is on — unchanged behaviour, not caused by the update
+PASS 10 · FAIL 0

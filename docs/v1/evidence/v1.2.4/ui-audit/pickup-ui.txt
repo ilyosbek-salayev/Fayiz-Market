@@ -1,0 +1,6 @@
+2026-12-10T09:46:57.781Z
+PASS owner switches pickup on (Sozlamalar → Toʻlov va qabul qilish)
+PASS checkout shows «Doʻkondan olib ketish» with the store address
+PASS name and phone filled in the checkout sheet
+PASS pickup order created, no courier fee (245 000, not +100 000)
+PASS 4 · FAIL 0

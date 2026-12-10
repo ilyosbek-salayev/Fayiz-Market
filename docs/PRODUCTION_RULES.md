@@ -9,7 +9,7 @@ CLAUDE.md point here; other docs link here instead of repeating these rules.
   `apps/api/src/build-info.ts`). Bug fixes, UI changes, features, API changes, migrations, security and performance
   work do **not** change it. Moving to 1.2.5 / 1.3.0 / 2.0 needs the owner's explicit permission.
 - Internal tracking uses the Git commit SHA, Worker deployment/version ID, build time (all in `GET /health`) and the
-  Android `versionCode`, which is raised for every distributed Android build (currently 13; customer targets API 36).
+  Android `versionCode`, which is raised for every distributed Android build (currently 14; customer targets API 36).
 
 ## 2. Production first
 

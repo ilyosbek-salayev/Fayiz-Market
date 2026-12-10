@@ -9,7 +9,7 @@ support.google.com/googleplay/android-developer/answer/11926878 (target API) —
 | Item | State |
 |---|---|
 | Application ID | `uz.fayzmarket.customer` (unchanged) |
-| versionName / versionCode | 1.2.4 / **13** (12 was the last sideloaded build) |
+| versionName / versionCode | 1.2.4 / **14** (13 = internal QA build, 12 = last sideloaded) |
 | Target SDK | **36** (Play: new apps and updates must target API 36 since 2026-08-31). compileSdk 35 (android-36 platform not installed; no API-36 symbols used) |
 | API-36 behaviour | edge-to-edge insets + keyboard (IME) padding, predictive-back opt-out (`enableOnBackInvokedCallback=false`), POST_NOTIFICATIONS asked once after the first order — EMULATOR PASS 12/12 (`scripts/android-qa/target36-check.mjs`, Android 16) |
 | Upload key | created 2026-12-10 in `~/FayzMarket-Private/signing/` (mode 600; README there: roles, backup, handover). App signing key = Google (Play App Signing) |

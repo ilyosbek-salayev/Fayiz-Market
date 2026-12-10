@@ -3,6 +3,12 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-10 (later) — release fixes (1.2.4)
+
+- Android Customer and Admin **versionCode 14** (versionName 1.2.4); Customer AAB re-signed with the existing upload key.
+- Admin APK 14 on `/downloads/FayzMarket-Admin-v1.2.4-14.apk`; production release notice updated (code 14, SHA-256).
+- Pickup check: hidden only when the owner turned it off or no store address; production has it on — verified.
+
 ## 2026-12-10 — final remaining tasks (1.2.4)
 
 - Google Play **upload key** (outside Git/iCloud) + signed Customer AAB (`scripts/release/build-play-aab.sh`).
