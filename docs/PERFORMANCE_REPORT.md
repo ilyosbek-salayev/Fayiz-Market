@@ -29,6 +29,20 @@ stock **0**, never negative; duplicates 0; data corruption 0. In the last run 17
 (D1 overload during a 150-write burst in < 1 s) instead of 409 — nothing was written for them, the app shows
 «Buyurtma yuborilmadi» and the customer can retry.
 
+## Order burst errors (17 × HTTP 500) — diagnosis and fix (2026-12-10)
+
+- Cause: the 150-order burst ran right after the 1 000-VU stage while D1's 10-second resource window was still
+  saturated → `D1 DB is overloaded`; batches are transactions, so nothing was written for those 17 requests.
+- Now: such errors answer **503 BUSY + Retry-After: 2** (`isDbBusy`, unit-tested); every app checkout carries a
+  256-bit `orderToken` (becomes the order's access token, UNIQUE in D1) and retries network errors / 5xx after
+  1 s, 2 s, 4 s (+ jitter) with the same token → a retry returns the order already created (200, `duplicate`).
+- Verified: local 6 simultaneous retries of one checkout → exactly 1 order, stock decremented once; staging
+  `scripts/load/stock-race.mjs` 150 and 400 simultaneous checkouts vs stock 100 → 100 accepted, rest 409, 0 errors,
+  0 duplicate ids, stock 0. The overload itself was not reproduced in isolation (no saturated window), so the retry
+  path under real overload is covered by tests of its parts, not by an end-to-end overload run.
+- Payments: staff ledger refuses overpayment and duplicate references; Payme/Click transactions are UNIQUE per
+  provider id — no double payment path found. Stock: SQL triggers refuse negative stock (verified every run).
+
 ## Bottleneck and fix
 
 - One D1 database is the limit: ≈ 250 req/s of catalogue traffic exhausted its 10-second resource window.

@@ -160,7 +160,7 @@ async function kpis(db: D1Database, from: string, to: string) {
     // Received money only: staff-recorded ledger (orders not refunded) + provider-performed transactions. Pending is never revenue.
     db.prepare(`SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded' AND p.created_at>=?1 AND p.created_at<?2)
       + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND performed_ms>=?3 AND performed_ms<?4) AS revenue`).bind(r.start, r.end, r.startMs, r.endMs),
-    db.prepare("SELECT COALESCE(SUM(CASE WHEN metric='login_success' THEN value END),0) AS logins, COALESCE(SUM(CASE WHEN metric='logout' THEN value END),0) AS logouts FROM analytics_daily WHERE day>=? AND day<=? AND key='' AND metric IN ('login_success','logout')").bind(from, to),
+    db.prepare("SELECT COALESCE(SUM(CASE WHEN metric='login_success' THEN value END),0) AS logins, COALESCE(SUM(CASE WHEN metric='logout' THEN value END),0) AS logouts, COALESCE(SUM(CASE WHEN metric='app_open' THEN value END),0) AS appOpens FROM analytics_daily WHERE day>=? AND day<=? AND key='' AND metric IN ('login_success','logout','app_open')").bind(from, to),
   ]);
   const k = { ...(sessions.results[0] as Num), ...(regs.results[0] as Num), ...(orders.results[0] as Num), ...(paid.results[0] as Num), ...(revenue.results[0] as Num), ...(auth.results[0] as Num) } as Record<string, number | null>;
   const out: Record<string, number | null> = {};
@@ -227,7 +227,7 @@ export function registerAnalytics(app: App) {
     const hourly = days === 1, bucket = (col: string) => hourly ? `strftime('%H',${col},'+5 hours')` : `date(${col},'+5 hours')`;
     const reached = (mask: number) => `SUM(CASE WHEN stages & ${mask} THEN 1 ELSE 0 END)`;
     const [current, previous, any] = await Promise.all([kpis(db, from, to), kpis(db, prevFrom, prevTo), db.prepare('SELECT EXISTS(SELECT 1 FROM analytics_sessions) AS any').first<Num>()]);
-    const [sSeries, oSeries, pSeries, funnel, ordered, platforms, versions, sources, viewed, carted, cats, buttons, search, noResults, sold] = await db.batch([
+    const [sSeries, oSeries, pSeries, funnel, ordered, platforms, versions, sources, viewed, carted, cats, buttons, search, noResults, sold, screens] = await db.batch([
       db.prepare(`SELECT ${bucket('started_at')} AS b, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors FROM analytics_sessions WHERE started_at>=? AND started_at<? GROUP BY b`).bind(r.start, r.end),
       db.prepare(`SELECT ${bucket('created_at')} AS b, COUNT(*) AS orders FROM orders WHERE created_at>=? AND created_at<? AND status!='cancelled' GROUP BY b`).bind(r.start, r.end),
       db.prepare(`SELECT b, SUM(amount) AS revenue FROM (SELECT ${bucket('p.created_at')} AS b, p.amount FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded' AND p.created_at>=?1 AND p.created_at<?2
@@ -249,6 +249,7 @@ export function registerAnalytics(app: App) {
       db.prepare("SELECT substr(key,3) AS term, SUM(value) AS n FROM analytics_daily WHERE day>=? AND day<=? AND metric='search_no_results' AND key LIKE 'q:%' GROUP BY key HAVING n>=2 ORDER BY n DESC LIMIT 10").bind(from, to),
       db.prepare(`SELECT oi.product_id AS id, MAX(oi.name) AS name, SUM(oi.quantity) AS units, SUM(oi.price*oi.quantity) AS amount FROM order_items oi JOIN orders o ON o.id=oi.order_id
         WHERE o.status!='cancelled' AND o.created_at>=? AND o.created_at<? GROUP BY oi.product_id ORDER BY units DESC LIMIT 200`).bind(r.start, r.end),
+      db.prepare("SELECT substr(key,3) AS screen, SUM(value) AS n FROM analytics_daily WHERE day>=? AND day<=? AND metric='screen_view' AND key LIKE 's:%' GROUP BY key ORDER BY n DESC").bind(from, to),
     ]);
     const rows = <T,>(x: D1Result) => x.results as T[];
     const soldRows = rows<{ id: number; name: string; units: number; amount: number }>(sold), soldBy = new Map(soldRows.map(s => [s.id, s]));
@@ -284,6 +285,7 @@ export function registerAnalytics(app: App) {
         lowConversion: views.filter(v => v.views >= 10 && (v.conversion ?? 0) < 2).slice(0, 8),
       },
       categories: catRows.map(x => ({ id: x.id, name: catNames.get(x.id) || `#${x.id}`, views: n(x.n) })),
+      screens: rows<{ screen: string; n: number }>(screens).map(x => ({ screen: x.screen, views: n(x.n) })),
       clicks: rows<{ metric: string; key: string; n: number }>(buttons).map(x => ({ name: x.key ? x.key.slice(2) : x.metric, count: n(x.n) })),
       search: { ...(search.results[0] as Num), topNoResults: rows(noResults) },
     });

@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     }
     applySystemBars("#FAFAF7", true);
     createChannels();
+    StoreUpdates.check(this);
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
@@ -250,6 +251,7 @@ public final class MainActivity extends Activity {
       web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fayz-push-token',{detail:" + org.json.JSONObject.quote(token) + "}))", null);
     });
   }
+  @Override protected void onStop() { StoreUpdates.onBackground(); super.onStop(); }
   @Override protected void onDestroy() { Push.detach(); super.onDestroy(); }
 
   // ---------- Menu / debug API address ----------

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isDbBusy } from './lib';
 import { batchSchema, cleanCampaign, cleanTerm, dailyRows, tashkentDay, utcRange } from './analytics';
 
 const session = { id: 'aaaaaaaaaaaaaaaaaaaa', visitor: 'bbbbbbbbbbbbbbbbbbbb', platform: 'android', appVersion: '1.2.4', build: '12', os: 'android', source: 'direct', campaign: '' };
@@ -45,5 +46,14 @@ describe('analytics aggregation', () => {
     expect(tashkentDay(Date.parse('2026-12-09T18:59:59Z'))).toBe('2026-12-09');
     expect(tashkentDay(Date.parse('2026-12-09T19:00:00Z'))).toBe('2026-12-10');
     expect(utcRange('2026-12-10', '2026-12-10')).toMatchObject({ start: '2026-12-09 19:00:00', end: '2026-12-10 19:00:00' });
+  });
+});
+
+describe('database overload', () => {
+  it('recognises D1 overload errors as retryable', () => {
+    expect(isDbBusy(new Error('D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.'))).toBe(true);
+    expect(isDbBusy(new Error('D1_ERROR: Network connection lost.'))).toBe(true);
+    expect(isDbBusy(new Error('OUT_OF_STOCK'))).toBe(false);
+    expect(isDbBusy(new Error('UNIQUE constraint failed: orders.access_hash'))).toBe(false);
   });
 });

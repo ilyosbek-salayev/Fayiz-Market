@@ -14,8 +14,8 @@ const dir = mkdtempSync(path.join(tmpdir(), 'fayz-analytics-'));
 const worker = spawn('bash', [path.join(ROOT, 'scripts/deploy-qa/local-worker.sh'), path.join(dir, 'db')], { env: { ...process.env, QA_PORT: String(PORT) }, stdio: 'ignore', detached: true });
 for (let i = 0; i < 240; i++) { try { if ((await fetch(API + '/health')).ok) break; } catch { /* starting */ } await pause(500); }
 
-const call = async (p, { method = 'GET', body, auth, raw } = {}) => {
-  const r = await fetch(API + p, { method, headers: { ...(body !== undefined ? { 'Content-Type': raw ? 'text/plain' : 'application/json' } : {}), ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+const call = async (p, { method = 'GET', body, auth, raw, headers = {} } = {}) => {
+  const r = await fetch(API + p, { method, headers: { ...(body !== undefined ? { 'Content-Type': raw ? 'text/plain' : 'application/json' } : {}), ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, cache: r.headers.get('cache-control'), data: r.status === 204 ? null : await r.json().catch(() => null) };
 };
 const login = async (email, password) => { const r = await call('/admin/login', { method: 'POST', body: { email, password } }); return r.data?.token ? 'Bearer ' + r.data.token : null; };
@@ -96,6 +96,8 @@ try {
   check(k.orders === 2 && k.confirmedOrders === 1 && k.paidOrders === 1 && k.revenue === order.total, 'orders 2, confirmed 1, paid 1, revenue = received payment only', JSON.stringify(k));
   check(k.orderingSessions === 1 && k.conversionRate === 33.33, 'conversion = sessions with an order / sessions = 33.33%', k.conversionRate);
   check(k.endedSessions === 1, 'session_end recorded (best effort)');
+  check(k.appOpens === 3 && k.logins === 0, 'app opens (entries) counted: 3', JSON.stringify({ appOpens: k.appOpens, logins: k.logins }));
+  check(a.data.screens?.[0]?.screen === 'home' && a.data.screens[0].views === 1, 'page views per screen', JSON.stringify(a.data.screens));
   const f = Object.fromEntries(a.data.funnel.map(x => [x.stage, x.sessions]));
   check(f.visit === 3 && f.catalog === 2 && f.product === 2 && f.cart === 2 && f.checkout === 1 && f.order === 1 && f.confirmed === 1 && f.paid === 1, 'funnel 3→2→2→2→1→1→1→1 (server-confirmed order/payment stages)', JSON.stringify(f));
   check(a.data.funnel[1].conversion === 66.7 && a.data.funnel[4].dropOff === 50, 'funnel conversion and drop-off rates', JSON.stringify(a.data.funnel));
@@ -118,6 +120,12 @@ try {
   // Live activity.
   const live = await call('/admin/analytics/live', { auth: owner });
   check(live.status === 200 && live.data.activeSessions === 2 && live.data.activeUsers === 2 && live.data.approximate === true, 'live: 2 active sessions / users (ended session excluded), marked approximate', JSON.stringify(live.data));
+
+  // Login / logout statistics are separate from visits.
+  await send({ ...s3, start: false }, [{ seq: 2, name: 'login_success' }, { seq: 3, name: 'logout' }, { seq: 4, name: 'button_click', target: 'reorder' }]);
+  const la = (await call(`/admin/analytics?from=${today}&to=${today}`, { auth: owner })).data;
+  check(la.kpi.logins === 1 && la.kpi.logouts === 1 && la.kpi.sessions === 3, 'logins 1 / logouts 1 counted separately; visits unchanged', JSON.stringify({ l: la.kpi.logins, o: la.kpi.logouts, s: la.kpi.sessions }));
+  check(la.clicks.some(c => c.name === 'reorder' && c.count === 1) && la.kpi.clicks === 3, 'top business buttons list and total clicks', JSON.stringify(la.clicks));
 
   // Ranges and comparison.
   check((await call(`/admin/analytics?from=2020-01-01&to=2021-12-31`, { auth: owner })).status === 400, 'range over 366 days → 400');
@@ -149,6 +157,17 @@ try {
   await fetch(API + '/storefront'); const sf1 = await fetch(API + '/storefront'), tag = sf1.headers.get('etag');
   check(sf1.headers.get('x-fayz-cache') === 'hit' && (await fetch(API + '/storefront', { headers: { 'If-None-Match': `W/${tag}` } })).status === 304, 'cached storefront still answers 304 to a weak (W/) If-None-Match');
 
+  // Idempotent checkout: retries with the same orderToken return the order already created (no duplicate, stock once).
+  const otok = 'c'.repeat(64), stockOf = async () => (await call('/products/sport-soat')).data.product.stock;
+  const s0 = await stockOf(), body = { customerName: 'Sinov Mijoz', phone: '+998907778899', address: 'Toshkent, Chilonzor 9-kvartal', note: '', items: [{ productId: other, quantity: 1 }], orderToken: otok };
+  const first = await call('/orders', { method: 'POST', body }), again = await call('/orders', { method: 'POST', body });
+  check(first.status === 201 && again.status === 200 && again.data.order.id === first.data.order.id && again.data.order.duplicate === true && again.data.order.accessToken === otok, 'retry with the same orderToken returns the same order (200, duplicate)', `${first.status} ${again.status}`);
+  const burst = await Promise.all(Array.from({ length: 6 }, () => call('/orders', { method: 'POST', body: { ...body, orderToken: 'd'.repeat(64) } })));
+  check(new Set(burst.map(b => b.data?.order?.id)).size === 1 && burst.filter(b => b.status === 201).length === 1, '6 simultaneous retries of one checkout → exactly one order', burst.map(b => b.status).join(','));
+  check(await stockOf() === s0 - 2, 'stock decremented once per real order (2), never for retries', `${s0} → ${await stockOf()}`);
+  check((await call('/orders', { method: 'POST', body: { ...body, orderToken: 'short' } })).status === 400, 'malformed orderToken → 400');
+  check((await call(`/orders/${first.data.order.id}`, { headers: { Authorization: `Order ${otok}` } })).status === 200, 'the client-chosen token opens its order (tracking works)');
+
   // Maintenance / write freeze is enforced by the server, not only by the apps.
   check((await call('/admin/settings', { method: 'PUT', auth: manager, body: { maintenance_mode: '1' } })).status === 403, 'manager cannot switch maintenance → 403');
   check((await call('/admin/settings', { method: 'PUT', auth: owner, body: { maintenance_mode: '1', maintenance_message: 'Texnik ishlar, 10 daqiqa' } })).status === 200, 'owner switches maintenance on');
@@ -169,6 +188,10 @@ try {
   check((await call('/admin/app-release')).status === 401, 'release notice requires a staff session');
   const pub = (await call('/settings')).data.settings;
   check(!('release_admin_android' in pub) && !('analytics_manager_access' in pub), 'public /settings hides internal keys (release link, analytics access)', Object.keys(pub).join(','));
+
+  // APK download route: only the expected file names, never other R2 objects.
+  check((await fetch(API + '/downloads/FayzMarket-Admin-v1.2.4-99.apk')).status === 404, 'missing APK → 404');
+  check((await fetch(API + '/downloads/..%2Fsecret.apk')).status === 404 && (await fetch(API + '/downloads/logo.png')).status === 404, 'download route refuses other names / path tricks');
 
   // Account deletion (store requirement) and public legal pages.
   const phone = '+998935551122';

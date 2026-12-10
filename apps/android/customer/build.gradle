@@ -28,3 +28,5 @@ android {
     }
     sourceSets { main { assets.srcDirs = ['src/main/assets']; java.srcDirs += ['../shared/java', 'src/nopush/java']; res.srcDirs += ['../shared/res'] } }
 }
+// Google Play In-App Updates (StoreUpdates.java): Play's own consent sheet, flexible background download.
+dependencies { implementation 'com.google.android.play:app-update:2.1.0' }

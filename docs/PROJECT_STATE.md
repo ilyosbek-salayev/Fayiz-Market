@@ -53,8 +53,8 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Samsung A17 acceptance of 1.2.4, Windows runtime | NOT TESTED | owner, docs/v1/V124_OWNER_ACCEPTANCE.md |
 | Orders 9/10 payment status | delivered/pending; no payment evidence; not changed | owner's cash/terminal evidence |
 | Signing for distribution (Android debug cert, macOS, Windows) | decision pending | owner |
-| Google Play upload key + signed AAB, developer account, store graphics | BLOCKED (docs/GOOGLE_PLAY_RELEASE.md) | owner |
+| Google Play: upload key + signed AAB done 2026-12-10; developer account, store graphics, closed test | BLOCKED (docs/GOOGLE_PLAY_RELEASE.md) | owner |
 | Move to the client's Cloudflare account / custom domain | prepared + rehearsed (docs/CLIENT_MIGRATION.md), not executed | client access + owner go-ahead |
 | Load test 2 500–10 000 users | NOT TESTED (shared daily quota); 1 000 users PASS on staging (docs/PERFORMANCE_REPORT.md) | paid plan or separate account |
-| Personal-data localization (Uzbek law) | open legal question | owner + lawyer |
+| Personal data (OʻRQ-1125, new Art. 27¹) | localization not required for Fayz data categories in our reading; cross-border condition to confirm | lawyer (docs/LEGAL_DATA_PROTECTION.md) |
 | Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling upgrade pending | next maintenance |

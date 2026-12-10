@@ -136,3 +136,6 @@ export function imageInfo(bytes: Uint8Array): { type: 'png' | 'jpg' | 'webp'; wi
   }
   return null;
 }
+
+/** D1 is temporarily overloaded or unreachable (nothing committed): the caller may retry; answered as 503 BUSY. */
+export const isDbBusy = (error: unknown) => /overloaded|Too many requests queued|exceeded timeout|Network connection lost|D1_ERROR: .*reset/i.test(String(error));

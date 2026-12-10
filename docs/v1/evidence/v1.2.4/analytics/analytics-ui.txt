@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Analytics UI (headless Chrome, isolated local Worker)
-2026-12-09T17:35:07.870Z
+2026-12-10T09:27:37.297Z
 PASS customer PWA sent batches with the campaign attribution
 PASS product_view, add_to_cart, search_no_results delivered
 PASS hidden app → session_end beacon recorded by the server (1 session, ended)

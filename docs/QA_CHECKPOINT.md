@@ -3,6 +3,19 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-10 — upload key, idempotency, UI audit, updates, legal
+
+| Check | Result | How |
+|---|---|---|
+| Signed Play AAB | PASS | `build-play-aab.sh`: jarsigner verified, cert = upload key, no debug cert |
+| Idempotent checkout | PASS | local: same token ×6 parallel → 1 order, stock −1; staging `stock-race.mjs` 150 / 400 vs stock 100 → 100 accepted, 0 errors, 0 duplicates |
+| API extension suite | PASS 82/82 | `scripts/v1/analytics-verify.mjs` (+ idempotency, metrics, download route) |
+| UI/UX audit | PASS after fixes | 176 screens × (360/390/430/820 customer; 1280/1024/390/360 admin; light+dark): 0 horizontal scroll; screenshots `docs/v1/evidence/v1.2.4/ui-audit/` |
+| Regression | PASS | unit 101; API 31 + 154 + 85 + 26 + 22; UI 11 + 15 + 14 + 13 + 22 |
+
+NOT TESTED: overload retry end-to-end (overload not reproducible on demand), Play In-App Updates (needs Play install),
+real iPhone Safari/PWA, Windows runtime, physical phones.
+
 ## 2026-12-09 (night) — performance, Android API 36, updates, migration rehearsal
 
 | Check | Result | How |

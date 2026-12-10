@@ -13,7 +13,7 @@ type Data = {
   range: { from: string; to: string; days: number; granularity: 'hour' | 'day' }; previousRange: { from: string; to: string }; collecting: boolean;
   kpi: Kpi; previous: Kpi; series: { bucket: string; sessions: number; visitors: number; orders: number; revenue: number }[];
   funnel: { stage: string; sessions: number; conversion: number | null; dropOff: number | null }[]; abandonedCarts: number;
-  platforms: Row[]; versions: Row[]; sources: Row[]; categories: Row[]; clicks: { name: string; count: number }[];
+  platforms: Row[]; versions: Row[]; sources: Row[]; categories: Row[]; screens: { screen: string; views: number }[]; clicks: { name: string; count: number }[];
   products: { viewed: Row[]; carted: Row[]; sold: Row[]; lowConversion: Row[] }; search: { searches: number; noResults: number; topNoResults: { term: string; n: number }[] };
 };
 type Live = { activeUsers: number; activeSessions: number; windowMinutes: number };
@@ -37,6 +37,7 @@ function rangeOf(period: string, custom: { from: string; to: string }) {
 const STAGES: Record<string, string> = { visit: 'Ilovaga tashrif', catalog: 'Katalogni ochish', product: 'Mahsulotni koʻrish', cart: 'Savatga qoʻshish', checkout: 'Rasmiylashtirish', order: 'Buyurtma yaratildi', confirmed: 'Buyurtma tasdiqlandi', paid: 'Toʻlov tasdiqlandi' };
 const PLATFORMS: Record<string, string> = { android: 'Android ilova', ios_pwa: 'iPhone (PWA)', ios_app: 'iPhone ilova', browser: 'Brauzer', unknown: 'Nomaʼlum' };
 const SOURCES: Record<string, string> = { direct: 'Toʻgʻridan-toʻgʻri', telegram: 'Telegram', instagram: 'Instagram', facebook: 'Facebook', google: 'Google', utm: 'Reklama (UTM)', unknown: 'Boshqa sayt' };
+const SCREENS: Record<string, string> = { home: 'Bosh sahifa', catalog: 'Katalog', product: 'Mahsulot', cart: 'Savat', checkout: 'Rasmiylashtirish', orders: 'Buyurtmalar', profile: 'Profil', about: 'Biz haqimizda', account: 'Hisob', settings: 'Sozlamalar' };
 const CLICKS: Record<string, string> = { banner_click: 'Banner', telegram_click: 'Telegram havolasi', instagram_click: 'Instagram havolasi', about_us_view: '«Biz haqimizda» ochildi', remove_from_cart: 'Savatdan olib tashlash', app_open: 'Ilova ochildi', search_open: 'Qidiruv', place_order: 'Buyurtma berish tugmasi', pay_online: 'Onlayn toʻlov', share: 'Ulashish', checkout: 'Rasmiylashtirish' };
 const num = (v: number | null | undefined) => v == null ? '—' : v.toLocaleString('ru-RU').replace(/,/g, ' ');
 const pct = (v: number | null | undefined) => v == null ? '—' : `${v.toLocaleString('ru-RU')}%`;
@@ -113,7 +114,7 @@ export function AnalyticsView({ request, role }: { request: Request; role: strin
 
     <div className="metrics">
       {card('users', 'Tashrifchilar', 'visitors', `Yangi ${num(k.newVisitors ?? null)} · qaytgan ${num(k.returningVisitors ?? null)}`)}
-      {card('history', 'Sessiyalar', 'sessions', `Oʻrtacha ${duration(k.avgSessionSec)} (taxminiy)`)}
+      {card('history', 'Sessiyalar', 'sessions', `Ochilish ${num(k.appOpens ?? null)} · tugagan ${num(k.endedSessions ?? null)} · oʻrtacha ${duration(k.avgSessionSec)} (taxminiy)`)}
       {card('receipt', 'Buyurtmalar', 'orders', `Tasdiqlangan ${num(k.confirmedOrders ?? null)} · bekor ${num(k.cancelledOrders ?? null)}`)}
       {card('wallet', 'Tasdiqlangan tushum', 'revenue', `Toʻlangan buyurtma: ${num(k.paidOrders ?? null)}`, v => v == null ? '—' : money(v))}
       {card('target', 'Konversiya', 'conversionRate', 'Buyurtma bergan sessiyalar', pct)}
@@ -157,6 +158,9 @@ export function AnalyticsView({ request, role }: { request: Request; role: strin
       </Panel>
       <Panel title="Qidiruv" subtitle={`${num(data.search.searches)} qidiruv · ${num(data.search.noResults)} natijasiz`}>
         {data.search.topNoResults.length ? <><p className="t-caption">Topilmagan soʻzlar (kamida 2 marta) — assortimentga qoʻshish imkoniyati:</p><Bars rows={data.search.topNoResults} label={r => r.term} value={r => r.n} /></> : <p className="t-caption">Takrorlangan natijasiz qidiruv yoʻq</p>}
+      </Panel>
+      <Panel title="Ekranlar" subtitle="Sahifa koʻrishlari">
+        {data.screens.length ? <Bars rows={data.screens} label={r => SCREENS[r.screen] || r.screen} value={r => r.views} /> : <p className="t-caption">Maʼlumot yoʻq</p>}
       </Panel>
       <Panel title="Tugmalar va havolalar" subtitle="Bosishlar soni">
         {data.clicks.length ? <Bars rows={data.clicks} label={r => CLICKS[r.name] || r.name} value={r => r.count} /> : <p className="t-caption">Maʼlumot yoʻq</p>}

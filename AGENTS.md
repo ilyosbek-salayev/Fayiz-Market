@@ -23,7 +23,8 @@ folder), lockfiles, screenshots, evidence PNGs and large logs unless the task is
 
 [ANALYTICS_ARCHITECTURE.md](docs/ANALYTICS_ARCHITECTURE.md) · [ANALYTICS_PRIVACY.md](docs/ANALYTICS_PRIVACY.md) ·
 [AUTOMATIC_UPDATES.md](docs/AUTOMATIC_UPDATES.md) · [CLIENT_MIGRATION.md](docs/CLIENT_MIGRATION.md) ·
-[PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md) · [GOOGLE_PLAY_RELEASE.md](docs/GOOGLE_PLAY_RELEASE.md).
+[PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md) · [GOOGLE_PLAY_RELEASE.md](docs/GOOGLE_PLAY_RELEASE.md) ·
+[LEGAL_DATA_PROTECTION.md](docs/LEGAL_DATA_PROTECTION.md).
 Load tests run on staging only (`scripts/load/loadtest.mjs` refuses production).
 
 ## Release folders

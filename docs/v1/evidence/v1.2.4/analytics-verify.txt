@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Business Analytics. Isolated local Worker.
-2026-12-09T17:46:48.320Z
+2026-12-10T09:24:32.710Z
 PASS no data yet: collecting=false, zero counts, conversion/duration null (no fake numbers)
 PASS today = 24 hourly buckets, Asia/Tashkent
 PASS anonymous → 401
@@ -23,6 +23,8 @@ PASS page views 1 and business clicks 2 (retry did not double count)
 PASS orders 2, confirmed 1, paid 1, revenue = received payment only
 PASS conversion = sessions with an order / sessions = 33.33%
 PASS session_end recorded (best effort)
+PASS app opens (entries) counted: 3
+PASS page views per screen
 PASS funnel 3→2→2→2→1→1→1→1 (server-confirmed order/payment stages)
 PASS funnel conversion and drop-off rates
 PASS abandoned carts: 1 session with cart but no order
@@ -37,6 +39,8 @@ PASS no phone number or e-mail anywhere in the analytics response
 PASS hourly series adds up (sessions, revenue)
 PASS admin analytics response is never cached by the network (no-store)
 PASS live: 2 active sessions / users (ended session excluded), marked approximate
+PASS logins 1 / logouts 1 counted separately; visits unchanged
+PASS top business buttons list and total clicks
 PASS range over 366 days → 400
 PASS future range → 400
 PASS last 7 days: 7 daily buckets + previous period for comparison
@@ -49,6 +53,11 @@ PASS repeated GET /categories served from the 15 s micro cache
 PASS admin change clears the cache: new category visible at once
 PASS admin and personal data are never cached
 PASS cached storefront still answers 304 to a weak (W/) If-None-Match
+PASS retry with the same orderToken returns the same order (200, duplicate)
+PASS 6 simultaneous retries of one checkout → exactly one order
+PASS stock decremented once per real order (2), never for retries
+PASS malformed orderToken → 400
+PASS the client-chosen token opens its order (tracking works)
 PASS manager cannot switch maintenance → 403
 PASS owner switches maintenance on
 PASS maintenance: POST /orders refused with the owner message (old apps too)
@@ -61,6 +70,8 @@ PASS owner publishes the release notice
 PASS courier (admin APK user) sees the release notice
 PASS release notice requires a staff session
 PASS public /settings hides internal keys (release link, analytics access)
+PASS missing APK → 404
+PASS download route refuses other names / path tricks
 PASS test customer registered (dev OTP)
 PASS account deletion requires explicit confirmation → 400
 PASS account deletion without session → 401
@@ -72,4 +83,4 @@ PASS the phone is free for a new registration (not PHONE_TAKEN; 60 s resend rule
 PASS GET /privacy: policy incl. analytics disclosure, strict CSP
 PASS GET /account-deletion: in-app + web steps, no scripts
 
-PASS 71 · FAIL 0
+PASS 82 · FAIL 0

@@ -10,7 +10,22 @@ const release = z.object({
   sha256: z.string().trim().toLowerCase().regex(/^[a-f0-9]{64}$/, 'SHA-256: 64 ta 16-lik belgi'),
   notes: z.string().trim().max(300).default(''),
 });
+/** Signed installers kept in R2 under releases/ (uploaded by scripts/release/publish-apk.sh). */
+const DOWNLOAD = /^FayzMarket-(Admin|Customer)-v1\.2\.4-(\d{1,9})\.apk$/;
 export function registerReleases(app: App) {
+  // Public HTTPS download of a signed APK. The SHA-256 recorded at upload travels in a header; Android itself refuses
+  // to install it over the existing app unless the signing certificate matches, and always asks the user first.
+  app.get('/downloads/:file', async c => {
+    const file = c.req.param('file');
+    if (!DOWNLOAD.test(file)) return c.json({ error: { code: 'NOT_FOUND', message: 'Fayl topilmadi' } }, 404);
+    const [object, sum] = await Promise.all([c.env.IMAGES.get(`releases/${file}`), c.env.IMAGES.get(`releases/${file}.sha256`)]);
+    const sha256 = ((await sum?.text()) || '').trim();
+    if (!object) return c.json({ error: { code: 'NOT_FOUND', message: 'Fayl topilmadi' } }, 404);
+    return new Response(object.body, { headers: {
+      'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': `attachment; filename="${file}"`,
+      'Content-Length': String(object.size), 'X-Content-SHA256': /^[a-f0-9]{64}$/.test(sha256) ? sha256 : '', 'Cache-Control': 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff' } });
+  });
   app.get('/admin/app-release', async c => {
     const raw = (await settingsMap(c.env.DB)).release_admin_android;
     let adminAndroid = null; try { adminAndroid = raw ? release.parse(JSON.parse(raw)) : null; } catch { adminAndroid = null; }

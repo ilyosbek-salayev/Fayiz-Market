@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-10T09:29:35.312Z",
+  "target": "fayz-market-api-staging.ilyosbeksalayev240.workers.dev",
+  "attempts": 400,
+  "stockBefore": 100,
+  "firstAttemptStatus": {
+    "201": 100,
+    "409": 300
+  },
+  "retries": 0,
+  "accepted": 100,
+  "outOfStock409": 300,
+  "failedAfterRetries": 0,
+  "duplicateOrderIds": 0,
+  "stockAfter": 0,
+  "pass": true
+}

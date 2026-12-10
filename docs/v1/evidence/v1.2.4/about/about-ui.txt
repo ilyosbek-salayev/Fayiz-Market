@@ -1,5 +1,5 @@
 About us UI — headless Chrome, isolated local Worker, native bridge mocked.
-2026-12-09T17:21:00.002Z
+2026-12-10T09:27:50.050Z
 PASS admin: «Biz haqimizda» panel in Sozlamalar
 PASS admin: invalid Instagram URL rejected with a clear message
 PASS admin: owner saves company text, phone, Telegram, Instagram, disabled TikTok

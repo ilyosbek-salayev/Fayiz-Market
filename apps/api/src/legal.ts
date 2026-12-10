@@ -4,7 +4,7 @@
 import { settingsMap, type App } from './lib';
 
 const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
-const UPDATED = '2026-12-09';
+const UPDATED = '2026-12-10';
 
 function page(title: string, body: string) {
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
@@ -46,14 +46,15 @@ export function registerLegal(app: App) {
 </ul>
 <h2>2. Maʼlumotlar kimga beriladi</h2>
 <p>Maʼlumotlar sotilmaydi va reklama uchun uchinchi shaxslarga berilmaydi. Xizmat koʻrsatish uchun quyidagi provayderlar ishlatiladi: Cloudflare (server va maʼlumotlar bazasi), Google Firebase (bildirishnomalar), SMS/email provayderi (tasdiqlash kodlari), Payme/Click (onlayn toʻlov — faqat siz tanlasangiz), xarita xizmatlari (manzil tanlaganda). Qonun talab qilgan hollarda vakolatli organlarga berilishi mumkin.</p>
-<h2>3. Saqlash muddati</h2>
+<h2>3. Maʼlumotlar qayerda saqlanadi</h2><p>Maʼlumotlar Cloudflare xizmatining serverlarida (Yevropa mintaqasi) shifrlangan ulanish orqali saqlanadi, ya’ni Oʻzbekistondan tashqarida — «Shaxsga doir maʼlumotlar toʻgʻrisida»gi Qonunning 27¹-moddasida belgilangan shartlarga muvofiq. Biometrik va genetik maʼlumotlar yigʻilmaydi: barmoq izi bilan kirishda barmoq izi faqat telefonning oʻzida tekshiriladi va serverga yuborilmaydi.</p>
+<h2>4. Saqlash muddati</h2>
 <ul><li>Buyurtmalar va toʻlov yozuvlari — hisob-kitob, kafolat va nizolar uchun qonunchilikda belgilangan muddat davomida.</li>
 <li>Anonim statistika — sessiyalar 400 kungacha, kunlik umumiy hisoblagichlar 2 yilgacha.</li>
 <li>Kirish sessiyalari — 7 kungacha (mijoz ilovasida 30 kungacha), tasdiqlash kodlari — bir necha daqiqa.</li></ul>
-<h2>4. Xavfsizlik</h2><p>Barcha ulanishlar HTTPS orqali. Parollar PBKDF2 bilan xeshlanadi. Xodimlar faqat oʻz vazifasi uchun kerakli maʼlumotni koʻradi.</p>
-<h2>5. Sizning huquqlaringiz</h2><p>Maʼlumotlaringizni koʻrish, tuzatish va hisobingizni oʻchirishni soʻrashingiz mumkin. Hisobni oʻchirish: <a href="/account-deletion">/account-deletion</a>.</p>
-<h2>6. Bolalar</h2><p>Ilova 13 yoshgacha boʻlgan bolalarga moʻljallanmagan va ulardan ataylab maʼlumot yigʻmaydi.</p>
-<h2>7. Aloqa</h2>${contacts(s)}
+<h2>5. Xavfsizlik</h2><p>Barcha ulanishlar HTTPS orqali. Parollar PBKDF2 bilan xeshlanadi. Xodimlar faqat oʻz vazifasi uchun kerakli maʼlumotni koʻradi.</p>
+<h2>6. Sizning huquqlaringiz</h2><p>Maʼlumotlaringizni koʻrish, tuzatish va hisobingizni oʻchirishni soʻrashingiz mumkin. Hisobni oʻchirish: <a href="/account-deletion">/account-deletion</a>.</p>
+<h2>7. Bolalar</h2><p>Ilova 13 yoshgacha boʻlgan bolalarga moʻljallanmagan va ulardan ataylab maʼlumot yigʻmaydi.</p>
+<h2>8. Aloqa</h2>${contacts(s)}
 <p class="muted">Siyosat oʻzgarsa, shu sahifada yangi sana bilan eʼlon qilinadi.</p>`));
   });
 

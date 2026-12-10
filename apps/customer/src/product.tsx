@@ -85,8 +85,7 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
           return <button type="button" key={value} role="radio" aria-checked={on} className={`variant-opt${on ? ' on' : ''}${ok ? '' : ' out'}${img ? ' with-img' : ''}`} onClick={() => choose(axis.name, value)} title={ok ? value : `${value} — sotuvda yoʻq`}>{img && <img src={img} alt="" />}<span>{value}</span></button>; })}</div>
       </div>)}</div>}
       <span className={`badge ${stock ? 'badge-ok' : 'badge-danger'}`}>{missing.length ? `${missing.join(', ')} tanlanmagan` : stock ? `${stock} dona mavjud` : 'Hozir sotuvda yoʻq'}</span>
-      {(product.attributes?.length || chosen) ? <div className="detail-specs"><h2 className="t-label">Xususiyatlar</h2><dl>
-        {chosen && axes.map(a => <div key={'o' + a.name}><dt>{a.name}</dt><dd>{chosen.options[a.name]}</dd></div>)}
+      {product.attributes?.length ? <div className="detail-specs"><h2 className="t-label">Xususiyatlar</h2><dl>
         {(product.attributes || []).map((a, i) => <div key={i}><dt>{a.name}</dt><dd>{a.value}</dd></div>)}
       </dl></div> : null}
       {product.description && <Description key={product.id} text={product.description} />}

@@ -1,5 +1,5 @@
 Fayz Market V1 1.2.2 — real-device fixes, API (isolated local Worker, fresh D1)
-2026-12-09T17:42:09.355Z
+2026-12-10T09:26:17.114Z
 PASS isolated local Worker started (fresh D1, migrations 0001–0009)
 
 ## Admin login, lock-out, sign-out (A01)

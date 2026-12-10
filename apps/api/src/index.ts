@@ -22,6 +22,7 @@ import { registerWebPush } from './webpush';
 import { SESSION_ID, linkOrder, registerAnalytics } from './analytics';
 import { registerLegal } from './legal';
 import { registerReleases } from './releases';
+import { isDbBusy } from './lib';
 import { clearMicroCache, microCache } from './microcache';
 
 export { OrderHub };
@@ -63,6 +64,8 @@ app.onError((error, c) => {
     return c.json({ error: details }, error.status);
   }
   console.error(JSON.stringify({ event: 'api_error', path: c.req.path, error: String(error) }));
+  // D1 temporarily overloaded / unreachable: nothing was committed (batches are transactions). Tell the app to retry.
+  if (isDbBusy(error)) { c.header('Retry-After', '2'); return c.json({ error: { code: 'BUSY', message: 'Server band. Bir necha soniyadan keyin qayta urinib koʻring' } }, 503); }
   if (String(error).includes('UNIQUE constraint failed')) return c.json({ error: { code: 'CONFLICT', message: 'Bu qiymat allaqachon mavjud' } }, 409);
   if (String(error).includes('VARIANT_REQUIRED')) return c.json({ error: { code: 'VARIANT_REQUIRED', message: 'Mahsulot variantini (rang, oʻlcham va h.k.) tanlang' } }, 409);
   if (String(error).includes('OUT_OF_STOCK')) return c.json({ error: { code: 'OUT_OF_STOCK', message: 'Mahsulot qoldigʻi yetarli emas' } }, 409);
@@ -144,7 +147,14 @@ app.post('/orders', async c => {
     fulfillment: z.enum(['delivery', 'pickup']).default('delivery'), paymentMethod: z.enum(PAYMENT_METHODS).optional(),
     // Analytics session of the app (random id). A bad value is dropped, never an order failure.
     analyticsSession: z.string().regex(SESSION_ID).optional().catch(undefined),
+    // Idempotency: the app generates this 256-bit value once per checkout and re-sends it on every retry. It becomes
+    // the order's access token, so a retry finds the order it already created instead of creating a second one.
+    orderToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   }));
+  if (input.orderToken) {
+    const existing = await existingOrderFor(c, input.orderToken);
+    if (existing) return c.json({ order: existing }, 200);
+  }
   const s = await settingsMap(c.env.DB), store = await storeLocation(c.env.DB), options = checkoutOptions(c.env, s, store);
   // Maintenance / write freeze (e.g. the account move, docs/CLIENT_MIGRATION.md): enforced here too, so apps that do
   // not read the flag (1.2.4 code 11 and older) cannot place an order either.
@@ -195,11 +205,18 @@ app.post('/orders', async c => {
   const deliveryFee = fee.amount, deliveryFeePending = fee.pending;
   if (deliveryFeePending && (paymentMethod === 'payme' || paymentMethod === 'click')) fail(409, 'DELIVERY_FEE_PENDING', 'Yetkazish narxi doʻkon tomonidan tasdiqlangach onlayn toʻlash mumkin. Hozir boshqa toʻlov usulini tanlang.');
   const total = itemsTotal + deliveryFee;
-  const token = randomToken(), orderNumber = 'FM-' + Date.now().toString(36).toUpperCase() + '-' + randomToken().slice(0, 6).toUpperCase();
-  await c.env.DB.batch([
-    c.env.DB.prepare('INSERT INTO orders(order_number,access_hash,customer_name,phone,address,note,total,customer_id,delivery_lat,delivery_lng,delivery_details,fulfillment,payment_method,delivery_fee,delivery_fee_pending,discount_total) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(orderNumber, await sha256(token), input.customerName, input.phone, address, input.note, total, customer?.id ?? null, location?.lat ?? null, location?.lng ?? null, pickup ? '' : input.deliveryDetails, input.fulfillment, paymentMethod, deliveryFee, Number(deliveryFeePending), discountTotal),
-    ...priced.map(l => c.env.DB.prepare('INSERT INTO order_items(order_id,product_id,name,price,quantity,variant_id,variant_label) VALUES((SELECT id FROM orders WHERE order_number=?),?,?,?,?,?,?)').bind(orderNumber, l.productId, l.name, l.price, l.quantity, l.variantId, l.label))
-  ]);
+  const token = input.orderToken || randomToken(), orderNumber = 'FM-' + Date.now().toString(36).toUpperCase() + '-' + randomToken().slice(0, 6).toUpperCase();
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare('INSERT INTO orders(order_number,access_hash,customer_name,phone,address,note,total,customer_id,delivery_lat,delivery_lng,delivery_details,fulfillment,payment_method,delivery_fee,delivery_fee_pending,discount_total) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(orderNumber, await sha256(token), input.customerName, input.phone, address, input.note, total, customer?.id ?? null, location?.lat ?? null, location?.lng ?? null, pickup ? '' : input.deliveryDetails, input.fulfillment, paymentMethod, deliveryFee, Number(deliveryFeePending), discountTotal),
+      ...priced.map(l => c.env.DB.prepare('INSERT INTO order_items(order_id,product_id,name,price,quantity,variant_id,variant_label) VALUES((SELECT id FROM orders WHERE order_number=?),?,?,?,?,?,?)').bind(orderNumber, l.productId, l.name, l.price, l.quantity, l.variantId, l.label))
+    ]);
+  } catch (error) {
+    // Two simultaneous retries of the same checkout: the second one loses the UNIQUE(access_hash) race → same order.
+    const existing = input.orderToken && String(error).includes('UNIQUE') ? await existingOrderFor(c, input.orderToken) : null;
+    if (existing) return c.json({ order: existing }, 200);
+    throw error;
+  }
   const order = await c.env.DB.prepare('SELECT id FROM orders WHERE order_number=?').bind(orderNumber).first<{ id: number }>();
   if (!order) fail(500, 'ORDER_FAILED', 'Buyurtma yaratilmadi');
   await orderEvent(c.env.DB, order!.id, 'customer', customer?.id ?? null, 'order_created', { location: !!location, fulfillment: input.fulfillment, payment: paymentMethod });
@@ -209,6 +226,11 @@ app.post('/orders', async c => {
   await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order!.id, kind: 'new_order', title: 'Yangi buyurtma!', body: `Fayz Market'ga yangi buyurtma kelib tushdi. ${orderNumber} · ${units} dona · ${money(total)}${pickup ? ' · olib ketish' : ''}` });
   return c.json({ order: { id: order!.id, orderNumber, total, status: 'new', accessToken: token, fulfillment: input.fulfillment, paymentMethod, paymentStatus: 'pending', deliveryFee, deliveryFeePending, discountTotal } }, 201);
 });
+/** The order an idempotent checkout already created (same token), in the shape POST /orders returns. */
+async function existingOrderFor(c: any, token: string) {
+  const row = await c.env.DB.prepare('SELECT id,order_number,total,status,fulfillment,payment_method,payment_status,delivery_fee,delivery_fee_pending,discount_total FROM orders WHERE access_hash=?').bind(await sha256(token)).first();
+  return row ? { id: row.id, orderNumber: row.order_number, total: row.total, status: row.status, accessToken: token, fulfillment: row.fulfillment, paymentMethod: row.payment_method, paymentStatus: row.payment_status, deliveryFee: row.delivery_fee, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: row.discount_total, duplicate: true } : null;
+}
 app.get('/orders/:id', async c => {
   const row = await authorizedOrder(c, idFrom(c.req.param('id')));
   return c.json({ order: await customerOrderView(c.env.DB, row) });

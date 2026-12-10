@@ -12,8 +12,8 @@ support.google.com/googleplay/android-developer/answer/11926878 (target API) —
 | versionName / versionCode | 1.2.4 / **13** (12 was the last sideloaded build) |
 | Target SDK | **36** (Play: new apps and updates must target API 36 since 2026-08-31). compileSdk 35 (android-36 platform not installed; no API-36 symbols used) |
 | API-36 behaviour | edge-to-edge insets + keyboard (IME) padding, predictive-back opt-out (`enableOnBackInvokedCallback=false`), POST_NOTIFICATIONS asked once after the first order — EMULATOR PASS 12/12 (`scripts/android-qa/target36-check.mjs`, Android 16) |
-| AAB | `artifacts/store/google-play/FayzMarket-Customer-v1.2.4-UNSIGNED.aab` — build check only, **not uploadable** |
-| Signed AAB | BLOCKED — needs the upload key (below). Final path: `artifacts/store/google-play/FayzMarket-Customer-v1.2.4.aab` |
+| Upload key | created 2026-12-10 in `~/FayzMarket-Private/signing/` (mode 600; README there: roles, backup, handover). App signing key = Google (Play App Signing) |
+| Signed AAB | **PASS** — `artifacts/store/google-play/FayzMarket-Customer-v1.2.4.aab`, signed with the upload key (SHA-256 `77:E9:B4:7C…27:2C`), verified by `scripts/release/build-play-aab.sh` (jarsigner + certificate match, no debug cert) |
 | Account deletion | in app (Profil → Hisobni oʻchirish) + web page `/account-deletion` |
 | Privacy policy | `/privacy` (contacts from Sozlamalar; set `support_email`) |
 | Data safety / analytics disclosure | below + [ANALYTICS_PRIVACY.md](ANALYTICS_PRIVACY.md) |
@@ -69,8 +69,8 @@ support.google.com/googleplay/android-developer/answer/11926878 (target API) —
 - **Permissions:** location (delivery point), camera (none in customer — only admin), notifications (order status),
   biometrics (optional fast login). No background location, no SMS/contacts.
 
-## Legal risk to check with counsel
+## Legal (Uzbekistan)
 
-Uzbekistan's personal data law requires personal data of Uzbek citizens to be stored on servers in Uzbekistan
-(localization, Article 27¹). Production data lives in Cloudflare D1 (region EEUR). This is **not resolved by code**;
-the owner should get legal advice before public launch.
+Article 27¹ was rewritten by OʻRQ-1125 (26.03.2026): only biometric, genetic and telecom-user data must stay in
+Uzbekistan; other data may be abroad under one of three conditions. Analysis and open lawyer items:
+[LEGAL_DATA_PROTECTION.md](LEGAL_DATA_PROTECTION.md).

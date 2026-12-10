@@ -67,7 +67,7 @@
 .pcard-name { margin: 0 2px; font-size: 14px; line-height: 1.32; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.64em; overflow-wrap: anywhere; }
 .pcard-foot { display: grid; gap: 2px; margin: auto 2px 0; padding-top: 8px; }
 .price { display: block; font-size: 15.5px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; line-height: 1.25; }
-.pcard-add { position: absolute; z-index: 2; right: 8px; bottom: 8px; box-shadow: var(--shadow-2); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 750; font-size: 14px; cursor: pointer; transition: transform .12s var(--ease); }
+.pcard-add { position: absolute; z-index: 2; right: 8px; bottom: 8px; box-shadow: var(--shadow-2); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 750; font-size: 14px; cursor: pointer; transition: transform .12s var(--ease); }
 .pcard-add:active:not(:disabled) { transform: scale(.9); }
 .pcard-add:disabled { background: var(--surface); color: var(--subtle); cursor: not-allowed; box-shadow: var(--shadow-1); }
 .pcard-skeleton { box-shadow: none; }
@@ -81,7 +81,8 @@
 .state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 
 /* Product detail */
-.detail { display: grid; gap: 0; }
+.detail { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); }
+.detail > * { min-width: 0; } /* a wide rail/gallery must scroll inside, never widen the page (tablets) */
 .detail-bar { position: sticky; top: 0; z-index: 15; display: flex; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) var(--gutter) 0; height: 0; overflow: visible; }
 .gallery-wrap { position: relative; }
 .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; background: var(--surface-2); }
@@ -92,6 +93,9 @@
 .dots span.on { width: 18px; opacity: .85; }
 .detail-info { display: grid; gap: 8px; justify-items: start; padding: 20px var(--gutter) 8px; margin-top: -16px; position: relative; background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .detail-info h1 { overflow-wrap: anywhere; }
+/* justify-items:start sizes children to their content: the related-products rail must stay within the page. */
+.detail-info > * { max-width: 100%; min-width: 0; }
+.detail-info > .block { justify-self: stretch; }
 .detail-price { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 2px 0 4px; }
 .detail-desc { display: grid; gap: 6px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); width: 100%; }
 .detail-desc p { white-space: pre-line; color: var(--text); opacity: .88; max-width: 62ch; }
@@ -210,7 +214,7 @@
   .pcard { padding: 6px 6px 8px; }
   .pcard-name { font-size: 13px; }
   .price { font-size: 13.5px; }
-  .pcard-add { width: 32px; height: 32px; border-radius: 10px; }
+  .pcard-add { width: 40px; height: 40px; border-radius: 11px; }
   .tab-label { font-size: 10px; }
   .tab-icon { width: 44px; }
   .action-bar { gap: 8px; }
@@ -341,7 +345,8 @@
 
 /* ---------- 1.2.2: variants, characteristics, description, related, discount, addresses ---------- */
 .detail-price-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; }
-.detail-price small, .price small, .summary-total small { font-size: .62em; font-weight: 600; color: var(--muted); }
+.detail-price small, .summary-total small { font-size: .62em; font-weight: 600; color: var(--muted); }
+.price small { font-size: max(11px, .72em); font-weight: 600; color: var(--muted); }
 .old-price { color: var(--muted); font-weight: 500; font-size: 14px; text-decoration: line-through; }
 .discount-badge { font-weight: 700; }
 .discount-line { color: var(--danger, #D93025); }

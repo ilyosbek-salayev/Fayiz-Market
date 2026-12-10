@@ -44,9 +44,26 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', ...auth, ...own } as Record<string,string> });
   let data: any;
   try { data = await response.json(); } catch { throw new Error('Server javobi oʻqilmadi'); }
-  if (!response.ok) throw new Error(data.error?.message || `Server xatosi (${response.status})`);
+  if (!response.ok) throw Object.assign(new Error(data.error?.message || `Server xatosi (${response.status})`), { status: response.status });
   return data as T;
 }
+/**
+ * Sends an order safely: the same random orderToken goes with every attempt, so the server returns the order it already
+ * created instead of a second one. Retries only when the request may not have arrived or the server was busy
+ * (network error, 5xx) — 1 s, 2 s, 4 s with jitter; validation, stock and price answers (4xx) are shown at once.
+ */
+async function placeOrder<T>(body: Record<string, unknown>, orderToken: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await api<T>('/orders', { method: 'POST', body: JSON.stringify({ ...body, orderToken }) }); }
+    catch (e) {
+      const status = (e as { status?: number }).status;
+      const retryable = status === undefined || status >= 500;
+      if (!retryable || attempt >= 3) throw e;
+      await new Promise(r => setTimeout(r, 1000 * 2 ** attempt + Math.random() * 400));
+    }
+  }
+}
+const newOrderToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
 const statusNames: Record<string,string> = { new:'Yangi', confirmed:'Tasdiqlangan', preparing:'Tayyorlanmoqda', shipped:'Yoʻlda', delivered:'Yetkazildi', cancelled:'Bekor qilingan' };
 const themes: Record<string,{ label: string; swatch: [string,string] }> = { yellow:{label:'Sariq',swatch:['#FFCC29','#FFFFFF']}, green:{label:'Yashil',swatch:['#2DBE7E','#FFFFFF']}, blue:{label:'Koʻk',swatch:['#2F6FEB','#FFFFFF']}, black:{label:'Qora',swatch:['#1E1E1B','#FFCC29']} };
 const sorts: [string,string][] = [['newest','Yangi'],['price_asc','Arzonroq'],['price_desc','Qimmatroq'],['name','Nomi boʻyicha']];
@@ -248,7 +265,8 @@ function App() {
       // Pickup still sends a readable address so a server that predates pickup accepts the order unchanged.
       const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : profile.address.trim();
       track('button_click',{target:'place_order'});
-      const result=await api<{order:StoredOrder}>('/orders',{method:'POST',body:JSON.stringify({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod})});
+      const result=await placeOrder<{order:StoredOrder}>({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod}, checkoutToken.current);
+      checkoutToken.current = newOrderToken();
       (window.FayzNative as { requestNotifications?: () => void } | undefined)?.requestNotifications?.(); // Android 13+: ask once, right after the first order
       setSavedOrders(old => [{...result.order,paymentMethod},...old]); setCart({}); setCartProducts({}); setCheckout(false); setConfirmation(result.order.orderNumber); setTab('orders'); setCartNotice(''); setAttempted(false); setDeliveryDetails('');
     } catch(e) { setCheckoutError('Buyurtma yuborilmadi: '+friendlyError(e)); } finally { setSubmitting(false); }
@@ -262,6 +280,8 @@ function App() {
   useEffect(() => { if(selected) track('product_view',{productId:selected.id}); },[selected?.id]);
   useEffect(() => { const c=categories.find(x => x.slug===category || String(x.id)===category); if(c) track('category_view',{categoryId:c.id}); },[category]);
   const searched = useRef('');
+  // One idempotency token per checkout (kept across retries and repeated taps; renewed after a placed order).
+  const checkoutToken = useRef(newOrderToken());
   useEffect(() => {
     const term = search.trim(); if(loading || term.length<2 || term===searched.current) return;
     const t = setTimeout(() => { searched.current = term; track('search'); if(!products.length && !error) track('search_no_results',{term}); },1500);
@@ -293,7 +313,7 @@ function App() {
     setAddressSheet(null); setToast({message:'Manzil saqlandi'});
   };
   /** Checkout uses the address the customer confirmed earlier — never a raw, unconfirmed GPS fix. */
-  const openCheckout = () => { setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
+  const openCheckout = () => { setToast(null); setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
   const bannerAction = (target:string) => {
     track('banner_click');
     if(target==='store') setStoreOpen(true);
@@ -357,11 +377,11 @@ function App() {
       {cartItems.length ? <>
         <div className="cart-list">{cartItems.map(({key,product,variant,quantity:count,price,compare,stock,image}) => <div className="cart-row" key={key}>
           <button className="cart-thumb" onClick={() => openProduct(product)} aria-label={product.name}><ProductImage src={image} /></button>
-          <div className="cart-info"><span className="cart-name">{product.name}</span>{variant && <span className="cart-variant">{variant.label}</span>}<span className="t-caption num">{money(price)} / dona{discountPercent(price,compare) ? <s className="old-price"> {money(compare)}</s> : null}</span>
+          <div className="cart-info"><span className="cart-name">{product.name}</span>{variant && <span className="cart-variant">{variant.label}</span>}<span className="t-caption num">{money(price)} / dona{discountPercent(price,compare) ? <>{' '}<s className="old-price">{money(compare)}</s></> : null}</span>
             <div className="cart-bottom"><div className="stepper" role="group" aria-label={`${product.name}${variant ? ' '+variant.label : ''} miqdori`}><button onClick={() => quantity(product,-1,variant)} aria-label={count===1?'Savatdan olib tashlash':'Kamaytirish'}><Icon name={count===1?'trash':'minus'} size={17} /></button><b className="num" aria-live="polite">{count}</b><button onClick={() => quantity(product,1,variant)} disabled={count>=stock} aria-label="Koʻpaytirish"><Icon name="plus" size={17} /></button></div><strong className="num">{money(price*count)}</strong></div>
           </div>
         </div>)}</div>
-        <div className="summary"><div><span>Mahsulotlar ({cartCount} dona)</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>Chegirma</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>Yetkazib berish (kuryer)</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> dan oshsa — yetkazib berish bepul</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>Kuryer narxi doʻkon tomonidan tasdiqlanadi va buyurtmangizda koʻrsatiladi. Doʻkondan olib ketsangiz — qoʻshilmaydi.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>Jami</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> + yetkazish</small> : null}</strong></div></div>
+        <div className="summary"><div><span>Mahsulotlar ({cartCount} dona)</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>Chegirma</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>Yetkazib berish (kuryer)</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> dan oshsa — yetkazib berish bepul</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>Kuryer narxini doʻkon tasdiqlaydi{pickupOffered ? '; olib ketishda qoʻshilmaydi' : ''}.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>Jami</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> + yetkazish</small> : null}</strong></div></div>
         <div className="action-bar"><div className="action-meta"><span className="t-caption">Jami</span><strong className="num">{money(cartTotal+feeFor(false))}</strong></div><button className="btn btn-primary btn-lg" onClick={openCheckout}>Buyurtma berish</button></div>
       </> : <EmptyState icon="bag" title="Savat boʻsh" text="Yoqqan mahsulotni savatga qoʻshing — u shu yerda saqlanadi." action={<button className="btn btn-primary" onClick={() => go('catalog')}>Katalogga oʻtish</button>} />}
     </div>;
@@ -418,7 +438,7 @@ function App() {
         {authConfig?.telegram.enabled && <button className="btn btn-telegram btn-block" onClick={() => authConfig && startTelegram('login',authConfig)}><Icon name="send" size={18} />Telegram orqali kirish</button>}
         <p className="t-caption">Hisobsiz ham buyurtma berishingiz mumkin.</p>
       </section>}
-      <div className="profile-card"><div className="avatar" aria-hidden="true">{profile.customerName.trim() ? profile.customerName.trim().slice(0,1).toUpperCase() : <Icon name="user" size={26} />}</div><div><strong>{profile.customerName.trim() || 'Ismingizni kiriting'}</strong><span className="t-caption num">{profile.phone.length>4 ? profile.phone : 'Telefon raqami kiritilmagan'}</span></div></div>
+      {(profile.customerName.trim() || profile.phone.length>4) && <div className="profile-card"><div className="avatar" aria-hidden="true">{profile.customerName.trim() ? profile.customerName.trim().slice(0,1).toUpperCase() : <Icon name="user" size={26} />}</div><div><strong>{profile.customerName.trim() || 'Ismingizni kiriting'}</strong><span className="t-caption num">{profile.phone.length>4 ? profile.phone : 'Telefon raqami kiritilmagan'}</span></div></div>}
       <section className="panel"><SectionHeader title="Yetkazib berish maʼlumotlari" /><p className="t-caption panel-note">Maʼlumotlar faqat shu telefonda saqlanadi va buyurtma berishda avtomatik toʻldiriladi.</p><div className="form-stack">{profileFields(false)}
         <div className="field"><span className="field-label">Manzil</span>{dropoff ? <div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{addressTitle(dropoff)}</strong><span className="t-caption">{dropoff.details || (hasPoint(dropoff) ? 'Xaritada belgilangan' : 'Faqat matn')}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'profile'})}>Oʻzgartirish</button></div>
           : <div className="loc-choice"><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'profile',locate:true})}><Icon name="target" size={20} />Joylashuvimni aniqlash (GPS)</button><button className="btn btn-quiet btn-block loc-btn" onClick={() => setAddressSheet({for:'profile'})}><Icon name="map" size={20} />Xaritada tanlash yoki yozish</button></div>}
@@ -446,11 +466,11 @@ function App() {
       <div className="co-summary"><div className="co-items">{cartItems.map(({key,product,variant,quantity:count,price,image}) => <div key={key} className="co-item"><span className="co-thumb"><ProductImage src={image} /></span><span className="co-name"><span className="co-title">{product.name}<span className="t-caption num"> × {count}</span></span>{variant && <span className="co-variant">{variant.label}</span>}</span><span className="num">{money(price*count)}</span></div>)}</div>
         <div className="co-lines"><div><span>Mahsulotlar summasi</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>Chegirma</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{pickup ? 'Yetkazish haqi' : 'Kuryer / yetkazish haqi'}</span><span className="num">{feeText(pickup)}</span></div></div>
         <div className="summary-total"><span>Yakuniy jami</span><strong className="num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? <small> + yetkazish</small> : null}</strong></div>
-        {feePending(pickup) && <p className="t-caption">Doʻkonda yetkazish tarifi belgilanmagan: kuryer narxini doʻkon tasdiqlaydi va u buyurtmangizda alohida qator boʻlib koʻrinadi. Taxminiy narx koʻrsatilmaydi.</p>}</div>
+        {feePending(pickup) && <p className="t-caption">Kuryer narxi tasdiqlangach buyurtmangizda alohida qatorda koʻrinadi.</p>}</div>
       {checkoutError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{checkoutError}</div></div>}
       <div className="form-stack"><h3 className="t-h2">Qabul qilish usuli</h3>
         <div className="choice-list fulfil-choices" role="radiogroup" aria-label="Qabul qilish usuli">
-          <button type="button" role="radio" aria-checked={pickup} className="choice" disabled={!pickupOffered} onClick={() => setFulfillment('pickup')}><span className="choice-icon"><Icon name="store" size={20} /></span><span className="choice-body"><strong>Doʻkondan olib ketish</strong><span>{pickupOffered ? `${storefront?.store.address || checkoutOptions?.pickupAddress || 'Doʻkon manzili'} · yetkazish haqi qoʻshilmaydi` : 'Doʻkon bu usulni hozircha yoqmagan'}</span></span><span className="choice-radio" aria-hidden="true" /></button>
+          {pickupOffered && <button type="button" role="radio" aria-checked={pickup} className="choice" onClick={() => setFulfillment('pickup')}><span className="choice-icon"><Icon name="store" size={20} /></span><span className="choice-body"><strong>Doʻkondan olib ketish</strong><span>{`${storefront?.store.address || checkoutOptions?.pickupAddress || 'Doʻkon manzili'} · yetkazish haqi qoʻshilmaydi`}</span></span><span className="choice-radio" aria-hidden="true" /></button>}
           <button type="button" role="radio" aria-checked={!pickup} className="choice" onClick={() => setFulfillment('delivery')}><span className="choice-icon"><Icon name="truck" size={20} /></span><span className="choice-body"><strong>Kuryer orqali yetkazish</strong><span>{feePending(false) ? 'Kuryer narxi: doʻkon tasdiqlaydi' : feeFor(false) ? `Kuryer narxi: ${money(feeFor(false))}` : 'Yetkazish bepul'}</span></span><span className="choice-radio" aria-hidden="true" /></button>
         </div>
       </div>

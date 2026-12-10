@@ -3,6 +3,17 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-10 — final remaining tasks (1.2.4)
+
+- Google Play **upload key** (outside Git/iCloud) + signed Customer AAB (`scripts/release/build-play-aab.sh`).
+- Idempotent checkout (`orderToken`), D1 overload → 503 BUSY, app retries with backoff — no duplicate orders.
+- Analytics: app opens, ended sessions, page views per screen on the dashboard.
+- Full UI/UX audit (176 screenshots, `scripts/ui-qa/full-audit.mjs`): fixed tablet product-page overflow, hidden
+  unavailable pickup option, toast over checkout, duplicated delivery notes, price/strike spacing, empty profile card,
+  duplicated variant row, 40 px add buttons, admin analytics overflow at 360 px, category rows, long e-mails.
+- Play In-App Updates (customer), APK download route `/downloads/…` + publish script (admin).
+- Privacy page + LEGAL_DATA_PROTECTION.md per OʻRQ-1125 (new Article 27¹).
+
 ## 2026-12-09 (night) — performance, Android API 36, updates, maintenance, migration plan (1.2.4)
 
 - Load test on staging: 1 000 concurrent shoppers failed with «D1 DB is overloaded» (29 % errors) → 15 s per-isolate

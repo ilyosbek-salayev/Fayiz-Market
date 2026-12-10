@@ -1,0 +1,474 @@
+2026-12-10T09:21:18.408Z — 176 screenshots
+customer-phone-small-360-light · 01-home: cut at right edge: Katalog
+customer-phone-small-360-light · 01-home: cut at right edge: SSumkalar
+customer-phone-small-360-light · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-small-360-light · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-small-360-light · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-small-360-light · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-light · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-light · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-small-360-light · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-small-360-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-light · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-light · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-light · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-light · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-light · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-small-360-light · 02-catalog: cut at right edge: Sumkalar
+customer-phone-small-360-light · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-small-360-light · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-small-360-light · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-small-360-light · 03-search-empty: cut at right edge: Sumkalar
+customer-phone-small-360-light · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-small-360-light · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-small-360-light · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-light · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-light · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-light · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-small-360-light · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-small-360-light · 06-cart: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-small-360-light · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 10-about: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-small-360-light · 11-store: text < 11 px: 2 10.5px
+customer-phone-small-360-light · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-small-360-light · 12-auth: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 01-home: cut at right edge: Katalog
+customer-phone-small-360-dark · 01-home: cut at right edge: SSumkalar
+customer-phone-small-360-dark · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-small-360-dark · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-small-360-dark · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-small-360-dark · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-dark · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-dark · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-small-360-dark · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-small-360-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-dark · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-dark · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-dark · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-dark · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-dark · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-small-360-dark · 02-catalog: cut at right edge: Sumkalar
+customer-phone-small-360-dark · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-small-360-dark · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-small-360-dark · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-small-360-dark · 03-search-empty: cut at right edge: Sumkalar
+customer-phone-small-360-dark · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-small-360-dark · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-small-360-dark · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-dark · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-small-360-dark · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-small-360-dark · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-small-360-dark · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-small-360-dark · 06-cart: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-small-360-dark · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 10-about: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-small-360-dark · 11-store: text < 11 px: 2 10.5px
+customer-phone-small-360-dark · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-small-360-dark · 12-auth: text < 11 px: 2 10.5px
+customer-phone-390-light · 01-home: cut at right edge: Katalog
+customer-phone-390-light · 01-home: cut at right edge: SSumkalar
+customer-phone-390-light · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-390-light · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-390-light · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-390-light · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-light · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-light · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-390-light · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-390-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-light · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-light · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-light · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-light · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-light · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-390-light · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-390-light · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-390-light · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-390-light · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-390-light · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-390-light · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-390-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-light · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-light · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-390-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-390-light · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-390-light · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-390-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-light · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-light · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-light · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-390-light · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-390-light · 06-cart: text < 11 px: 2 10.5px
+customer-phone-390-light · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-390-light · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-390-light · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-390-light · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-390-light · 10-about: text < 11 px: 2 10.5px
+customer-phone-390-light · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-390-light · 11-store: text < 11 px: 2 10.5px
+customer-phone-390-light · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-390-light · 12-auth: text < 11 px: 2 10.5px
+customer-phone-390-dark · 01-home: cut at right edge: Katalog
+customer-phone-390-dark · 01-home: cut at right edge: SSumkalar
+customer-phone-390-dark · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-390-dark · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-390-dark · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-390-dark · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-dark · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-dark · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-390-dark · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-390-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-dark · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-dark · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-dark · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-dark · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-dark · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-390-dark · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-390-dark · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-390-dark · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-390-dark · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-390-dark · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-390-dark · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-390-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-390-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-dark · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-dark · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-390-dark · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-390-dark · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-390-dark · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-390-dark · 06-cart: text < 11 px: 2 10.5px
+customer-phone-390-dark · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-390-dark · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-390-dark · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-390-dark · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-390-dark · 10-about: text < 11 px: 2 10.5px
+customer-phone-390-dark · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-390-dark · 11-store: text < 11 px: 2 10.5px
+customer-phone-390-dark · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-390-dark · 12-auth: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 01-home: cut at right edge: Katalog
+customer-phone-large-430-light · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-large-430-light · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-large-430-light · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-large-430-light · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-light · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-light · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-large-430-light · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-large-430-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-light · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-light · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-light · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-light · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-light · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-large-430-light · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-large-430-light · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-large-430-light · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-large-430-light · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-large-430-light · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-large-430-light · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-light · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-light · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-light · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-large-430-light · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-large-430-light · 06-cart: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-large-430-light · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 10-about: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-large-430-light · 11-store: text < 11 px: 2 10.5px
+customer-phone-large-430-light · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-large-430-light · 12-auth: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 01-home: cut at right edge: Katalog
+customer-phone-large-430-dark · 01-home: cut at right edge: TTelefon aksessuarlari
+customer-phone-large-430-dark · 01-home: cut at right edge: Telefon gʻilofi — savatga qoʻshish
+customer-phone-large-430-dark · 01-home: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-large-430-dark · 01-home: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-dark · 01-home: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-dark · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-phone-large-430-dark · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-phone-large-430-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-dark · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-dark · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-dark · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-dark · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-dark · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-dark · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-phone-large-430-dark · 02-catalog: cut at right edge: Telefon aksessuarlari
+customer-phone-large-430-dark · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-large-430-dark · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-large-430-dark · 03-search-empty: cut at right edge: Telefon aksessuarlari
+customer-phone-large-430-dark · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-phone-large-430-dark · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-dark · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W — savatga qoʻshish
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Zaryadlovchi 20W, 89 000 soʻm
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi — savatga qoʻshish (sava
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Telefon gʻilofi, 59 000 soʻm dan
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-phone-large-430-dark · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-phone-large-430-dark · 05-product-soldout: text < 11 px: 1 10.5px
+customer-phone-large-430-dark · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-large-430-dark · 06-cart: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-phone-large-430-dark · 07-checkout: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 08-orders-empty: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 09-profile-guest: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 10-about: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-phone-large-430-dark · 11-store: text < 11 px: 2 10.5px
+customer-phone-large-430-dark · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-phone-large-430-dark · 12-auth: text < 11 px: 2 10.5px
+customer-tablet-820-light · 01-home: cut at right edge: Katalog
+customer-tablet-820-light · 01-home: cut at right edge: Ryukzak shahar uchun — savatga qoʻshish
+customer-tablet-820-light · 01-home: cut at right edge: Ryukzak shahar uchun, 310 000 soʻm
+customer-tablet-820-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-tablet-820-light · 01-home: cut at right edge: Ayollar qoʻl sumkasi «Milano» charm, kat
+customer-tablet-820-light · 01-home: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-tablet-820-light · 01-home: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-tablet-820-light · 01-home: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-tablet-820-light · 01-home: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-tablet-820-light · 01-home: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+customer-tablet-820-light · 02-catalog: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-tablet-820-light · 02-catalog: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-tablet-820-light · 03-search-empty: tap target < 40 px: YangiArzonroqQimmatroqNomi boʻyicha 89×19
+customer-tablet-820-light · 03-search-empty: text clipped without ellipsis: Mahsulot qidirish; Saralash
+customer-tablet-820-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-tablet-820-light · 04-product-variants: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-tablet-820-light · 04-product-variants: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-tablet-820-light · 04-product-variants: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air — savatga qoʻshish
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Simsiz quloqchin Air, 199 000 soʻm
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro — savatga qoʻshish
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Sport aqlli soat Pro, 389 000 soʻm
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Klassik charm soat — savatga qoʻshish
+customer-tablet-820-light · 05-product-soldout: cut at right edge: Klassik charm soat, 245 000 soʻm
+customer-tablet-820-light · 05-product-soldout: text < 11 px: 1 10.5px
+customer-tablet-820-light · 06-cart: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-tablet-820-light · 06-cart: text < 11 px: 2 10.5px
+customer-tablet-820-light · 07-checkout: tap target < 40 px: Savatdan olib tashlash 38×38; Koʻpaytirish 38×38
+customer-tablet-820-light · 07-checkout: text < 11 px: 2 10.5px
+customer-tablet-820-light · 08-orders-empty: text < 11 px: 2 10.5px
+customer-tablet-820-light · 09-profile-guest: text < 11 px: 2 10.5px
+customer-tablet-820-light · 10-about: text < 11 px: 2 10.5px
+customer-tablet-820-light · 11-store: tap target < 40 px: Zoom in 36×36; Zoom out 36×36; OpenFreeMap 71×12; © OpenMapTiles 83×12; OpenStreetMap 78×12
+customer-tablet-820-light · 11-store: text < 11 px: 2 10.5px
+customer-tablet-820-light · 12-auth: tap target < 40 px: Parolni unutdingizmi? 153×32
+customer-tablet-820-light · 12-auth: text < 11 px: 2 10.5px
+customer-phone-390-orders · 15-offline: cut at right edge: Katalog
+customer-phone-390-orders · 15-offline: tap target < 40 px: 1-banner 24×24; 2-banner 24×24
+admin-desktop-1280-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-light · 06-products: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1280-light · 06-products: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1280-light · 07-product-new: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1280-light · 07-product-new: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1280-light · 11-settings: tap target < 40 px: Zoom in 36×36; Zoom out 36×36
+admin-desktop-1280-dark · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1280-dark · 06-products: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1280-dark · 06-products: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1280-dark · 07-product-new: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1280-dark · 07-product-new: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1280-dark · 11-settings: tap target < 40 px: Zoom in 36×36; Zoom out 36×36
+admin-desktop-1024-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1024-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1024-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1024-light · 04-orders: cut at right edge: Koʻrish
+admin-desktop-1024-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1024-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1024-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1024-light · 05-order-detail: cut at right edge: Koʻrish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 06-products: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1024-light · 06-products: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: cut at right edge: Oʻchirish
+admin-desktop-1024-light · 07-product-new: tap target < 40 px: Tahrirlash 36×34; Qoldiq 36×34; Oʻchirish 36×34 (+18)
+admin-desktop-1024-light · 07-product-new: text clipped without ellipsis: Tahrirlash; Qoldiq; Oʻchirish
+admin-desktop-1024-light · 11-settings: tap target < 40 px: Zoom in 36×36; Zoom out 36×36
+admin-phone-390-light · 02-dashboard: text < 11 px: 1 10.5px
+admin-phone-390-light · 02b-menu: text < 11 px: 1 10.5px
+admin-phone-390-light · 03-analytics: cut at right edge: Shu yil
+admin-phone-390-light · 03-analytics: cut at right edge: Oraliq
+admin-phone-390-light · 03-analytics: text < 11 px: 1 10.5px
+admin-phone-390-light · 04-orders: text < 11 px: 1 10.5px
+admin-phone-390-light · 05-order-detail: text < 11 px: 1 10.5px
+admin-phone-390-light · 06-products: text < 11 px: 1 10.5px
+admin-phone-390-light · 06-products: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-390-light · 07-product-new: text < 11 px: 1 10.5px
+admin-phone-390-light · 07-product-new: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-390-light · 08-categories: text < 11 px: 1 10.5px
+admin-phone-390-light · 09-banners: text < 11 px: 1 10.5px
+admin-phone-390-light · 10-reviews: text < 11 px: 1 10.5px
+admin-phone-390-light · 11-settings: text < 11 px: 1 10.5px
+admin-phone-390-light · 12-integrations: text < 11 px: 1 10.5px
+admin-phone-390-dark · 02-dashboard: text < 11 px: 1 10.5px
+admin-phone-390-dark · 02b-menu: text < 11 px: 1 10.5px
+admin-phone-390-dark · 03-analytics: cut at right edge: Shu yil
+admin-phone-390-dark · 03-analytics: cut at right edge: Oraliq
+admin-phone-390-dark · 03-analytics: text < 11 px: 1 10.5px
+admin-phone-390-dark · 04-orders: text < 11 px: 1 10.5px
+admin-phone-390-dark · 05-order-detail: text < 11 px: 1 10.5px
+admin-phone-390-dark · 06-products: text < 11 px: 1 10.5px
+admin-phone-390-dark · 06-products: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-390-dark · 07-product-new: text < 11 px: 1 10.5px
+admin-phone-390-dark · 07-product-new: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-390-dark · 08-categories: text < 11 px: 1 10.5px
+admin-phone-390-dark · 09-banners: text < 11 px: 1 10.5px
+admin-phone-390-dark · 10-reviews: text < 11 px: 1 10.5px
+admin-phone-390-dark · 11-settings: text < 11 px: 1 10.5px
+admin-phone-390-dark · 12-integrations: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 02-dashboard: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 02b-menu: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 03-analytics: cut at right edge: Shu oy
+admin-phone-small-360-light · 03-analytics: cut at right edge: Shu yil
+admin-phone-small-360-light · 03-analytics: cut at right edge: Oraliq
+admin-phone-small-360-light · 03-analytics: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 04-orders: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 05-order-detail: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 06-products: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 06-products: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-small-360-light · 07-product-new: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 07-product-new: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-small-360-light · 08-categories: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 09-banners: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 10-reviews: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 11-settings: text < 11 px: 1 10.5px
+admin-phone-small-360-light · 12-integrations: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 02-dashboard: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 02b-menu: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 03-analytics: cut at right edge: Shu oy
+admin-phone-small-360-dark · 03-analytics: cut at right edge: Shu yil
+admin-phone-small-360-dark · 03-analytics: cut at right edge: Oraliq
+admin-phone-small-360-dark · 03-analytics: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 04-orders: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 05-order-detail: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 06-products: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 06-products: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-small-360-dark · 07-product-new: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 07-product-new: text clipped without ellipsis: Mahsulot qoʻshish
+admin-phone-small-360-dark · 08-categories: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 09-banners: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 10-reviews: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 11-settings: text < 11 px: 1 10.5px
+admin-phone-small-360-dark · 12-integrations: text < 11 px: 1 10.5px

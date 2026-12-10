@@ -482,7 +482,8 @@ tr.unseen td, .m-card.unseen .m-card-row strong { font-weight: 700; }
 }
 
 /* Analitika (analytics.tsx) — reuses panels, metrics, chips and tables; only the charts are new. */
-.an-view { display: grid; gap: 16px; min-width: 0; }
+.an-view { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.an-view > * { min-width: 0; }
 .an-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
 .an-toolbar .chips-row { flex: 1 1 auto; }
 .an-custom { display: flex; align-items: center; gap: 8px; }
@@ -516,3 +517,13 @@ tr.unseen td, .m-card.unseen .m-card-row strong { font-weight: 700; }
 @media (max-width: 1023px) { .an-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 759px) { .an-toolbar { flex-wrap: nowrap; } .an-toolbar .chips-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; } .an-toolbar .chip { flex: none; } .an-toolbar:has(.an-custom) { flex-wrap: wrap; } .an-bars li { grid-template-columns: minmax(0, 1fr) auto; } .an-bars .an-bar-track { grid-column: 1 / -1; grid-row: 2; } .an-custom { width: 100%; } .an-custom input { flex: 1; min-width: 0; } }
 .update-hash { display: block; margin-top: 2px; font-family: ui-monospace, Menlo, monospace; }
+
+/* UI audit 2026-12-10: long staff e-mail stays on one line; list rows give names room on phones. */
+.side-user > div { min-width: 0; }
+.side-user .t-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .row-main { flex: 1 1 auto; min-width: 0; }
+.rows .row-main strong, .rows .row-main .t-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 559px) {
+  .rows li { flex-wrap: wrap; }
+  .rows li > .acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 52px; }
+}

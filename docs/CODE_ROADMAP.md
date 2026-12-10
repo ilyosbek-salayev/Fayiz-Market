@@ -37,7 +37,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `about.ts` | «Biz haqimizda»: settings `about_*` + `about_links` (JSON), https/platform-host validation, public view (no empty/inactive items) | `/admin/about` (GET staff, PUT owner) | `/storefront`, `/store/route`, `/admin/branding*`, `/admin/banners*`, `/admin/store` |
 | `analytics.ts` | business analytics: ingest (whitelist, dedupe by seq, daily aggregates), order link, dashboard queries, live, settings, retention — [ANALYTICS_ARCHITECTURE.md](ANALYTICS_ARCHITECTURE.md) | `POST /analytics/events`, `/admin/analytics`, `/admin/analytics/live`, `/admin/analytics/settings` |
 | `microcache.ts` | 15 s per-isolate cache of public catalogue GETs (`/storefront`, `/categories`, `/settings`, `/products`), cleared by any write — D1 overload fix ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)) | — |
-| `releases.ts` | Android Admin update notice (versionCode, https URL, SHA-256), owner-only write | `/admin/app-release` |
+| `releases.ts` | Android Admin update notice (versionCode, https URL, SHA-256), owner-only write; signed APK downloads from R2 `releases/` | `/admin/app-release`, `/downloads/:file` |
 | `legal.ts` | public privacy policy and account-deletion page (store requirement), contacts from settings | `/privacy`, `/account-deletion` |
 | `webpush.ts` | Admin PWA Web Push: VAPID (secret `WEB_PUSH_VAPID_JWK`), aes128gcm, push-service allowlist, subscriptions in `push_tokens` (`platform='webpush'`), per-admin badge, self test | `/admin/web-push` (POST/DELETE), `/admin/web-push/key`, `/admin/web-push/test` |
 | `sync.ts` | dashboard sync counters (pending / unread / awaiting payment), mark order viewed | `/admin/sync`, `/admin/orders/:id/view` |
@@ -112,12 +112,14 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Android upgrade (emulator) | `scripts/android-qa/qa.sh emulator start` then `node scripts/android-qa/upgrade.mjs <dir with *-debug.apk>` |
 | Production (read-only) | `node scripts/deploy/verify-production.mjs` |
 | Android API 36 behaviour (emulator) | `scripts/android-qa/qa.sh emulator start && node scripts/android-qa/target36-check.mjs` |
+| Full UI/UX audit (local) | `node scripts/build-pwa.mjs && node scripts/ui-qa/full-audit.mjs && node scripts/ui-qa/audit-sheets.mjs` |
+| Order burst / idempotency (staging) | `LT_BASE=<staging> node scripts/load/stock-race.mjs 150` |
 | Load test (staging only) | `LT_BASE=<staging> LT_TOKEN_FILE=<file> node scripts/load/loadtest.mjs 50,100,250,500,1000` |
 | Account move: snapshot + restore rehearsal | `scripts/migrate/export-source.sh` → `node scripts/migrate/rehearse-import.mjs <dir>` ([CLIENT_MIGRATION.md](CLIENT_MIGRATION.md)) |
 
 ## Build and deploy
 
-`scripts/build-apks.sh` (`npm run build:apks`), Play bundle `cd apps/android && ./gradlew :customer:bundleRelease -PfayzPlay` ([GOOGLE_PLAY_RELEASE.md](GOOGLE_PLAY_RELEASE.md)), `scripts/build-ios.sh simulator|device|archive|ipa`, desktop:
+`scripts/build-apks.sh` (`npm run build:apks`), Play bundle `scripts/release/build-play-aab.sh` (upload key in ~/FayzMarket-Private/signing), APK download `scripts/release/publish-apk.sh admin` ([GOOGLE_PLAY_RELEASE.md](GOOGLE_PLAY_RELEASE.md)), `scripts/build-ios.sh simulator|device|archive|ipa`, desktop:
 `cd apps/desktop && VITE_API_URL=<prod> npm run prepare:web && npx electron-builder --mac dmg --arm64 -c.directories.output=<tmp outside the repo>`
 (and `--win nsis --x64`; building inside the iCloud-synced repo breaks codesign), then `env -u VITE_API_URL npm run build:admin`
 to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
