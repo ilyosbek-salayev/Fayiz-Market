@@ -12,4 +12,4 @@ description: Fayz Market deploy pipeline (push main → Workers Builds gate → 
   `npx wrangler deploy --dry-run --outdir <tmp>`.
 - Verify: `node scripts/deploy/verify-production.mjs` (`EXPECT_COMMIT=<sha>`). Roll back code only:
   `node scripts/deploy/rollback.mjs`. Never click Retry on an old Workers Build.
-- Staging first: `cd apps/api && npx wrangler deploy -c wrangler.staging.toml`.
+- Staging first: `node scripts/deploy/staging.mjs` (isolation checks, tests, smoke; `--dry-run`).
