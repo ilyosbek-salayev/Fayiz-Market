@@ -27,6 +27,11 @@ folder), lockfiles, screenshots, evidence PNGs and large logs unless the task is
 [LEGAL_DATA_PROTECTION.md](docs/LEGAL_DATA_PROTECTION.md).
 Load tests run on staging only (`scripts/load/loadtest.mjs` refuses production).
 
+## Branches
+
+Only `main` is permanent; every push to `main` deploys production — push only tested checkpoints
+([PRODUCTION_RULES.md §11](docs/PRODUCTION_RULES.md)).
+
 ## Release folders
 
 `dist/` holds only finished installers (`Android/`, `iPhone/`, `Windows/`, `macOS/`); technical output goes to

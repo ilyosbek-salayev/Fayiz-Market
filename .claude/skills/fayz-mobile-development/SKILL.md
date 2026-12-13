@@ -6,7 +6,7 @@ description: Android (Java WebView shells), iOS (Swift WKWebView targets) and El
 
 - Android: `apps/android/{customer,admin,shared}`; build `npm run build:apks` → `dist/Android/`. Raise `versionCode`
   for every distributed build; `versionName` stays 1.2.4; never change the signing certificate or application IDs.
-  Release APKs use the local debug certificate (see docs/v2/SECURITY_AUDIT.md SEC-001); Play AAB uses the upload key
+  Release APKs use the original key `~/.android/debug.keystore` (backup + plan: docs/v2/SIGNING_STRATEGY.md; never rotate); Play AAB uses the upload key
   (`scripts/release/build-play-aab.sh`, key in `~/FayzMarket-Private/signing`, never in Git).
 - iOS: `apps/ios/FayzMarket.xcodeproj` (FayzCustomer, FayzAdmin); `scripts/build-ios.sh`; IPA BLOCKED without an
   Apple team (docs/IOS_APP_STORE.md).

@@ -90,3 +90,21 @@ working code; keep patches minimal; reuse existing scripts and tests.
   superseded items go to the Trash.
 - Build scripts follow this: `scripts/build-apks.sh`, `scripts/build-ios.sh`, `scripts/package-desktop.sh`,
   `scripts/release/build-manifest.mjs`.
+
+## 11. Single `main` branch (permanent, owner decision 2026-12-13)
+
+- `main` is the only permanent branch: GitHub default branch, development branch, production deployment branch and
+  source of truth. Do not create a permanent branch per phase or feature.
+- Work happens in the local working tree, local commits, isolated local Workers/D1 and the staging Worker
+  (`apps/api/wrangler.staging.toml`). Push to `main` only a coherent, tested, production-ready checkpoint — every push
+  deploys production.
+- A short-lived local branch is allowed while working; it is fast-forwarded into `main` and deleted. Historical work
+  is preserved as `archive/*` tags and a private bundle in `~/FayzMarket-Private/git/`, never as branches.
+- Never force-push, never rewrite `main` history.
+
+## 12. Android signing keys
+
+- Sideloaded APKs (both apps) are signed with the original key `~/.android/debug.keystore` (certificate SHA-256
+  `93f0f845…89851`); the Play AAB with the upload key. Backups: `~/FayzMarket-Private/signing/` (mode 600, verified
+  2026-12-13). Never rotate, regenerate or commit them; a different key makes installed apps impossible to update.
+  Migration plan: [docs/v2/SIGNING_STRATEGY.md](v2/SIGNING_STRATEGY.md).

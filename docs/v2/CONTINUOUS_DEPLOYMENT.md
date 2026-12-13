@@ -19,9 +19,10 @@ The pipeline itself is documented in [DEPLOYMENT.md](../DEPLOYMENT.md) (wins whe
 
 ### Observations
 
-- GitHub's **default branch is `feat/v1-complete`**, not `main`. Pull requests open against it by default and the
-  README shown on GitHub is from that branch. Not dangerous (it does not deploy) but confusing — owner may switch the
-  default branch to `main` in GitHub settings (backlog CICD-001; agents must not change it).
+- Single-branch policy (2026-12-13, [PRODUCTION_RULES.md §11](../PRODUCTION_RULES.md)): `main` is the only permanent
+  branch. Former branches `feat/v1-complete`, `feat/v1-native-apks`, `feat/v1-premium-ui` were fully contained in
+  `main`; they are preserved as `archive/*` tags and a private bundle (`~/FayzMarket-Private/git/`). No workflow
+  references them (`ci.yml` runs on every push; Workers Builds watches `main`).
 - Every push to `main`, including docs-only pushes, redeploys identical code (harmless, uses one build).
 - Staging is deployed by hand (`commit: local`) — there is no automatic staging deploy (backlog CICD-002).
 

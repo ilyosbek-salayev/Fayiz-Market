@@ -59,4 +59,4 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 | Personal data (OʻRQ-1125, new Art. 27¹) | localization not required for Fayz data categories in our reading; cross-border condition to confirm | lawyer (docs/LEGAL_DATA_PROTECTION.md) |
 | Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling: 16 advisories (1 critical) on 2026-12-13 | V2.0 Phase 02 (SEC-004) |
 | V2.0 program | Phase 01 audit done 2026-12-13 (PARTIAL: device/owner items blocked); backlog docs/v2/IMPROVEMENT_BACKLOG.md | owner accepts Phase 01 before Phase 02 |
-| Android sideload signing key (`~/.android/debug.keystore`) | no backup found in `~/FayzMarket-Private/signing` (SEC-001) | owner: approve a private backup |
+| Android sideload signing key (`~/.android/debug.keystore`) | backed up 2026-12-13 to `~/FayzMarket-Private/signing/android-sideload-debug.keystore`, certificate 93f0f845…89851 verified against both APKs | off-machine copy (OPS-002) |

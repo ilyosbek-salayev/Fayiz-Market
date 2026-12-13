@@ -7,7 +7,7 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 |---|---|---|---|---|---|---|---|---|
 | SEC-002 | Security | Per-IP + per-phone rate limit on `POST /orders` | api/index.ts | P1 | S | 02 | 11th order/hour from one IP → 429; idempotent retry still returns the same order; old APKs unaffected | OPEN |
 | SEC-004 | Security | Upgrade wrangler, electron-builder, tar chain | tooling | P1 | M | 02 | `npm audit` no critical/high; full regression + Workers Builds green | OPEN |
-| SEC-001 | Security | Back up the Android debug keystore used for release APKs; plan Play App Signing | android | P1 | S | 02 (backup) / 13 | encrypted copy in `~/FayzMarket-Private/signing` with SHA-256 noted; certificate unchanged | OPEN (owner) |
+| SEC-001 | Security | Back up the Android debug keystore used for release APKs; plan Play App Signing | android | P1 | S | 02 (backup) / 13 | copy in `~/FayzMarket-Private/signing` with SHA-256 noted; certificate unchanged | DONE (backup 2026-12-13; Play App Signing later) |
 | SEC-005 | Security | Owner recovery + 2FA design; second owner account | admin auth | P2 | M | 13 | documented flow; no owner lockout possible | OPEN |
 | SEC-003 | Security | Rate limiting without D1 writes | lib.ts | P2 | M | 14 | attack simulation on staging does not raise D1 writes | OPEN |
 | SEC-006 | Security | Review PWA token storage/CSP | admin pwa | P3 | S | 13 | CSP blocks inline/3rd-party script; decision recorded | OPEN |
@@ -17,7 +17,7 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | CF-002 | Cloudflare | GPS write budget design (DO-first, D1 on state change) | delivery | P1 | M | 07 | ≤ 2 000 D1 writes/day for 5 couriers × 8 h | OPEN |
 | CF-004 | Performance | Measure CPU per route (login, analytics) | api | P2 | S | 14 | table of p50/p99 CPU ms from `wrangler tail`/dashboard | OPEN |
 | CF-005 | Reliability | Quota telemetry + Admin warning at 70 % of daily limits | api/admin | P2 | M | 14 | warning visible in Admin, tested on staging | OPEN |
-| CICD-001 | CI/CD | GitHub default branch is `feat/v1-complete`; switch to `main` (owner setting) | GitHub | P2 | S | 02 | default branch `main` | OPEN (owner) |
+| CICD-001 | CI/CD | GitHub default branch is `feat/v1-complete`; switch to `main` (owner setting) | GitHub | P2 | S | 02 | default branch `main`; obsolete branches archived as `archive/*` tags | IN PROGRESS |
 | CICD-002 | CI/CD | Scripted staging deploy + smoke (`scripts/deploy/staging.mjs`) | scripts | P1 | S | 02 | one command deploys staging and prints `/health` commit = HEAD | OPEN |
 | CICD-003 | CI/CD | Evidence files rewritten on every QA run → write to `artifacts/reports` unless `--evidence` | scripts | P3 | S | 02 | clean `git status` after test runs | OPEN |
 | OPS-001 | Reliability | Regular D1 backups (weekly routine) | ops | P1 | S | 02 | documented routine + last backup date in PROJECT_STATE | OPEN |

@@ -17,4 +17,6 @@ how the V2.0 program is run.
 7. **Backlog discipline.** Small issues found on the way go to [IMPROVEMENT_BACKLOG.md](IMPROVEMENT_BACKLOG.md)
    unless they block the current task.
 8. **Evidence.** Results are recorded as PASS/FAIL/NOT RUN/BLOCKED with the command; emulator ≠ real device.
-9. **Skills.** Load only the `.claude/skills/fayz-*` skills that the task needs.
+9. **Single `main` branch.** No permanent phase branches; local commits and staging first, then one tested
+   checkpoint pushed to `main` ([PRODUCTION_RULES.md §11](../PRODUCTION_RULES.md)).
+10. **Skills.** Load only the `.claude/skills/fayz-*` skills that the task needs.

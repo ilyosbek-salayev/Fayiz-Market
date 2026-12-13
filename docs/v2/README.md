@@ -24,5 +24,6 @@ approves a change ([PRODUCTION_RULES.md §1](../PRODUCTION_RULES.md)). The bindi
 | [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md) | V2.0 working rules (links to PRODUCTION_RULES) |
 | [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) | Phase status table |
 | [PHASE_02_PREPARATION.md](PHASE_02_PREPARATION.md) | Requirements and entry criteria for Phase 02 |
+| [SIGNING_STRATEGY.md](SIGNING_STRATEGY.md) | Android keys, backups, future signing migration |
 
 Project-local agent skills: `.claude/skills/fayz-*/SKILL.md` (load only the ones a task needs).
