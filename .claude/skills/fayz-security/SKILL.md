@@ -10,4 +10,6 @@ description: Authentication, authorization, secrets, uploads and payment securit
 - SQL: bind every value; interpolate only constants/whitelists.
 - Repository is PUBLIC: no secrets, keystores, service accounts, real phone screenshots or backups in Git; refer to
   secrets by name. Do not print personal data in logs or reports.
+- Foundations: docs/v2/SECURITY_FOUNDATIONS.md (recovery codes, TOTP in `apps/api/src/totp.ts`, not wired yet).
+- Abuse limits without D1 writes: follow `apps/api/src/abuse.ts`.
 - No destructive or live attack testing against production.

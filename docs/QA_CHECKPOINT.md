@@ -3,6 +3,22 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-13 (later) — V2.0 Phase 02 core architecture
+
+| Check | Result | How |
+|---|---|---|
+| Unit | PASS 118/118 | `npx vitest run` (abuse, features, totp, staging isolation added) |
+| API suites after the `index.ts` split | PASS 400/400 | v124, storefront, real-device-fixes, about, analytics, webpush |
+| Order abuse (production rules) | PASS 15/15 | `scripts/v1/order-abuse-verify.mjs` |
+| Feature flags / search / contracts | PASS 19/19 | `scripts/v1/phase02-verify.mjs` |
+| Integration | PASS 38/38 | `scripts/integration.mjs` |
+| Route order (136 routes) | PASS | temporary vitest comparison old vs new index.ts |
+| Production gate dry-run | PASS | `wrangler deploy --dry-run` (no upload) |
+| Staging deploy + smoke | PASS 5/5 | `scripts/deploy/staging.mjs` |
+| Worker CPU (staging) | MEASURED | login 23–38 ms, catalogue 1–12 ms (`scripts/ops/cpu-probe.mjs`) |
+| Backup routine | PASS | `scripts/ops/backup.sh`: checksums + rehearsal 6/6 |
+| NOT verified | — | UI suites (no UI change), emulator, real devices, load test, Workers rate-limit binding behaviour under real abuse |
+
 ## 2026-12-13 — V2.0 Phase 01 audit (no code change, no deploy)
 
 | Check | Result | How |

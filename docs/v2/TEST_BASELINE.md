@@ -38,3 +38,24 @@ verify-production).
 
 No test was modified to make it pass. Side effect: the API suites refresh timestamps in
 `docs/v1/evidence/**/*verify.txt` (committed as fresh evidence).
+
+## Phase 02 regression (2026-12-13, before the Phase 02 push)
+
+All local suites ran on isolated local Workers with fresh D1s; logs in `artifacts/reports/phase02/final/`.
+
+| Suite | Result |
+|---|---|
+| Typecheck (api, admin, customer) | PASS |
+| Unit (19 files, incl. abuse, features, totp, staging isolation) | **118/118 PASS** |
+| v124 31 · storefront 154 · real-device-fixes 85 · about 26 · analytics 82 · webpush 22 | 400/400 PASS (unchanged after the `index.ts` split) |
+| Order abuse protection, production rules (`order-abuse-verify.mjs`) | 15/15 PASS |
+| Phase 02: feature flags, literal search, moved-route contracts (`phase02-verify.mjs`) | 19/19 PASS |
+| Integration (CI suite) | 38/38 PASS |
+| Route registration order, old vs new `index.ts` (136 routes, temporary vitest check) | PASS |
+| Builds: admin, customer, PWA; desktop `electron-builder --mac dir` with 26.18.1 | PASS |
+| Production gate dry-run (`wrangler deploy --dry-run`, root config) | PASS (bindings unchanged + 2 rate limiters) |
+| Staging deploy + smoke (`scripts/deploy/staging.mjs`) | PASS 5/5 (see PHASE_02_REPORT for the final run) |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+
+**Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
+change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.

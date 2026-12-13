@@ -25,5 +25,8 @@ approves a change ([PRODUCTION_RULES.md §1](../PRODUCTION_RULES.md)). The bindi
 | [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) | Phase status table |
 | [PHASE_02_PREPARATION.md](PHASE_02_PREPARATION.md) | Requirements and entry criteria for Phase 02 |
 | [SIGNING_STRATEGY.md](SIGNING_STRATEGY.md) | Android keys, backups, future signing migration |
+| [SECURITY_FOUNDATIONS.md](SECURITY_FOUNDATIONS.md) | Recovery, 2FA, sessions, RBAC, audit design (Phase 13 basis) |
+| [PHASE_02_REPORT.md](PHASE_02_REPORT.md) | Phase 02 result (Uzbek) |
+| [PHASE_03_PREPARATION.md](PHASE_03_PREPARATION.md) | Requirements for Phase 03 |
 
 Project-local agent skills: `.claude/skills/fayz-*/SKILL.md` (load only the ones a task needs).

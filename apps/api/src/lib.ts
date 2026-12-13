@@ -21,6 +21,9 @@ export type Bindings = {
   EMAIL_PROVIDER?: string; RESEND_API_KEY?: string; EMAIL_FROM?: string;
   /** OpenRouteService key (free tier) — real road routes for the store map and couriers. */
   ORS_API_KEY?: string;
+  /** Workers Rate Limiting bindings (abuse.ts); optional — the in-memory guard works without them. */
+  ORDER_IP_LIMITER?: import('./abuse').RateLimitBinding;
+  ORDER_PHONE_LIMITER?: import('./abuse').RateLimitBinding;
   /** Payme Merchant API keys (production / sandbox) and Click SHOP API secret. */
   PAYME_KEY?: string; PAYME_TEST_KEY?: string; CLICK_SECRET_KEY?: string;
   /** 32-byte base64 key that seals credentials entered in Admin → Integratsiyalar (AES-256-GCM). Never stored in D1. */
@@ -31,7 +34,7 @@ export type Bindings = {
 export type Role = 'owner' | 'manager' | 'courier';
 export type Staff = { id: number; role: Role };
 export type Customer = { id: number; phone: string | null; name: string; telegramId: string | null };
-export type Variables = { admin: Staff; customer: Customer; baseEnv: Bindings };
+export type Variables = { admin: Staff; customer: Customer; baseEnv: Bindings; releaseOrderLimit?: () => void };
 export type Env = { Bindings: Bindings; Variables: Variables };
 export type App = Hono<Env>;
 

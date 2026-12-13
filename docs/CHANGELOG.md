@@ -3,6 +3,18 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-13 (later) — V2.0 Phase 02: core architecture (backend only, 1.2.4)
+
+- Checkout abuse protection (`apps/api/src/abuse.ts`): 5 new orders/min per phone, 30/min per IP, Workers Rate
+  Limiting bindings as a second layer; retries of one checkout counted once; rejected requests write nothing to D1;
+  `429 RATE_LIMITED` + `Retry-After` (apps already show the message and do not retry 429).
+- `index.ts` split into route modules without changing routes, order or responses; feature flag registry
+  `/admin/features` (owner switches, unfinished modules cannot be enabled; `/storefront.features` unchanged).
+- Search treats `%` and `_` literally. TOTP/recovery-code library for Phase 13 (not wired).
+- Tooling: wrangler 4.173.1, electron-builder 26.18.1 (critical `cross-spawn` advisory gone; runtime 0 advisories).
+- Ops: `scripts/deploy/staging.mjs`, `scripts/ops/{cf-usage,cpu-probe}.mjs`, `scripts/ops/backup.sh`.
+- Single `main` branch policy; old branches archived as `archive/*` tags. No schema change.
+
 ## 2026-12-13 — V2.0 program, Phase 01 audit (docs only)
 
 - New `docs/v2/` (baseline, architecture status, feature inventory, database, Cloudflare Free audit, security, UX,

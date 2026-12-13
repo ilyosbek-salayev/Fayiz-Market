@@ -29,9 +29,17 @@ row counts identical in all 37 tables · integrity_check ok · foreign_key_check
    owner approval + a fresh export immediately before.
 3. **Total loss / account move** → import a snapshot into a new D1 (`CLIENT_MIGRATION.md`), owner-approved only.
 
+## Routine (Phase 02)
+
+`bash scripts/ops/backup.sh` (weekly and before every migration): snapshot via `export-source.sh` → files 600 /
+dirs 700 → SHA-256 verification of the D1 dump and every R2 image → local restore rehearsal (`rehearsal.txt`) →
+retention (newest 8 kept, older moved to the Trash, never deleted) → `~/FayzMarket-Private/migration/LATEST.txt`.
+First run 2026-12-13 10:16Z: PASS (37 tables, 3 images, rehearsal 6/6). It has no restore-to-production step.
+Git history: all refs bundled in `~/FayzMarket-Private/git/fayz-all-refs-20261213.bundle` (verified).
+
 ## Gaps
 
-- Backups are manual (no schedule). Phase 14 candidate: a free scheduled export is not available inside a Worker
+- Backups are run by hand (the routine is one command; no unattended schedule yet). Phase 14 candidate: a free scheduled export is not available inside a Worker
   cron (D1 export is an API/CLI operation); use a local `launchd`/manual routine or GitHub Actions with a scoped token
   (owner decision: the token would be a repository secret). Backlog OPS-001.
 - No off-machine copy of `~/FayzMarket-Private` is documented (single laptop). Backlog OPS-002.

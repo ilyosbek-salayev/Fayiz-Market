@@ -57,6 +57,7 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 | Move to the client's Cloudflare account / custom domain | prepared + rehearsed (docs/CLIENT_MIGRATION.md), not executed | client access + owner go-ahead |
 | Load test 2 500–10 000 users | NOT TESTED (shared daily quota); 1 000 users PASS on staging (docs/PERFORMANCE_REPORT.md) | paid plan or separate account |
 | Personal data (OʻRQ-1125, new Art. 27¹) | localization not required for Fayz data categories in our reading; cross-border condition to confirm | lawyer (docs/LEGAL_DATA_PROTECTION.md) |
-| Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling: 16 advisories (1 critical) on 2026-12-13 | V2.0 Phase 02 (SEC-004) |
-| V2.0 program | Phase 01 audit done 2026-12-13 (PARTIAL: device/owner items blocked); backlog docs/v2/IMPROVEMENT_BACKLOG.md | owner accepts Phase 01 before Phase 02 |
+| Build-tool dependency advisories | runtime 0; tooling 12 (0 critical) after Phase 02 upgrades — all in electron-builder 26 | electron-builder 27 stable (DEP-001) |
+| V2.0 program | Phase 01 closed (pushed `9b1882f`); Phase 02 core architecture 2026-12-13 — docs/v2/PHASE_02_REPORT.md | owner accepts Phase 02 before Phase 03 |
+| GitHub default branch | still `feat/v1-complete` (agent could not change repository settings) | owner: GitHub → Settings → General → Default branch → `main`; then delete `feat/v1-complete` |
 | Android sideload signing key (`~/.android/debug.keystore`) | backed up 2026-12-13 to `~/FayzMarket-Private/signing/android-sideload-debug.keystore`, certificate 93f0f845…89851 verified against both APKs | off-machine copy (OPS-002) |

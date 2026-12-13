@@ -5,25 +5,25 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 
 | ID | Category | Description | Subsystem | Pri | Cx | Phase | Acceptance criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| SEC-002 | Security | Per-IP + per-phone rate limit on `POST /orders` | api/index.ts | P1 | S | 02 | 11th order/hour from one IP → 429; idempotent retry still returns the same order; old APKs unaffected | OPEN |
-| SEC-004 | Security | Upgrade wrangler, electron-builder, tar chain | tooling | P1 | M | 02 | `npm audit` no critical/high; full regression + Workers Builds green | OPEN |
+| SEC-002 | Security | Per-IP + per-phone rate limit on `POST /orders` | api/index.ts | P1 | S | 02 | 11th order/hour from one IP → 429; idempotent retry still returns the same order; old APKs unaffected | DONE (Phase 02) |
+| SEC-004 | Security | Upgrade wrangler, electron-builder, tar chain | tooling | P1 | M | 02 | `npm audit` no critical/high; full regression + Workers Builds green | PARTIAL (critical fixed; 12 left in electron-builder 26 chain) |
 | SEC-001 | Security | Back up the Android debug keystore used for release APKs; plan Play App Signing | android | P1 | S | 02 (backup) / 13 | copy in `~/FayzMarket-Private/signing` with SHA-256 noted; certificate unchanged | DONE (backup 2026-12-13; Play App Signing later) |
 | SEC-005 | Security | Owner recovery + 2FA design; second owner account | admin auth | P2 | M | 13 | documented flow; no owner lockout possible | OPEN |
-| SEC-003 | Security | Rate limiting without D1 writes | lib.ts | P2 | M | 14 | attack simulation on staging does not raise D1 writes | OPEN |
+| SEC-003 | Security | Rate limiting without D1 writes | lib.ts | P2 | M | 14 | attack simulation on staging does not raise D1 writes | PARTIAL (checkout done; login/OTP left) |
 | SEC-006 | Security | Review PWA token storage/CSP | admin pwa | P3 | S | 13 | CSP blocks inline/3rd-party script; decision recorded | OPEN |
-| SEC-007 | Security | Escape LIKE wildcards in search | api | P3 | S | 12 | `%` searches literally | OPEN |
+| SEC-007 | Security | Escape LIKE wildcards in search | api | P3 | S | 12 | `%` searches literally | DONE (Phase 02) |
 | SEC-008 | Code quality | Remove dead `apps/mobile` (incl. debug.keystore) | repo | P2 | S | 02 | folder gone, builds/tests green | OPEN |
 | CF-001 | Cloudflare | Separate quota for staging/load tests (owner: second free account?) | infra | P1 | S | 02 | decision recorded; load tests never touch production quota | OPEN (owner) |
 | CF-002 | Cloudflare | GPS write budget design (DO-first, D1 on state change) | delivery | P1 | M | 07 | ≤ 2 000 D1 writes/day for 5 couriers × 8 h | OPEN |
-| CF-004 | Performance | Measure CPU per route (login, analytics) | api | P2 | S | 14 | table of p50/p99 CPU ms from `wrangler tail`/dashboard | OPEN |
-| CF-005 | Reliability | Quota telemetry + Admin warning at 70 % of daily limits | api/admin | P2 | M | 14 | warning visible in Admin, tested on staging | OPEN |
-| CICD-001 | CI/CD | GitHub default branch is `feat/v1-complete`; switch to `main` (owner setting) | GitHub | P2 | S | 02 | default branch `main`; obsolete branches archived as `archive/*` tags | IN PROGRESS |
-| CICD-002 | CI/CD | Scripted staging deploy + smoke (`scripts/deploy/staging.mjs`) | scripts | P1 | S | 02 | one command deploys staging and prints `/health` commit = HEAD | OPEN |
+| CF-004 | Performance | Measure CPU per route (login, analytics) | api | P2 | S | 14 | table of p50/p99 CPU ms from `wrangler tail`/dashboard | DONE (staging measurement; repeat with cpu-probe) |
+| CF-005 | Reliability | Quota telemetry + Admin warning at 70 % of daily limits | api/admin | P2 | M | 14 | warning visible in Admin, tested on staging | PARTIAL (`scripts/ops/cf-usage.mjs` warns at 70/90 %; Admin UI in Phase 14) |
+| CICD-001 | CI/CD | GitHub default branch is `feat/v1-complete`; switch to `main` (owner setting) | GitHub | P2 | S | 02 | default branch `main`; obsolete branches archived as `archive/*` tags | IN PROGRESS (owner: switch default branch, then delete `feat/v1-complete`) |
+| CICD-002 | CI/CD | Scripted staging deploy + smoke (`scripts/deploy/staging.mjs`) | scripts | P1 | S | 02 | one command deploys staging and prints `/health` commit = HEAD | DONE (Phase 02, `scripts/deploy/staging.mjs`) |
 | CICD-003 | CI/CD | Evidence files rewritten on every QA run → write to `artifacts/reports` unless `--evidence` | scripts | P3 | S | 02 | clean `git status` after test runs | OPEN |
-| OPS-001 | Reliability | Regular D1 backups (weekly routine) | ops | P1 | S | 02 | documented routine + last backup date in PROJECT_STATE | OPEN |
+| OPS-001 | Reliability | Regular D1 backups (weekly routine) | ops | P1 | S | 02 | documented routine + last backup date in PROJECT_STATE | DONE (Phase 02, `scripts/ops/backup.sh`; run weekly) |
 | OPS-002 | Reliability | Off-machine encrypted copy of `~/FayzMarket-Private` | ops | P2 | S | 02 | owner confirms location | OPEN (owner) |
 | DB-001 | Database | Query-plan check of hot queries on restored copy | api | P2 | S | 02 | no full scans on orders/products lists | OPEN |
-| ARCH-001 | Code quality | Split `index.ts` routes into modules (catalog, orders, admin-auth) without behaviour change | api | P2 | M | 02 | identical test results; routes and shapes unchanged | OPEN |
+| ARCH-001 | Code quality | Split `index.ts` routes into modules (catalog, orders, admin-auth) without behaviour change | api | P2 | M | 02 | identical test results; routes and shapes unchanged | DONE (Phase 02, 7 modules, route order verified) |
 | UX-C01 | UX | 44 px sort control | customer | P1 | S | 03 | audit: no sort tap target < 40 px | OPEN |
 | UX-C02 | Accessibility | 44 px cart −/+/remove hit areas | customer | P1 | S | 03 | audit clean for cart | OPEN |
 | UX-C03 | UI polishing | Ellipsis for clipped labels on 360 px | customer | P1 | S | 03 | 0 "clipped without ellipsis" | OPEN |
@@ -45,3 +45,7 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | SRCH-001 | Business logic | FTS5 search with ranking | api | P2 | M | 12 | additive migration; results ranked | OPEN |
 | TEST-001 | Automated testing | Run `scripts/ui-qa/full-audit.mjs` in CI (headless) | CI | P3 | M | 15 | audit report artifact per push | OPEN |
 | LEGAL-001 | Business logic | Lawyer confirmation: data localization, register, fiscal receipts, GPS retention | legal | P1 | — | before 07/13 go-live | written answer recorded in LEGAL_DATA_PROTECTION.md | OPEN (owner) |
+| DEP-001 | Tooling | electron-builder 27 (stable) when released → clears the last 12 build-tool advisories | desktop | P2 | M | 14 | `npm audit` 0 high; DMG/EXE build + smoke | OPEN |
+| DEP-002 | Tooling | npm 11 `allowScripts`: workerd/esbuild/electron-winstaller install scripts are skipped locally (things still work); decide an allow-list | repo | P3 | S | 14 | documented allow-list; `npm ci` clean | OPEN |
+| SEC-013 | Security | Login/OTP limiters without D1 writes (same pattern as abuse.ts) | api | P2 | S | 13 | no D1 write for rejected logins | OPEN |
+| CF-007 | Cloudflare | Worker requests/day and DO usage are dashboard-only (no Analytics scope in the CLI token) | ops | P3 | S | 14 | owner adds a read-only Analytics token or keeps manual check | OPEN |

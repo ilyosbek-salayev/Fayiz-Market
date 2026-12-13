@@ -1,0 +1,74 @@
+// Feature flag engine (V2.0 Phase 02). One registry for every switchable module.
+//
+// Storage is unchanged: a settings row `feature_<key>` = '1'/'true' (on) or '0'/'false' (off); a missing row means
+// the registry default. `/storefront.features` keeps its existing shape (only rows that exist), so installed apps
+// see exactly what they saw before.
+//
+// Rules:
+//  • A module whose `ready` is false cannot be switched on (409), so unfinished V2.0 work stays dark in production.
+//  • A flag only hides or shows a module. It never replaces authorization: register `requireFeature()` AFTER the
+//    route's auth middleware (requireAdmin / customerSession) and keep the role checks inside the handlers.
+import type { Hono, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import { audit, fail, parse, putSettings, settingsMap, type Env, ownerOnly } from './lib';
+
+export type FeatureDef = { default: boolean; ready: boolean; phase: string; description: string };
+
+export const FEATURES = {
+  analytics: { default: true, ready: true, phase: '1.2.4', description: 'Biznes analitika (ilovalardan anonim statistika)' },
+  map_engine: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil xarita (oʻz tile manbai, offline)' },
+  navigation: { default: false, ready: false, phase: 'V2 06', description: 'Mustaqil marshrut va navigatsiya' },
+  live_delivery: { default: false, ready: false, phase: 'V2 07', description: 'Jonli yetkazish kuzatuvi va ETA' },
+  courier_management: { default: false, ready: false, phase: 'V2 07', description: 'Kengaytirilgan kuryer boshqaruvi' },
+  promotions: { default: false, ready: false, phase: 'V2 08', description: 'Aksiya va promo-kodlar' },
+  loyalty: { default: false, ready: false, phase: 'V2 08', description: 'Sodiqlik ballari' },
+  crm: { default: false, ready: false, phase: 'V2 09', description: 'Mijozlar boshqaruvi (CRM)' },
+  inventory: { default: false, ready: false, phase: 'V2 10', description: 'Kengaytirilgan ombor' },
+  finance: { default: false, ready: false, phase: 'V2 11', description: 'Moliya hisobotlari' },
+  chat: { default: false, ready: false, phase: 'V2 12', description: 'Mijoz bilan chat' },
+  sms_otp: { default: false, ready: false, phase: 'V2 13', description: 'SMS orqali kirish kodi' },
+  online_payments: { default: false, ready: false, phase: 'V2 13', description: 'Onlayn toʻlov (Payme/Click) yangi oqimi' },
+  admin_2fa: { default: false, ready: false, phase: 'V2 13', description: 'Xodimlar uchun ikki bosqichli kirish' },
+} as const satisfies Record<string, FeatureDef>;
+
+export type FeatureKey = keyof typeof FEATURES;
+export const FEATURE_KEYS = Object.keys(FEATURES) as FeatureKey[];
+export const isFeatureKey = (key: string): key is FeatureKey => Object.hasOwn(FEATURES, key);
+
+/** Stored value wins when it is a clear on/off; otherwise the registry default. Unfinished modules are always off. */
+export function isFeatureEnabled(settings: Record<string, string>, key: FeatureKey): boolean {
+  const def: FeatureDef = FEATURES[key];
+  if (!def.ready) return false;
+  const raw = settings[`feature_${key}`];
+  if (raw === '1' || raw === 'true') return true;
+  if (raw === '0' || raw === 'false') return false;
+  return def.default;
+}
+
+export const featureState = (settings: Record<string, string>) =>
+  Object.fromEntries(FEATURE_KEYS.map(key => [key, isFeatureEnabled(settings, key)])) as Record<FeatureKey, boolean>;
+
+/** Route guard for future modules: 404 FEATURE_DISABLED while the module is off. Register after the auth middleware. */
+export const requireFeature = (key: FeatureKey): MiddlewareHandler<Env> => async (c, next) => {
+  if (!isFeatureEnabled(await settingsMap(c.env.DB), key)) fail(404, 'FEATURE_DISABLED', 'Bu boʻlim hozircha yoqilmagan');
+  await next();
+};
+
+export function registerFeatures(app: Hono<Env>) {
+  // Staff (owner, manager) can read the registry; couriers are confined by confineCourier.
+  app.get('/admin/features', async c => {
+    const s = await settingsMap(c.env.DB);
+    return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], enabled: isFeatureEnabled(s, key), stored: s[`feature_${key}`] ?? null })) });
+  });
+  app.put('/admin/features/:key', async c => {
+    ownerOnly(c);
+    const key = c.req.param('key');
+    if (!isFeatureKey(key)) fail(404, 'NOT_FOUND', 'Bunday funksiya yoʻq');
+    const { enabled } = await parse(c, z.object({ enabled: z.boolean() }));
+    if (enabled && !FEATURES[key as FeatureKey].ready) fail(409, 'FEATURE_NOT_READY', 'Bu funksiya hali tayyor emas va yoqib boʻlmaydi');
+    // Same storage as before (analytics.ts reads feature_analytics with a 30 s per-isolate cache).
+    await c.env.DB.batch(putSettings(c.env.DB, [[`feature_${key}`, enabled ? '1' : '0']]));
+    await audit(c.env.DB, c.get('admin').id, 'feature.set', `feature:${key}`, { enabled });
+    return c.json({ key, enabled: isFeatureEnabled(await settingsMap(c.env.DB), key as FeatureKey) });
+  });
+}

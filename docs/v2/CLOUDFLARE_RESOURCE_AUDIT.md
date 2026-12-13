@@ -42,6 +42,20 @@ in the dashboard (Workers & Pages → fayz-market-api → Metrics). Earlier stag
 ([PERFORMANCE_REPORT.md](../PERFORMANCE_REPORT.md)); estimate ≈ 3 000–4 000 shopper sessions/day before the
 100 k request limit.
 
+## Phase 02 measurements and tools (2026-12-13)
+
+| Item | Value | How |
+|---|---|---|
+| CPU, failed login (PBKDF2 100 000) | 23–38 ms (median 26) | `node scripts/ops/cpu-probe.mjs` on staging (`wrangler tail` cpuTime) |
+| CPU, `/products` / `/storefront` / `/health` | 1–12 ms | same |
+| D1 rows read 24 h (both DBs) | 3 788 of 5 M | `node scripts/ops/cf-usage.mjs` |
+| D1 rows written 24 h | 0 of 100 k | same |
+| R2 storage | 7.23 MB of 10 GB (9 objects) | same |
+| Workers Rate Limiting binding | accepted on this account (staging + production deploy) | `ratelimits` in wrangler configs; no D1, no charge listed in the docs |
+| Worker requests/day, DO usage | not readable from the CLI token | dashboard (CF-007) |
+
+Warning thresholds in `scripts/ops/free-limits.mjs`: WARN ≥ 70 %, CRITICAL ≥ 90 % (exit codes 1/2).
+
 ## Risks
 
 | ID | Risk | Likelihood now | Mitigation (phase) |

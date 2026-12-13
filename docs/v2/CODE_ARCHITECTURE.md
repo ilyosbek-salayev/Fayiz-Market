@@ -26,7 +26,7 @@ native bridge `native.ts`). `apps/mobile` is a dead Expo folder — **DEPRECATED
 
 | Subsystem | Paths | Status | Evidence / note |
 |---|---|---|---|
-| Backend API | `apps/api/src/index.ts` + modules | IMPLEMENTED | 101 unit + 38 integration + 368 suite checks PASS; production healthy |
+| Backend API | `apps/api/src/index.ts` (app setup + ordered route groups) + modules; Phase 02 split `index.ts` into `errors`, `catalog-public`, `orders`, `admin-auth`, `admin-catalog`, `admin-orders`, `http` (136 routes, order unchanged) | IMPLEMENTED | Phase 02 regression in TEST_BASELINE.md |
 | Admin auth & sessions | `index.ts` login, `password.ts`, `sessions` | IMPLEMENTED | PBKDF2 100k, SHA-256 tokens, 5 tries/15 min; owner login in production 2026-12-07 |
 | Authorization (RBAC) | `requireAdmin`, `confineCourier`, `courierOnly`, `ownerOnly` | IMPLEMENTED | all `/admin/*` routes registered after the middleware (checked 2026-12-13) |
 | Customer accounts | `customers.ts`, `account.tsx` | PARTIAL / UNVERIFIED | password, phone OTP, email OTP, Telegram in code; **0 customers in production**, SMS/email providers not configured |
@@ -41,7 +41,8 @@ native bridge `native.ts`). `apps/mobile` is a dead Expo folder — **DEPRECATED
 | Push (Android FCM) | `push.ts`, `FcmService.java` | PARTIAL | server PASS (validate-only); device receipt NOT TESTED |
 | Web Push (Admin PWA) | `webpush.ts`, `apps/admin/public/sw.js` | PARTIAL | mock-service PASS; real iPhone NOT TESTED |
 | Realtime dashboard | `realtime.ts` OrderHub (hibernating WS) | IMPLEMENTED | v124-verify PASS |
-| Remote config / feature flags | `storefront.ts` (`features`, `maintenance`, `theme`, `texts`, `about`) | IMPLEMENTED | ETag/304; only APK ≥ code 12 reads all fields |
+| Remote config / feature flags | `storefront.ts` (`features`, `maintenance`, `theme`, `texts`, `about`); registry + guard `features.ts` (Phase 02) | IMPLEMENTED | ETag/304; `/storefront.features` shape unchanged; unfinished V2.0 modules cannot be enabled |
+| Abuse protection | `abuse.ts` (checkout), D1 `rate_limits` (login/OTP) | IMPLEMENTED (checkout), PARTIAL (others still D1) | `order-abuse-verify.mjs` 15/15 |
 | Theme (light/dark) | `packages/ui/tokens.css`, `data-theme` | IMPLEMENTED | admin light/dark, customer yellow/black |
 | Localization | — | PARTIAL | **Uzbek (Latin) only**; Russian NOT IMPLEMENTED |
 | Reviews & ratings | `staff.ts` reviews, `product_reviews`, `courier_ratings` | IMPLEMENTED | 4 reviews, 1 courier rating |

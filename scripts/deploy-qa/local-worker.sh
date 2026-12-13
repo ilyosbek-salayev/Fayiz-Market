@@ -4,6 +4,7 @@
 # (scripts/deploy-qa/provider-test-mode.mjs writes one that points every provider at a local mock).
 # Development-only settings (OTP echo, a fake Telegram bot token, mock providers) exist only here — never in
 # production: the Worker honours them only with ENVIRONMENT=development on a plain-http local URL.
+# QA_ENVIRONMENT=production runs the production rules locally (e.g. order rate limits, scripts/v1/order-abuse-verify.mjs).
 set -euo pipefail
 DB_DIR="${1:-/tmp/fayz-qa-expansion}"
 PORT="${QA_PORT:-8788}"
@@ -18,7 +19,7 @@ CI=1 npx wrangler d1 migrations apply fayz-market --local --persist-to "$DB_DIR"
 EXTRA=()
 if [ -n "${QA_ENV_FILE:-}" ]; then EXTRA+=(--env-file "$QA_ENV_FILE"); fi
 exec npx wrangler dev --local --ip 127.0.0.1 --port "$PORT" --inspector-port 0 --persist-to "$DB_DIR" ${EXTRA[@]+"${EXTRA[@]}"} \
-  --var ENVIRONMENT:development --var OTP_DEV_ECHO:${QA_OTP_ECHO:-1} --var BOOTSTRAP_SECRET:${QA_BOOTSTRAP:-qa-bootstrap} \
+  --var ENVIRONMENT:${QA_ENVIRONMENT:-development} --var OTP_DEV_ECHO:${QA_OTP_ECHO:-1} --var BOOTSTRAP_SECRET:${QA_BOOTSTRAP:-qa-bootstrap} \
   --var TELEGRAM_BOT_TOKEN:123456789:AAH-local-qa-token \
   --var INTEGRATIONS_MASTER_KEY:${QA_MASTER_KEY:-$(openssl rand -base64 32)} \
   --var PUBLIC_BASE_URL:http://127.0.0.1:$PORT --var APP_ORIGIN:http://127.0.0.1:$PORT

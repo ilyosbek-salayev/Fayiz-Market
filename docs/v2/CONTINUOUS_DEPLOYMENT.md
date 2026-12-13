@@ -45,7 +45,10 @@ implement → unit + suite tests (local, isolated D1) → staging deploy + check
 
 ## Staging validation
 
-`cd apps/api && npx wrangler deploy -c wrangler.staging.toml` (staging resources only), then
-`BASE=https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev` checks / `scripts/v1/staging-order.mjs`.
+`node scripts/deploy/staging.mjs` (Phase 02): checks that the staging config shares no Worker/D1/R2/rate-limit
+namespace with production and has no production build hook, checks the Wrangler account, refuses a dirty tree
+(`--allow-dirty`), runs typecheck + unit tests, applies only additive staging migrations, stamps the commit into
+`/health` (restored afterwards), deploys, then smoke-checks `/health` commit, schema, `/storefront`, `/products` and
+admin 401. `--dry-run` uploads nothing. Order flows: `scripts/v1/staging-order.mjs`.
 Staging shares the account's daily Free quota (see CLOUDFLARE_RESOURCE_AUDIT CF-001). Never copy production
 customer data to staging.

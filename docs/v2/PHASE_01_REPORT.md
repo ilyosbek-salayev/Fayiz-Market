@@ -75,7 +75,14 @@ qoʻlda staging deploy, QA skriptlari evidence fayllarini qayta yozadi.
 - **Yaratildi:** `docs/v2/` (19 fayl), `.claude/skills/fayz-*/SKILL.md` (17 skill).
 - **Oʻzgartirildi:** `docs/PROJECT_STATE.md`, `docs/QA_CHECKPOINT.md`, `docs/CHANGELOG.md`, 5 ta evidence fayl
   (`docs/v1/evidence/**/*verify.txt`, faqat vaqt belgisi). Kod oʻzgarmadi.
-- **Git commit:** lokal, alohida branch'da (push qilinmagan). **Production deploy:** yoʻq.
+- **Git commit:** `5ce1f67` + `9b1882f` (yagona `main` siyosati, imzo kaliti strategiyasi) — fast-forward bilan `main` ga
+  qoʻshildi va 2026-12-13 da push qilindi. **Production deploy:** Workers Builds avtomatik — deployment `ce84fdfe`,
+  `/health.commit` = `9b1882f`, `verify-production` 16/16 HEALTHY, GitHub CI success. Faqat hujjatlar oʻzgargan.
+- **Imzo kaliti:** `~/FayzMarket-Private/signing/android-sideload-debug.keystore` (600), sertifikat SHA-256
+  `93f0f845…89851` ikkala APK bilan mos (tekshirildi); kalit almashtirilmadi.
+- **Branchlar:** `feat/v1-native-apks`, `feat/v1-premium-ui` (lokal + GitHub) va lokal `feat/v1-complete`,
+  `v2/phase-01-audit` oʻchirildi — hammasi `main` ichida edi; `archive/*` teglari va maxfiy bundle saqlandi.
+  GitHub default branch hali `feat/v1-complete` (avtomatik oʻzgartirish ruxsat bermadi) — egasi oʻzgartiradi.
 
 ## Bloklar va qolgan xavflar
 

@@ -10,6 +10,8 @@ Read first: `AGENTS.md`, `docs/PRODUCTION_RULES.md`, `docs/v2/CODE_ARCHITECTURE.
   WebView, Electron, iOS WKWebView) and PWAs. Shared logic goes to `packages/shared`, shared UI to `packages/ui`.
 - Extend existing modules (see CODE_ROADMAP); never duplicate a subsystem marked IMPLEMENTED or PARTIAL.
 - Backward compatibility: never remove endpoints or response fields used by shipped APKs (versionCode 11+).
-- New behaviour ships dark behind `feature_*` settings. Version stays 1.2.4.
+- New modules register in `apps/api/src/features.ts` (`ready: false` until validated) and guard routes with
+  `requireFeature()` after auth. Route groups in `apps/api/src/index.ts` keep a fixed order (admin auth first).
+  Version stays 1.2.4.
 - State the Cloudflare Free budget (requests, D1 writes, DO messages) of every design.
 - Work one V2.0 phase at a time (`docs/v2/MASTER_ROADMAP.md`); put side findings in `docs/v2/IMPROVEMENT_BACKLOG.md`.

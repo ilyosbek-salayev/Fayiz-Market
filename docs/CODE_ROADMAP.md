@@ -24,7 +24,17 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 
 | File | Responsibility | Routes |
 |---|---|---|
-| `index.ts` (446) | app setup, CORS, error mapping, realtime publish hook, admin login/session middleware, catalog/admin CRUD, orders, checkout, reports, images | `/admin/login`, `/admin/me`, `/admin/logout`, `/admin/products*`, `/admin/categories*`, `/admin/orders*`, `/admin/settings`, `/admin/users`, `/admin/reports*`, `/admin/images`, `/categories`, `/products*`, `/orders*`, `/images/:key`, `/settings` |
+| `index.ts` (~90) | app setup only: body limit, realtime publish hook, CORS, managed secrets, micro cache, error handler, then route groups in a **fixed order** (admin auth before every other `/admin` route) | — |
+| `errors.ts` | JSON error contract (Zod, HTTPException, D1 busy, SQL trigger codes) | — |
+| `catalog-public.ts` | public catalogue reads; search with literal `%`/`_` | `/settings`, `/categories`, `/products*`, `/p/:slug`, `/images/:key` |
+| `orders.ts` | idempotent checkout + abuse guard, customer order view | `POST /orders`, `/orders/:id` |
+| `abuse.ts` | order rate limits without D1 writes: in-isolate window + Workers Rate Limiting bindings `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` | — |
+| `admin-auth.ts` | staff login/bootstrap, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
+| `admin-catalog.ts` | products, categories, stock, image upload | `/admin/products*`, `/admin/categories*`, `/admin/images` |
+| `admin-orders.ts` | orders, status, delivery fee, manual payments, reports, shop settings | `/admin/orders*`, `/admin/reports/summary`, `/admin/settings` |
+| `features.ts` | feature flag registry (`FEATURES`), `requireFeature()`, unfinished modules cannot be enabled | `/admin/features`, `/admin/features/:key` |
+| `totp.ts` | 2FA/recovery-code library (not wired; Phase 13) | — |
+| `http.ts` | `ctxOf`, pagination, owner guard of moved routes | — |
 | `health.ts` | `GET /health`: version, commit, deployment id/time, DB + schema (`REQUIRED_MIGRATION`), config revision | `/health` |
 | `build-info.ts` | build identity (stamped in CI by predeploy) | — |
 | `lib.ts` | `Bindings`, `fail`, `parse`, `sha256`, settings helpers, audit, rate limits, store location | — |
@@ -73,7 +83,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 
 ## Bindings (production)
 
-`DB` (D1 fayz-market), `IMAGES` (R2 fayz-market-images), `HUB` (OrderHub DO), `CF_VERSION_METADATA`, vars
+`DB` (D1 fayz-market), `IMAGES` (R2 fayz-market-images), `HUB` (OrderHub DO), `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` (Rate Limiting, namespaces 1001/1002; staging 2001/2002), `CF_VERSION_METADATA`, vars
 `ENVIRONMENT`, `APP_ORIGIN`, `PUBLIC_BASE_URL`; secrets `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT`. Configs:
 `/wrangler.toml` (Workers Builds), `apps/api/wrangler.toml` (local + `[env.production]`), `apps/api/wrangler.staging.toml`.
 
@@ -115,6 +125,11 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Full UI/UX audit (local) | `node scripts/build-pwa.mjs && node scripts/ui-qa/full-audit.mjs && node scripts/ui-qa/audit-sheets.mjs` |
 | Order burst / idempotency (staging) | `LT_BASE=<staging> node scripts/load/stock-race.mjs 150` |
 | Load test (staging only) | `LT_BASE=<staging> LT_TOKEN_FILE=<file> node scripts/load/loadtest.mjs 50,100,250,500,1000` |
+| Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
+| Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
+| Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |
+| Cloudflare Free usage (read-only) | `node scripts/ops/cf-usage.mjs` · CPU on staging: `node scripts/ops/cpu-probe.mjs` |
+| Backup + checksum + restore rehearsal | `bash scripts/ops/backup.sh` |
 | Account move: snapshot + restore rehearsal | `scripts/migrate/export-source.sh` → `node scripts/migrate/rehearse-import.mjs <dir>` ([CLIENT_MIGRATION.md](CLIENT_MIGRATION.md)) |
 
 ## Build and deploy

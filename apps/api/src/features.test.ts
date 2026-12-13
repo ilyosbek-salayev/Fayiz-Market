@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { FEATURES, FEATURE_KEYS, featureState, isFeatureEnabled, requireFeature } from './features';
+import { featureFlags } from './storefront';
+
+describe('feature flag engine', () => {
+  it('keeps analytics on by default and honours the stored switch (existing behaviour)', () => {
+    expect(isFeatureEnabled({}, 'analytics')).toBe(true);
+    expect(isFeatureEnabled({ feature_analytics: '0' }, 'analytics')).toBe(false);
+    expect(isFeatureEnabled({ feature_analytics: '1' }, 'analytics')).toBe(true);
+  });
+  it('keeps every unfinished V2.0 module off, even if a row says on', () => {
+    for (const key of FEATURE_KEYS.filter(k => !(FEATURES[k] as { ready: boolean }).ready)) {
+      expect(isFeatureEnabled({ [`feature_${key}`]: '1' }, key)).toBe(false);
+    }
+    expect(Object.values(featureState({})).filter(Boolean)).toEqual([true]); // only analytics
+  });
+  it('does not change the /storefront.features shape', () => {
+    expect(featureFlags({ feature_analytics: '0', store_name: 'x' })).toEqual({ analytics: false });
+    expect(featureFlags({})).toEqual({});
+  });
+  it('requireFeature answers 404 FEATURE_DISABLED for a module that is off', async () => {
+    const app = new Hono<any>();
+    app.onError((e: any, c) => c.json({ error: JSON.parse(e.message) }, e.status));
+    const db = { prepare: () => ({ all: async () => ({ results: [] }) }) };
+    app.get('/x', requireFeature('promotions'), c => c.text('ok'));
+    app.get('/y', requireFeature('analytics'), c => c.text('ok'));
+    const x = await app.request('/x', {}, { DB: db });
+    expect(x.status).toBe(404);
+    expect(((await x.json()) as { error: { code: string } }).error.code).toBe('FEATURE_DISABLED');
+    expect((await app.request('/y', {}, { DB: db })).status).toBe(200);
+  });
+});
