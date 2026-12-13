@@ -97,7 +97,7 @@ export async function checkOrderLimits(env: OrderLimitEnv, ip: string, phone: st
     const binding = scope === 'phone' ? env.ORDER_PHONE_LIMITER : env.ORDER_IP_LIMITER;
     if (!binding) continue;
     // A binding outage must never block checkout: on error the memory layer remains the guard.
-    const passed = await binding.limit({ key: keys[scope] }).then(r => r.success, () => true);
+    const passed = await binding.limit({ key: keys[scope] }).then(r => r.success, (error: unknown) => { console.warn(JSON.stringify({ event: 'ratelimit_binding_error', scope, error: String(error).slice(0, 200) })); return true; });
     if (!passed) { release(); return { ok: false, scope, retryAfter: 60 }; }
   }
   return { ok: true, release };

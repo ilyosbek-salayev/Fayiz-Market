@@ -51,7 +51,7 @@ in the dashboard (Workers & Pages → fayz-market-api → Metrics). Earlier stag
 | D1 rows read 24 h (both DBs) | 3 788 of 5 M | `node scripts/ops/cf-usage.mjs` |
 | D1 rows written 24 h | 0 of 100 k | same |
 | R2 storage | 7.23 MB of 10 GB (9 objects) | same |
-| Workers Rate Limiting binding | accepted on this account (staging + production deploy) | `ratelimits` in wrangler configs; no D1, no charge listed in the docs |
+| Workers Rate Limiting binding | accepted by deploy on this account, **enforcement not observed**: 53 attempts on one key within ~2 min on staging (limit 10/60) all passed, no binding error logged | `ratelimits` in wrangler configs; kept as a harmless second layer; effective guard = in-isolate layer (`order-abuse-verify.mjs` 15/15 locally). Re-test later (CF-008) |
 | Worker requests/day, DO usage | not readable from the CLI token | dashboard (CF-007) |
 
 Warning thresholds in `scripts/ops/free-limits.mjs`: WARN ≥ 70 %, CRITICAL ≥ 90 % (exit codes 1/2).

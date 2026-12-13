@@ -54,7 +54,8 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 | Route registration order, old vs new `index.ts` (136 routes, temporary vitest check) | PASS |
 | Builds: admin, customer, PWA; desktop `electron-builder --mac dir` with 26.18.1 | PASS |
 | Production gate dry-run (`wrangler deploy --dry-run`, root config) | PASS (bindings unchanged + 2 rate limiters) |
-| Staging deploy + smoke (`scripts/deploy/staging.mjs`) | PASS 5/5 (see PHASE_02_REPORT for the final run) |
+| Staging deploy + smoke (`scripts/deploy/staging.mjs`, commit `4d622cd`) | PASS 5/5 |
+| Staging rate-limit binding (out-of-stock attempts, no orders created) | NOT CONFIRMED — 53 attempts passed the binding layer (CF-008) |
 | `npm audit --omit=dev` | 0 vulnerabilities |
 
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI

@@ -49,3 +49,4 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | DEP-002 | Tooling | npm 11 `allowScripts`: workerd/esbuild/electron-winstaller install scripts are skipped locally (things still work); decide an allow-list | repo | P3 | S | 14 | documented allow-list; `npm ci` clean | OPEN |
 | SEC-013 | Security | Login/OTP limiters without D1 writes (same pattern as abuse.ts) | api | P2 | S | 13 | no D1 write for rejected logins | OPEN |
 | CF-007 | Cloudflare | Worker requests/day and DO usage are dashboard-only (no Analytics scope in the CLI token) | ops | P3 | S | 14 | owner adds a read-only Analytics token or keeps manual check | OPEN |
+| CF-008 | Cloudflare | Rate Limiting binding did not reject on staging (53 calls/key/2 min, limit 10/60); find out why (plan, location spread, warm-up) or replace with a Durable Object counter for a global limit | api | P2 | S | 14 | staging test shows 429 from the binding layer | OPEN |
