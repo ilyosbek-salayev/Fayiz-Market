@@ -58,6 +58,7 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 | Load test 2 500–10 000 users | NOT TESTED (shared daily quota); 1 000 users PASS on staging (docs/PERFORMANCE_REPORT.md) | paid plan or separate account |
 | Personal data (OʻRQ-1125, new Art. 27¹) | localization not required for Fayz data categories in our reading; cross-border condition to confirm | lawyer (docs/LEGAL_DATA_PROTECTION.md) |
 | Build-tool dependency advisories | runtime 0; tooling 12 (0 critical) after Phase 02 upgrades — all in electron-builder 26 | electron-builder 27 stable (DEP-001) |
-| V2.0 program | Phase 01 closed (pushed `9b1882f`); Phase 02 core architecture 2026-12-13 — docs/v2/PHASE_02_REPORT.md | owner accepts Phase 02 before Phase 03 |
+| V2.0 program | Phases 01–03 done 2026-12-13; Phase 03 Customer Experience 2.0 live (`8712894`) — docs/v2/PHASE_03_REPORT.md | owner accepts Phase 03 before Phase 04 |
+| Customer APK 15 (Phase 03 UI) | built + signed (same certificate), AAB built; **not distributed** | owner: share the APK / Play internal test |
 | GitHub default branch | still `feat/v1-complete` (agent could not change repository settings) | owner: GitHub → Settings → General → Default branch → `main`; then delete `feat/v1-complete` |
 | Android sideload signing key (`~/.android/debug.keystore`) | backed up 2026-12-13 to `~/FayzMarket-Private/signing/android-sideload-debug.keystore`, certificate 93f0f845…89851 verified against both APKs | off-machine copy (OPS-002) |

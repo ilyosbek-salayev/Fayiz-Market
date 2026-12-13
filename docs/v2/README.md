@@ -28,5 +28,7 @@ approves a change ([PRODUCTION_RULES.md §1](../PRODUCTION_RULES.md)). The bindi
 | [SECURITY_FOUNDATIONS.md](SECURITY_FOUNDATIONS.md) | Recovery, 2FA, sessions, RBAC, audit design (Phase 13 basis) |
 | [PHASE_02_REPORT.md](PHASE_02_REPORT.md) | Phase 02 result (Uzbek) |
 | [PHASE_03_PREPARATION.md](PHASE_03_PREPARATION.md) | Requirements for Phase 03 |
+| [PHASE_03_REPORT.md](PHASE_03_REPORT.md) | Phase 03 result (Uzbek) |
+| [PHASE_04_PREPARATION.md](PHASE_04_PREPARATION.md) | Requirements for Phase 04 |
 
 Project-local agent skills: `.claude/skills/fayz-*/SKILL.md` (load only the ones a task needs).

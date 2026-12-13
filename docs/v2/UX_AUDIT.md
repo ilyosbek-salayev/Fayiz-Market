@@ -49,3 +49,10 @@ Back navigation is handled by `packages/ui/src/back.ts` (Android back) — keep 
 skeletons exist for catalogue; extend to admin lists. Animations: keep short (≤ 200 ms) and respect
 `prefers-reduced-motion`. Light/dark: admin both, customer yellow/black — every new component must be checked in
 both. All UX items are in [IMPROVEMENT_BACKLOG.md](IMPROVEMENT_BACKLOG.md); Phase 01 changed no UI.
+
+## Phase 03 result (2026-12-13)
+
+Same 87-screen audit before/after: text < 11 px 56 → 0; tap targets < 40 px 50 → 15; strict 48 px audit
+(`AUDIT_TAP=48 AUDIT_RAILS_OK=1`) 158 → 29 findings, the rest being a screen-reader-only label, an off-screen carousel
+slide and the required map attribution links (CX-004). UX-C01–C06, C09 done; C07, C08, C11 partial — statuses in
+[IMPROVEMENT_BACKLOG.md](IMPROVEMENT_BACKLOG.md). Screens before/after: [evidence/phase03/](evidence/phase03/).

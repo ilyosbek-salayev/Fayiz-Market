@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-13 (evening) — V2.0 Phase 03 Customer Experience 2.0
+
+| Check | Result | How |
+|---|---|---|
+| Unit + API + integration | PASS 128 + 434 + 38 | vitest, scripts/v1/*, integration.mjs |
+| Customer v2 UI (152 screens, uz/ru, light/dark, 320–820 px) | PASS 39/39 | `scripts/ui-qa/customer-v2-ui.mjs` |
+| Other UI suites | 332/336 — 4 FAIL pre-existing (same on 7365eac) | ui-qa suites |
+| Customer APK 14 → 15 update, release check | PASS 8/8, 11/11 EMULATOR | upgrade15-check, release-apk-check |
+| Production | PASS 16/16, CI success | `8712894`, deployment 4f0cc114 |
+| NOT verified | — | real Samsung/iPhone, Play internal test, FCM on device |
+
 ## 2026-12-13 (later) — V2.0 Phase 02 core architecture
 
 | Check | Result | How |

@@ -3,6 +3,14 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-13 (evening) — V2.0 Phase 03: Customer Experience 2.0 (customer APK 15)
+
+- Customer app in Uzbek and Russian; 48 px controls; sort/filter sheets, active filters, search history and
+  suggestions, favourites, photo zoom, quantity picker, cart undo, offline catalogue and offline order guard, order
+  detail with timeline, repeat order, notice history, support entry. Fewer API calls (search/sort/category 4 → 1).
+- API (additive): `/products` `minPrice`/`maxPrice`/`inStock`; order items `slug`.
+- Customer APK versionCode 15 + signed AAB; admin APK unchanged (14).
+
 ## 2026-12-13 (later) — V2.0 Phase 02: core architecture (backend only, 1.2.4)
 
 - Checkout abuse protection (`apps/api/src/abuse.ts`): 5 new orders/min per phone, 30/min per IP, Workers Rate

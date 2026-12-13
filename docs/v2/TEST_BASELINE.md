@@ -60,3 +60,23 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
+
+## Phase 03 regression (2026-12-13, commit `8712894`)
+
+Logs: `artifacts/reports/phase03/final/`; evidence: [evidence/phase03/](evidence/phase03/).
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit (21 files, incl. i18n + prefs) | PASS · 128/128 |
+| API suites (v124, storefront, real-device-fixes, about, analytics, webpush, order-abuse, phase02) | 434/434 |
+| Integration | 38/38 |
+| `customer-v2-ui` (functional + 152-screen matrix 320–820 px, light/dark, uz/ru) | 39/39 |
+| customer-pwa 11, admin-pwa 15, pickup 4, analytics 14, v124 22, about 13, regress 43 | all PASS |
+| real-device-fixes-ui | 99/100 — the 1 FAIL is identical on `7365eac` (expects a text removed before Phase 03) |
+| v1-storefront-ui | 72/75 — the 3 FAIL are identical on `7365eac` (pre-existing) |
+| Emulator: customer update 14 → 15 | 8/8 EMULATOR |
+| Emulator: release APK check | 11/11 EMULATOR |
+| Production read-only / staging smoke | 16/16 · 5/5 |
+
+**Totals:** 976 run · 972 passed · 4 failed (pre-existing, reproduced on the previous commit). NOT TESTED: real
+devices, Google Play internal track, FCM receipt.
