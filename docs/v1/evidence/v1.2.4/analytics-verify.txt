@@ -1,5 +1,5 @@
 Fayz Market 1.2.4 — Business Analytics. Isolated local Worker.
-2026-12-10T09:24:32.710Z
+2026-12-13T09:10:21.084Z
 PASS no data yet: collecting=false, zero counts, conversion/duration null (no fake numbers)
 PASS today = 24 hourly buckets, Asia/Tashkent
 PASS anonymous → 401

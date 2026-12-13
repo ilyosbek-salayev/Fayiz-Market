@@ -3,6 +3,12 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-13 — V2.0 program, Phase 01 audit (docs only)
+
+- New `docs/v2/` (baseline, architecture status, feature inventory, database, Cloudflare Free audit, security, UX,
+  tests, backlog, Phase 02 preparation) and project-local skills `.claude/skills/fayz-*`. No code, schema or
+  production change; production D1 snapshot + restore rehearsal kept outside the repository.
+
 ## 2026-12-10 (later) — release fixes (1.2.4)
 
 - Android Customer and Admin **versionCode 14** (versionName 1.2.4); Customer AAB re-signed with the existing upload key.

@@ -1,6 +1,6 @@
 # Project state
 
-Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 19:30).
+Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 audit — [docs/v2/PHASE_01_REPORT.md](v2/PHASE_01_REPORT.md)).
 
 ## Live
 
@@ -57,4 +57,6 @@ Update only the lines that change. Last verified: **2026-12-07** (Asia/Tashkent 
 | Move to the client's Cloudflare account / custom domain | prepared + rehearsed (docs/CLIENT_MIGRATION.md), not executed | client access + owner go-ahead |
 | Load test 2 500–10 000 users | NOT TESTED (shared daily quota); 1 000 users PASS on staging (docs/PERFORMANCE_REPORT.md) | paid plan or separate account |
 | Personal data (OʻRQ-1125, new Art. 27¹) | localization not required for Fayz data categories in our reading; cross-border condition to confirm | lawyer (docs/LEGAL_DATA_PROTECTION.md) |
-| Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling upgrade pending | next maintenance |
+| Build-tool dependency advisories (electron-builder, wrangler/miniflare) | runtime deps 0 vulnerabilities; tooling: 16 advisories (1 critical) on 2026-12-13 | V2.0 Phase 02 (SEC-004) |
+| V2.0 program | Phase 01 audit done 2026-12-13 (PARTIAL: device/owner items blocked); backlog docs/v2/IMPROVEMENT_BACKLOG.md | owner accepts Phase 01 before Phase 02 |
+| Android sideload signing key (`~/.android/debug.keystore`) | no backup found in `~/FayzMarket-Private/signing` (SEC-001) | owner: approve a private backup |

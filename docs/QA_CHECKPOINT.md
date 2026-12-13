@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-13 — V2.0 Phase 01 audit (no code change, no deploy)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck + unit | PASS 101/101 | `npm run typecheck`, `npx vitest run` |
+| API suites (isolated local Workers) | PASS 400/400 | v124 31, storefront 154, real-device-fixes 85, about 26, analytics 82, webpush 22 |
+| Integration | PASS 38/38 | `scripts/integration.mjs` on local `wrangler dev` |
+| Production read-only | PASS 16/16 | `verify-production.mjs` (owner-login group skipped) |
+| D1 backup + restore rehearsal | PASS 6/6 | `export-source.sh` → `~/FayzMarket-Private/migration/20261213-090824`, `rehearse-import.mjs` |
+| NOT verified | — | UI/emulator suites (UI unchanged), real devices, load test, Payme/SMS — docs/v2/TEST_BASELINE.md |
+
 ## 2026-12-10 (later) — versionCode 14 release
 
 | Check | Result | How |

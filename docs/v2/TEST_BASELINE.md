@@ -1,0 +1,40 @@
+# Test baseline — Phase 01 (2026-12-13, commit `425a186`)
+
+All data-changing tests ran against **isolated local Workers with fresh D1 databases**; production was only read.
+Logs: `artifacts/reports/phase01/` (git-ignored). Commands: [CODE_ROADMAP.md "Tests"](../CODE_ROADMAP.md#tests).
+
+| Suite | Command | Result |
+|---|---|---|
+| Typecheck (api, admin, customer) | `npm run typecheck` | PASS |
+| Unit (16 files) | `npx vitest run` | **101/101 PASS** |
+| API 1.2.4 (realtime, badge, push mock, payments) | `node scripts/v1/v124-verify.mjs` | 31/31 PASS |
+| Storefront / providers | `node scripts/v1/storefront-verify.mjs` | 154/154 PASS |
+| Real-device fixes API | `node scripts/v1/real-device-fixes-verify.mjs` | 85/85 PASS |
+| About us | `node scripts/v1/about-verify.mjs` | 26/26 PASS |
+| Analytics + account deletion + legal | `node scripts/v1/analytics-verify.mjs` | 82/82 PASS |
+| Web Push (mock push service) | `node scripts/v1/webpush-verify.mjs` | 22/22 PASS |
+| Integration (CI suite, local `wrangler dev`) | `node scripts/integration.mjs` | 38/38 PASS |
+| Production read-only | `node scripts/deploy/verify-production.mjs` | 16/16 PASS (owner-login checks SKIPPED: no QA credentials) |
+| Backup restore rehearsal | `node scripts/migrate/rehearse-import.mjs` | 6/6 PASS |
+| Build admin / customer / PWA | `npm run build:admin`, `build:customer`, `node scripts/build-pwa.mjs` | PASS |
+| Android APK build | CI `npm run build:apks` on `425a186` | PASS (GitHub Actions, not re-run locally) |
+
+**Totals (checks executed this phase):** 561 run · 561 passed · 0 failed · 1 skipped group (owner-login checks in
+verify-production).
+
+## Not run / blocked
+
+| Test | Status | Why |
+|---|---|---|
+| Browser UI suites (`scripts/ui-qa/*`) and the 176-screen audit | NOT RUN this phase | UI unchanged since the 2026-12-10 run; re-run in Phase 03/04 |
+| Android emulator regression (`scripts/android-qa/qa.sh`) | NOT RUN | no native change; heavy runtime |
+| Real Android device (Samsung A17), FCM receipt | BLOCKED | needs the owner's phone |
+| iPhone PWAs on a real iPhone | BLOCKED | needs the owner's iPhone |
+| iOS IPA / TestFlight | BLOCKED | no Apple Developer team |
+| Windows / macOS runtime | NOT RUN | owner machines |
+| Load test (staging) | NOT RUN | shares the production account's daily quota (CF-001) |
+| Payme / Click against provider sandbox | BLOCKED | merchant credentials not configured |
+| SMS / email OTP with real providers | BLOCKED | providers not configured |
+
+No test was modified to make it pass. Side effect: the API suites refresh timestamps in
+`docs/v1/evidence/**/*verify.txt` (committed as fresh evidence).
