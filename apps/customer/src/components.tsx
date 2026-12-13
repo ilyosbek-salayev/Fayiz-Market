@@ -1,40 +1,43 @@
 // Presentational building blocks for the customer app. No API calls or business rules live here.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { money } from '@fayz/shared';
+import { formatMoney as money } from '../../../packages/ui/src/i18n';
 import type { Product } from '@fayz/shared';
 import { Icon, type IconName } from '../../../packages/ui/src/Icon';
 import { useBackClose } from '../../../packages/ui/src/back';
+import { t } from '../../../packages/ui/src/i18n';
+import { FavButton } from './ux';
 
 export function ProductImage({ src, alt = '', fit = 'cover' }: { src?: string; alt?: string; fit?: 'cover' | 'contain' }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { setFailed(false); setLoaded(false); }, [src]);
-  if (!src || failed) return <div className="img-placeholder" role="img" aria-label={alt ? `${alt}: rasm mavjud emas` : 'Rasm mavjud emas'}><Icon name="bag" size={30} stroke={1.5} /></div>;
+  if (!src || failed) return <div className="img-placeholder" role="img" aria-label={alt ? t('{0}: rasm mavjud emas', alt) : t('Rasm mavjud emas')}><Icon name="bag" size={30} stroke={1.5} /></div>;
   return <img className={`img-${fit}${loaded ? ' is-loaded' : ''}`} src={src} alt={alt} loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />;
 }
 
 export function StockLabel({ stock }: { stock: number }) {
-  if (!stock) return <span className="stock stock-out">Sotuvda yoʻq</span>;
-  return <span className="stock">{stock} dona mavjud</span>;
+  if (!stock) return <span className="stock stock-out">{t('Sotuvda yoʻq')}</span>;
+  return <span className="stock">{t('{0} dona mavjud', stock)}</span>;
 }
 
-export function ProductCard({ product, inCart, onOpen, onAdd, rail }: { product: Product; inCart: number; onOpen: () => void; onAdd: () => void; rail?: boolean }) {
+export function ProductCard({ product, inCart, onOpen, onAdd, rail, fav, onFav }: { product: Product; inCart: number; onOpen: () => void; onAdd: () => void; rail?: boolean; fav?: boolean; onFav?: () => void }) {
   const soldOut = !product.stock;
   const multiPrice = !!product.variantCount && !!product.priceTo && product.priceTo !== product.priceFrom;
   const sale = !!product.comparePrice && product.comparePrice > product.price;
   return <article className={`pcard${rail ? ' pcard-rail' : ''}${soldOut ? ' is-out' : ''}`}>
     <div className="pcard-media">
       <button className="pcard-media-hit" onClick={onOpen} tabIndex={-1} aria-hidden="true"><ProductImage src={product.images[0]} /></button>
-      {soldOut && <span className="pcard-flag">Sotuvda yoʻq</span>}
-      <button className={`pcard-add${inCart ? ' has-count' : ''}`} onClick={onAdd} disabled={soldOut || inCart >= product.stock} aria-label={`${product.name} — savatga qoʻshish${inCart ? ` (savatda ${inCart})` : ''}`}>
+      {soldOut && <span className="pcard-flag">{t('Sotuvda yoʻq')}</span>}
+      {onFav && <FavButton on={!!fav} onToggle={onFav} className="pcard-fav" />}
+      <button className={`pcard-add${inCart ? ' has-count' : ''}`} onClick={onAdd} disabled={soldOut || inCart >= product.stock} aria-label={t('{0} — savatga qoʻshish{1}', product.name, inCart ? t(' (savatda {0})', inCart) : '')}>
         {inCart > 0 ? <span className="num">{inCart}</span> : <Icon name="plus" size={18} stroke={2.2} />}
       </button>
     </div>
-    <button className="pcard-hit" onClick={onOpen} aria-label={`${product.name}, ${money(product.price)}${multiPrice ? ' dan' : ''}`}>
+    <button className="pcard-hit" onClick={onOpen} aria-label={`${product.name}, ${money(product.price)}${multiPrice ? ' ' + t('dan') : ''}`}>
       <span className="pcard-cat">{product.categoryName}</span>
       <span className="pcard-name">{product.name}</span>
-      <span className="pcard-foot"><span className="price num">{money(product.price)}{multiPrice && <small> dan</small>}{!multiPrice && sale && <s className="old-price"> {money(product.comparePrice!)}</s>}</span>{!soldOut && <StockLabel stock={product.stock} />}</span>
-      {product.variantCount ? <span className="pcard-variants">{product.variantCount} ta variant</span> : null}
+      <span className="pcard-foot"><span className="price num">{money(product.price)}{multiPrice && <small> {" "}{t('dan')}</small>}{!multiPrice && sale && <s className="old-price"> {money(product.comparePrice!)}</s>}</span>{!soldOut && <StockLabel stock={product.stock} />}</span>
+      {product.variantCount ? <span className="pcard-variants">{t('{0} ta variant', product.variantCount)}</span> : null}
     </button>
   </article>;
 }
@@ -75,7 +78,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   return <div className="sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closeRef.current(); }}>
     <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
       <div className="sheet-grip" aria-hidden="true" />
-      <div className="sheet-head"><h2 className="t-h1">{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Yopish"><Icon name="close" /></button></div>
+      <div className="sheet-head"><h2 className="t-h1">{title}</h2><button className="icon-btn" onClick={onClose} aria-label={t('Yopish')}><Icon name="close" /></button></div>
       <div className="sheet-body">{children}</div>
       {footer && <div className="sheet-foot">{footer}</div>}
     </div>

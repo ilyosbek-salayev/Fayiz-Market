@@ -14,7 +14,7 @@ import path from 'node:path';
 const ROOT = process.cwd(), WPORT = 8892, UPORT = 8891, API = `http://127.0.0.1:${WPORT}`, UI = `http://127.0.0.1:${UPORT}`;
 const PWA = path.join(ROOT, 'build/pwa'), ONLY = process.env.AUDIT_ONLY || '';
 if (!existsSync(path.join(PWA, 'app/index.html'))) throw new Error('run node scripts/build-pwa.mjs first');
-const out = path.join(ROOT, 'docs/v1/evidence/v1.2.4/ui-audit'); mkdirSync(out, { recursive: true });
+const out = process.env.AUDIT_OUT ? path.resolve(process.env.AUDIT_OUT) : path.join(ROOT, 'docs/v1/evidence/v1.2.4/ui-audit'); mkdirSync(out, { recursive: true });
 const mime = f => f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : f.endsWith('.woff2') ? 'font/woff2' : f.endsWith('.webmanifest') ? 'application/manifest+json' : f.endsWith('.svg') ? 'image/svg+xml' : 'text/html; charset=utf-8';
 const ui = createServer(async (req, res) => {
   const p = new URL(req.url, UI).pathname;
@@ -34,7 +34,7 @@ const call = async (p, method = 'GET', body, token, headers = {}) => { const r =
 
 const findings = [], shots = [];
 let browser;
-const metrics = page => page.evaluate(() => {
+const metrics = page => page.evaluate((TAP, RAILS_OK) => {
   const vw = innerWidth, issues = [];
   if (document.documentElement.scrollWidth > vw + 1) {
     const wide = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.right > vw + 2 && ![...e.parentElement?.closest('*') ? [] : []].length && getComputedStyle(e.parentElement || e).overflowX === 'visible'; }).slice(0, 4).map(e => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}(r${Math.round(e.getBoundingClientRect().right)})`);
@@ -47,10 +47,11 @@ const metrics = page => page.evaluate(() => {
     if (!visible(el) || el.closest('[aria-hidden=true]') || el.tabIndex === -1) continue;
     const r = el.getBoundingClientRect();
     if (el.type === 'checkbox' && el.closest('label')) continue;
-    if (r.height < 40 && r.width < 40 || r.height < 32) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
-    if (r.right > vw + 1) issues.push(`cut at right edge: ${name(el)}`);
+    if (r.height < TAP && r.width < TAP || r.height < TAP - 8) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    // AUDIT_RAILS_OK=1: items of a horizontally scrolling rail are reachable by swiping, not «cut».
+    if (r.right > vw + 1 && !(RAILS_OK && el.closest('.rail'))) issues.push(`cut at right edge: ${name(el)}`);
   }
-  if (small.length) issues.push(`tap target < 40 px: ${[...new Set(small)].slice(0, 6).join('; ')}${small.length > 6 ? ` (+${small.length - 6})` : ''}`);
+  if (small.length) issues.push(`tap target < ${TAP} px: ${[...new Set(small)].slice(0, 6).join('; ')}${small.length > 6 ? ` (+${small.length - 6})` : ''}`);
   const tiny = new Set(); const clipped = new Set();
   for (const el of document.querySelectorAll('body *')) {
     if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
@@ -62,7 +63,7 @@ const metrics = page => page.evaluate(() => {
   if (tiny.size) issues.push(`text < 11 px: ${[...tiny].slice(0, 4).join('; ')}`);
   if (clipped.size) issues.push(`text clipped without ellipsis: ${[...clipped].slice(0, 4).join('; ')}`);
   return issues;
-});
+}, Number(process.env.AUDIT_TAP) || 40, process.env.AUDIT_RAILS_OK === '1');
 async function shot(page, group, name) {
   if (ONLY && !group.includes(ONLY)) return;
   await pause(450);

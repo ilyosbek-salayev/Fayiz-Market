@@ -16,7 +16,8 @@ const ctxOf = (c: { executionCtx: unknown }) => { try { return c.executionCtx as
 export const LIVE_SECONDS = 120;
 
 export const getDelivery = (db: D1Database, orderId: number) => db.prepare('SELECT d.*,a.name AS courier_name,a.phone AS courier_phone FROM deliveries d JOIN admins a ON a.id=d.courier_id WHERE d.order_id=?').bind(orderId).first<DeliveryRow>();
-const items = (db: D1Database, orderId: number) => db.prepare('SELECT product_id AS productId,variant_id AS variantId,variant_label AS variant,name,price,quantity FROM order_items WHERE order_id=?').bind(orderId).all<{ productId: number; name: string; price: number; quantity: number }>().then(r => r.results);
+// `slug` (V2.0 Phase 03, additive) lets the app repeat an order; null when the product was deleted.
+const items = (db: D1Database, orderId: number) => db.prepare('SELECT oi.product_id AS productId,oi.variant_id AS variantId,oi.variant_label AS variant,oi.name,oi.price,oi.quantity,p.slug AS slug FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? ORDER BY oi.id').bind(orderId).all<{ productId: number; name: string; price: number; quantity: number }>().then(r => r.results);
 const storeLocation = async (db: D1Database) => {
   const rows = (await db.prepare("SELECT key,value FROM settings WHERE key IN ('store_lat','store_lng','store_address')").all<{ key: string; value: string }>()).results;
   const s = Object.fromEntries(rows.map(r => [r.key, r.value]));

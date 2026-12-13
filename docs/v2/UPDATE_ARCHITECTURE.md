@@ -21,6 +21,13 @@ planning.
 
 Rules: `versionName` stays 1.2.4, `versionCode` +1 per distributed Android build, same signing certificate.
 
+## Phase 03 release (2026-12-13)
+
+Customer APK **versionCode 15** (versionName 1.2.4, same certificate `93f0f845…`) carries the Customer Experience
+2.0 UI. Installed customer APKs (≤ 14) keep the old interface until the user installs 15 (sideload link or, after
+listing, Google Play); the iPhone Customer PWA gets it from the Worker deploy. The API additions (`/products`
+filters, `items[].slug`) are additive: old apps ignore them. Admin APK stays versionCode 14 (unchanged app).
+
 ## Consequences for V2.0 planning
 
 1. UI-heavy phases (03, 04, 05, 07) need a native release train for Android users; plan one APK per phase, not per

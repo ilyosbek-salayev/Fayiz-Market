@@ -1,0 +1,39 @@
+{
+ "label": "after",
+ "at": "2026-12-13T11:26:43.035Z",
+ "median": {
+  "firstCard": 2922,
+  "startupCalls": 6,
+  "startupKB": 502,
+  "searchCalls": 1,
+  "sortCalls": 1,
+  "categoryCalls": 1,
+  "mainJsKB": 379
+ },
+ "runs": [
+  {
+   "firstCard": 2924,
+   "startupCalls": 6,
+   "startupKB": 502,
+   "searchCalls": 1,
+   "sortCalls": 1,
+   "categoryCalls": 1
+  },
+  {
+   "firstCard": 2904,
+   "startupCalls": 6,
+   "startupKB": 502,
+   "searchCalls": 1,
+   "sortCalls": 1,
+   "categoryCalls": 1
+  },
+  {
+   "firstCard": 2922,
+   "startupCalls": 6,
+   "startupKB": 502,
+   "searchCalls": 1,
+   "sortCalls": 1,
+   "categoryCalls": 1
+  }
+ ]
+}

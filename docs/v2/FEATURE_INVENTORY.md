@@ -27,6 +27,15 @@ encrypted secrets; health endpoint with build identity; gated deploy with migrat
 | Desktop apps | unsigned, no auto-update | REL-002 |
 | Rate limiting | D1-backed counters (each hit = 1 write) | CF-003 |
 
+## Phase 03 additions (2026-12-13)
+
+Customer app: uz/ru language, sort/filter sheets (price range, in stock), active-filter chips, search history and
+local suggestions, infinite loading, scroll restoration, favourites, photo viewer with zoom, quantity picker, cart
+undo, offline catalogue cache + offline order guard, saved-address chips in checkout, order detail with status
+timeline, repeat order, active-order card on home, device notice history, support call entry, 48 px controls.
+Not done on purpose: subcategories (schema, CX-001), popular-by-sales (CX-002), live ETA (Phase 07), promotions
+(Phase 08; UI slot only, disabled).
+
 ## C. Partially implemented
 
 Customer accounts (OTP/Telegram need providers; 0 customers so far); Payme/Click (not enabled, never run

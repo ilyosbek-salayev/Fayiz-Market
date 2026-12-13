@@ -43,10 +43,12 @@ const api = async (p, init) => (await fetch(API + p, init)).json();
   const cat = await page.$$eval('.grid .pcard-cat', e => e.map(x => x.textContent));
   check(cat.length > 0 && cat.every(c => c === 'Sumkalar'), 'category chip filters', cat.join(','));
   await click(page, 'Barchasi', '.chips button'); await pause(900);
-  await setValue(page, '.sort-select select', 'price_asc'); await pause(900);
+  // V2.0 Phase 03: sorting moved from a 19 px <select> to a 48 px button + sheet.
+  const sortBy = async label => { await page.evaluate(() => document.querySelector('.cat-tool-btns .tool-btn').click()); await pause(400); await click(page, label, '.sheet [role=radio]'); await pause(900); };
+  await sortBy('Arzonroq');
   const prices = await page.$$eval('.grid .price', e => e.map(x => Number(x.textContent.replace(/\D/g, ''))));
   check(prices.every((p, i) => !i || prices[i - 1] <= p), 'sort price ascending', prices.join(' ≤ '));
-  await setValue(page, '.sort-select select', 'newest'); await pause(900);
+  await sortBy('Yangi');
   // product detail + add to cart
   await click(page, 'QA: Klassik', '.pcard-hit'); await pause(400);
   check((await text(page)).includes('Tavsif'), 'product detail opens');

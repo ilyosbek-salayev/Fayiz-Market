@@ -7,10 +7,11 @@ import markLight from './brand/mark-light.webp';
 import markDark from './brand/mark-dark.webp';
 import logoLight from './brand/logo-light.webp';
 import logoDark from './brand/logo-dark.webp';
+import { t } from './i18n';
 
 export type Brand = { name: string; tagline: string; logoLight: string; logoDark: string };
 export const BUILT_IN = { markLight, markDark, logoLight, logoDark };
-export const DEFAULT_BRAND: Brand = { name: 'Fayz Market', tagline: 'Aksessuarlar doʻkoni', logoLight: '', logoDark: '' };
+export const DEFAULT_BRAND: Brand = { name: t('Fayz Market'), tagline: t('Aksessuarlar doʻkoni'), logoLight: '', logoDark: '' };
 
 const CACHE_KEY = 'fayz_brand_v1';
 type Cached = Brand & { files?: Record<string, string> }; // url → data: URI of a replaced logo
@@ -71,7 +72,7 @@ export function BrandMark({ size = 36, brand, dark, className = '' }: { size?: n
 }
 
 /** Full lockup (symbol + "FAYZ MARKET") from the approved artwork — login and lock screens. */
-export function BrandLogo({ width = 180, dark, label = 'Fayz Market' }: { width?: number; dark?: boolean; label?: string }) {
+export function BrandLogo({ width = 180, dark, label = t('Fayz Market') }: { width?: number; dark?: boolean; label?: string }) {
   const isDark = dark ?? isDarkTheme();
   return <img className="brand-logo" src={isDark ? logoDark : logoLight} width={width} height={Math.round(width * 1.25)} alt={label} draggable={false} style={{ width, height: 'auto' }} />;
 }

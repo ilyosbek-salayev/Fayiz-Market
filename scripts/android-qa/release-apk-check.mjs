@@ -10,7 +10,8 @@ import { adb, findNode, launch, pause, screenshot, setApiUrl, sh, versionOf, req
 requireEmulator(import.meta.url.split('/').pop());
 
 const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
-const CODE = Number(readFileSync('apps/android/customer/build.gradle', 'utf8').match(/versionCode\s+(\d+)/)[1]);
+// Each app has its own versionCode (V2.0 Phase 03: customer 15, admin 14).
+const codeOf = app => Number(readFileSync(`apps/android/${app}/build.gradle`, 'utf8').match(/versionCode\s+(\d+)/)[1]);
 const dir = process.argv[2] || `dist/apk/v${VERSION}`;
 const OUT = process.env.SHOTS || 'docs/v1/screenshots/emulator';
 mkdirSync(OUT, { recursive: true });
@@ -27,7 +28,7 @@ try {
     check(before.code > 0, `${pkg}: older build installed${debuggable ? ' (debug, pointed at a test server)' : ''}`, `${before.name} (${before.code})`);
     const out = adb('install', '-r', `${dir}/${file}`);
     const after = versionOf(pkg);
-    check(/Success/.test(out) && after.code === CODE && after.first === before.first, `${pkg}: release ${after.name} installed over it in place (data kept)`, `${out.split('\n').pop()} · ${after.name} (${after.code}) first ${after.first}`);
+    check(/Success/.test(out) && after.code === codeOf(pkg.split('.').pop()) && after.first === before.first, `${pkg}: release ${after.name} installed over it in place (data kept)`, `${out.split('\n').pop()} · ${after.name} (${after.code}) first ${after.first}`);
     check(!/DEBUGGABLE/.test(sh(`dumpsys package ${pkg} | grep -m1 'flags=' || true`)), `${pkg}: release build is not debuggable`);
   }
 

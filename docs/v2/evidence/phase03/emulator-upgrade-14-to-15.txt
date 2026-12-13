@@ -1,0 +1,11 @@
+EMULATOR qa-android16 Android 16 (API 36)
+2026-12-13T12:29:05.705Z
+PASS customer: build 14 installed
+PASS customer: 14 → 15 in place, versionName 1.2.4, first install time kept
+PASS customer: token, cart, saved order, profile and theme kept
+PASS customer: Uzbek stays the default language after the update
+PASS customer: still signed in; Profil shows the new «Til» section
+PASS catalog filter «Faqat sotuvda borlari» works in the Android WebView
+PASS Russian interface in the Android WebView
+PASS font scale 130 %: no sideways scrolling on the home screen
+PASS 8 · FAIL 0

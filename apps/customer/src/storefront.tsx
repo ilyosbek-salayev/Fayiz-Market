@@ -7,6 +7,7 @@ import { MapView, currentPosition, directionsLink, distanceMeters, formatDistanc
 import { openExternal } from '../../../packages/ui/src/native';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { storefrontFromSettings, type Storefront } from '../../../packages/ui/src/storefront';
+import { t } from '../../../packages/ui/src/i18n';
 
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 const STOREFRONT_KEY = 'fayz_storefront_v1';
@@ -56,13 +57,13 @@ export function LocationStrip({ storefront, user, address, locating, onStore, on
   return <div className="loc-strip">
     <button type="button" className="loc-row" onClick={onStore}>
       <span className="loc-ic" aria-hidden="true"><Icon name="store" size={20} /></span>
-      <span className="loc-text"><small>Doʻkon manzili</small><b>{store?.configured ? store.address || store.name : store ? 'Manzil hali kiritilmagan' : 'Yuklanmoqda...'}</b></span>
+      <span className="loc-text"><small>{t('Doʻkon manzili')}</small><b>{store?.configured ? store.address || store.name : store ? t('Manzil hali kiritilmagan') : t('Yuklanmoqda...')}</b></span>
       <Icon name="chevron" size={18} />
     </button>
     <button type="button" className="loc-row" onClick={onUser} aria-busy={locating}>
       <span className="loc-ic loc-ic-user" aria-hidden="true">{locating ? <span className="spinner" /> : <Icon name="target" size={20} />}</span>
-      <span className="loc-text"><small>Sizning joylashuvingiz</small><b className={address || user ? '' : 'loc-action'}>{locating ? 'Aniqlanmoqda...' : address || (user ? user.address || shortCoords(user) : 'Aniqlash')}</b></span>
-      {distance != null && !locating ? <span className="loc-dist num" title="Toʻgʻri chiziq boʻyicha">~{formatDistance(distance)}</span> : <Icon name="chevron" size={18} />}
+      <span className="loc-text"><small>{t('Sizning joylashuvingiz')}</small><b className={address || user ? '' : 'loc-action'}>{locating ? t('Aniqlanmoqda...') : address || (user ? user.address || shortCoords(user) : t('Aniqlash'))}</b></span>
+      {distance != null && !locating ? <span className="loc-dist num" title={t('Toʻgʻri chiziq boʻyicha')}>~{formatDistance(distance)}</span> : <Icon name="chevron" size={18} />}
     </button>
   </div>;
 }
@@ -112,41 +113,41 @@ export function StoreScreen({ api, storefront, user, onUser, mapsKey, onClose }:
   }, []);
   const markers: MapMarker[] = [];
   if (target) markers.push({ ...target, kind: 'store', title: store!.name });
-  if (user) markers.push({ lat: user.lat, lng: user.lng, kind: 'user', title: 'Siz' });
+  if (user) markers.push({ lat: user.lat, lng: user.lng, kind: 'user', title: t('Siz') });
   const straight = target && user ? distanceMeters(user, target) : null;
   const android = !!(window as unknown as { FayzNative?: unknown }).FayzNative;
-  return <div className="store-screen" role="dialog" aria-modal="true" aria-label="Doʻkonga yoʻl">
+  return <div className="store-screen" role="dialog" aria-modal="true" aria-label={t('Doʻkonga yoʻl')}>
     <header className="store-top">
-      <button type="button" className="icon-btn filled" onClick={back} aria-label="Orqaga"><Icon name="back" /></button>
-      <div className="store-top-title"><strong>{store?.name || 'Fayz Market'}</strong><span>{store?.address || 'Doʻkon manzili'}</span></div>
+      <button type="button" className="icon-btn filled" onClick={back} aria-label={t('Orqaga')}><Icon name="back" /></button>
+      <div className="store-top-title"><strong>{store?.name || t('Fayz Market')}</strong><span>{store?.address || t('Doʻkon manzili')}</span></div>
     </header>
     {!target ? <div className="store-empty">
       <div className="empty-icon"><Icon name="store" size={30} stroke={1.6} /></div>
-      <h2 className="t-h2">Doʻkon manzili hali kiritilmagan</h2>
-      <p className="t-body t-muted">Administrator manzilni kiritgach, xarita va yoʻl shu yerda koʻrinadi.</p>
-      {store?.phone && <a className="btn btn-secondary" href={`tel:${store.phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={18} />Doʻkonga qoʻngʻiroq</a>}
+      <h2 className="t-h2">{t('Doʻkon manzili hali kiritilmagan')}</h2>
+      <p className="t-body t-muted">{t('Administrator manzilni kiritgach, xarita va yoʻl shu yerda koʻrinadi.')}</p>
+      {store?.phone && <a className="btn btn-secondary" href={`tel:${store.phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={18} />{t('Doʻkonga qoʻngʻiroq')}</a>}
     </div> : <>
       <div className="store-map"><MapView apiKey={mapsKey} markers={markers} route={route?.coordinates ?? null} fit={markers.length > 1} center={target} className="full" /></div>
       <section className="store-card" aria-live="polite">
         {routeState === 'ready' && route && <div className="route-stats">
-          <div><span className="t-caption">Yoʻl boʻyicha masofa</span><strong className="num">{formatDistance(route.distanceMeters)}</strong></div>
-          <div><span className="t-caption">Taxminan (avtomobilda)</span><strong className="num">{formatDuration(route.durationSeconds)}</strong></div>
+          <div><span className="t-caption">{t('Yoʻl boʻyicha masofa')}</span><strong className="num">{formatDistance(route.distanceMeters)}</strong></div>
+          <div><span className="t-caption">{t('Taxminan (avtomobilda)')}</span><strong className="num">{formatDuration(route.durationSeconds)}</strong></div>
         </div>}
-        {routeState === 'loading' && <p className="t-caption route-note"><span className="spinner" />Marshrut hisoblanmoqda...</p>}
-        {routeState === 'unavailable' && <div className="route-off"><Icon name="navigation" size={18} /><p className="t-caption">Ilova ichida yoʻl chizigʻi doʻkon marshrut xizmatini ulaganidan keyin koʻrinadi (Admin → Integratsiyalar → Marshrut).{straight != null && <> Hozircha toʻgʻri chiziq boʻyicha: <b className="num">~{formatDistance(straight)}</b>.</>} Aniq yoʻlni «Yoʻlga chiqish» tugmasi Google Maps’da ochadi.</p></div>}
-        {routeState === 'error' && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{routeError}. «Yoʻlga chiqish» baribir ishlaydi.</div></div>}
-        {!user && !locating && <p className="t-caption route-note">Joylashuvingizni aniqlasangiz, yoʻl va masofa koʻrsatiladi. Ruxsat bermasangiz ham manzil va navigatsiya ishlaydi.</p>}
+        {routeState === 'loading' && <p className="t-caption route-note"><span className="spinner" />{t('Marshrut hisoblanmoqda...')}</p>}
+        {routeState === 'unavailable' && <div className="route-off"><Icon name="navigation" size={18} /><p className="t-caption">{t('Ilova ichida yoʻl chizigʻi doʻkon marshrut xizmatini ulaganidan keyin koʻrinadi (Admin → Integratsiyalar → Marshrut).')}{straight != null && <> {" "}{t('Hozircha toʻgʻri chiziq boʻyicha:')}{" "}<b className="num">~{formatDistance(straight)}</b>.</>} {" "}{t('Aniq yoʻlni «Yoʻlga chiqish» tugmasi Google Maps’da ochadi.')}</p></div>}
+        {routeState === 'error' && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{routeError}{t('. «Yoʻlga chiqish» baribir ishlaydi.')}</div></div>}
+        {!user && !locating && <p className="t-caption route-note">{t('Joylashuvingizni aniqlasangiz, yoʻl va masofa koʻrsatiladi. Ruxsat bermasangiz ham manzil va navigatsiya ishlaydi.')}</p>}
         {locError && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{locError}</div></div>}
         <div className="store-actions">
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => openExternal(directionsLink(target, user))}><Icon name="navigation" size={20} />Yoʻlga chiqish</button>
-          <button type="button" className="btn btn-secondary btn-lg" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />Aniqlanmoqda...</> : <><Icon name="target" size={20} />{user ? 'Qayta aniqlash' : 'Joylashuvimni aniqlash'}</>}</button>
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => openExternal(directionsLink(target, user))}><Icon name="navigation" size={20} />{t('Yoʻlga chiqish')}</button>
+          <button type="button" className="btn btn-secondary btn-lg" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />{t('Aniqlanmoqda...')}</> : <><Icon name="target" size={20} />{user ? t('Qayta aniqlash') : t('Joylashuvimni aniqlash')}</>}</button>
         </div>
         <div className="store-links">
-          {android && <button type="button" className="link-btn" onClick={() => openExternal(`geo:${target.lat},${target.lng}?q=${target.lat},${target.lng}(${encodeURIComponent(store!.name)})`)}><Icon name="map" size={16} />Boshqa xarita ilovasida</button>}
-          {store?.phone && <a className="link-btn" href={`tel:${store.phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={16} />Qoʻngʻiroq</a>}
-          {user && <button type="button" className="link-btn" onClick={() => onUser(null)}><Icon name="close" size={16} />Joylashuvni unutish</button>}
+          {android && <button type="button" className="link-btn" onClick={() => openExternal(`geo:${target.lat},${target.lng}?q=${target.lat},${target.lng}(${encodeURIComponent(store!.name)})`)}><Icon name="map" size={16} />{t('Boshqa xarita ilovasida')}</button>}
+          {store?.phone && <a className="link-btn" href={`tel:${store.phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={16} />{t('Qoʻngʻiroq')}</a>}
+          {user && <button type="button" className="link-btn" onClick={() => onUser(null)}><Icon name="close" size={16} />{t('Joylashuvni unutish')}</button>}
         </div>
-        {route?.attribution && <p className="t-caption attribution">Marshrut: {route.attribution}</p>}
+        {route?.attribution && <p className="t-caption attribution">{t('Marshrut:')}{" "}{route.attribution}</p>}
       </section>
     </>}
   </div>;

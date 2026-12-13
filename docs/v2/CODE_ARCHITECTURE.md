@@ -44,7 +44,7 @@ native bridge `native.ts`). `apps/mobile` is a dead Expo folder — **DEPRECATED
 | Remote config / feature flags | `storefront.ts` (`features`, `maintenance`, `theme`, `texts`, `about`); registry + guard `features.ts` (Phase 02) | IMPLEMENTED | ETag/304; `/storefront.features` shape unchanged; unfinished V2.0 modules cannot be enabled |
 | Abuse protection | `abuse.ts` (checkout), D1 `rate_limits` (login/OTP) | IMPLEMENTED (checkout), PARTIAL (others still D1) | `order-abuse-verify.mjs` 15/15 |
 | Theme (light/dark) | `packages/ui/tokens.css`, `data-theme` | IMPLEMENTED | admin light/dark, customer yellow/black |
-| Localization | — | PARTIAL | **Uzbek (Latin) only**; Russian NOT IMPLEMENTED |
+| Localization | `packages/ui/src/i18n.ts`, `i18n-ru.ts` | IMPLEMENTED (customer), PARTIAL (admin still Uzbek) | Phase 03: uz/ru, plural forms, Tashkent time; `apps/customer/i18n.test.ts` |
 | Reviews & ratings | `staff.ts` reviews, `product_reviews`, `courier_ratings` | IMPLEMENTED | 4 reviews, 1 courier rating |
 | Payments | `payments.ts` | PARTIAL | cash/terminal/bank transfer ledger live; Payme/Click code present, not enabled, never run against real provider |
 | Analytics | `analytics.ts`, `apps/admin/src/analytics.tsx` | IMPLEMENTED | 83 checks PASS |

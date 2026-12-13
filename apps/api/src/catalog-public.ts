@@ -2,7 +2,7 @@
 // Extracted unchanged from index.ts (V2.0 Phase 02); registration order is kept by index.ts.
 import { Hono } from 'hono';
 import { fail, type Env } from './lib';
-import { productSelect, relatedProducts, rowProduct, withVariants } from './catalog';
+import { productSelect, relatedProducts, rowProduct, withVariants, availableStockSql } from './catalog';
 import { limitFrom, pageFrom } from './http';
 
 export function registerPublicCatalog(app: Hono<Env>) {
@@ -27,6 +27,11 @@ export function registerPublicCatalog(app: Hono<Env>) {
     if (search) { const like = `%${search.replace(/[\\%_]/g, ch => '\\' + ch)}%`; where.push("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')"); values.push(like, like); }
     if (category) { where.push('c.slug=?'); values.push(category); }
     if (featured === '1') where.push('p.featured=1');
+    // V2.0 Phase 03 filters (additive; older apps never send them): price range in soʻm and «in stock only».
+    const minPrice = Number(c.req.query('minPrice')), maxPrice = Number(c.req.query('maxPrice'));
+    if (Number.isSafeInteger(minPrice) && minPrice > 0) { where.push('p.price>=?'); values.push(minPrice); }
+    if (Number.isSafeInteger(maxPrice) && maxPrice > 0) { where.push('p.price<=?'); values.push(maxPrice); }
+    if (c.req.query('inStock') === '1') where.push(`${availableStockSql}>0`);
     const sqlWhere = where.join(' AND ');
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id=p.category_id WHERE ${sqlWhere}`).bind(...values).first<{ total: number }>();
     const rows = await c.env.DB.prepare(`${productSelect} WHERE ${sqlWhere} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...values, limit, (page - 1) * limit).all();

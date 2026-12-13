@@ -1,8 +1,9 @@
+import { t } from './i18n';
 // Customer-facing order stages (combined order + courier status, computed by the API).
 export const stageNames: Record<string, string> = {
-  pending: 'Qabul qilindi', confirmed: 'Tasdiqlandi', assigned: 'Kuryer tayinlandi', courier_accepted: 'Kuryer qabul qildi',
-  picked_up: 'Kuryerda', on_the_way: 'Yoʻlda', arrived: 'Kuryer yetib keldi', delivered_pending_confirmation: 'Tasdiqlang',
-  disputed: 'Koʻrib chiqilmoqda', delivered: 'Yetkazildi', cancelled: 'Bekor qilindi',
+  pending: t('Qabul qilindi'), confirmed: t('Tasdiqlandi'), assigned: t('Kuryer tayinlandi'), courier_accepted: t('Kuryer qabul qildi'),
+  picked_up: t('Kuryerda'), on_the_way: t('Yoʻlda'), arrived: t('Kuryer yetib keldi'), delivered_pending_confirmation: t('Tasdiqlang'),
+  disputed: t('Koʻrib chiqilmoqda'), delivered: t('Yetkazildi'), cancelled: t('Bekor qilindi'),
 };
 export const stageBadge: Record<string, string> = {
   pending: 'new', confirmed: 'confirmed', assigned: 'preparing', courier_accepted: 'preparing', picked_up: 'shipped', on_the_way: 'shipped',
@@ -10,8 +11,8 @@ export const stageBadge: Record<string, string> = {
 };
 /** Ordered steps for the progress timeline. */
 export const stageSteps: [string, string][] = [
-  ['pending', 'Buyurtma qabul qilindi'], ['confirmed', 'Doʻkon tasdiqladi'], ['courier_accepted', 'Kuryer qabul qildi'],
-  ['picked_up', 'Buyurtma kuryerda'], ['on_the_way', 'Yoʻlda'], ['arrived', 'Kuryer yetib keldi'], ['delivered', 'Qabul qilindi'],
+  ['pending', t('Buyurtma qabul qilindi')], ['confirmed', t('Doʻkon tasdiqladi')], ['courier_accepted', t('Kuryer qabul qildi')],
+  ['picked_up', t('Buyurtma kuryerda')], ['on_the_way', t('Yoʻlda')], ['arrived', t('Kuryer yetib keldi')], ['delivered', t('Qabul qilindi')],
 ];
 export function stageIndex(stage: string): number {
   const order = ['pending', 'confirmed', 'assigned', 'courier_accepted', 'picked_up', 'on_the_way', 'arrived', 'delivered_pending_confirmation', 'delivered'];
@@ -20,11 +21,11 @@ export function stageIndex(stage: string): number {
   return [0, 1, 1, 2, 3, 4, 5, 5, 6][Math.max(0, i)];
 }
 export const deliveryNames: Record<string, string> = {
-  assigned: 'Tayinlandi', accepted: 'Qabul qildi', declined: 'Rad etdi', picked_up: 'Olib ketdi', on_the_way: 'Yoʻlda', arrived: 'Yetib keldi',
-  handed_over: 'Topshirdi', confirmed: 'Mijoz tasdiqladi', disputed: 'Eʼtiroz', resolved: 'Admin hal qildi', cancelled: 'Bekor qilindi',
+  assigned: t('Tayinlandi'), accepted: t('Qabul qildi'), declined: t('Rad etdi'), picked_up: t('Olib ketdi'), on_the_way: t('Yoʻlda'), arrived: t('Yetib keldi'),
+  handed_over: t('Topshirdi'), confirmed: t('Mijoz tasdiqladi'), disputed: t('Eʼtiroz'), resolved: t('Admin hal qildi'), cancelled: t('Bekor qilindi'),
 };
 export function agoText(seconds: number): string {
-  if (seconds < 60) return 'hozirgina';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} daqiqa oldin`;
-  return `${Math.floor(seconds / 3600)} soat oldin`;
+  if (seconds < 60) return t('hozirgina');
+  if (seconds < 3600) return t('{0} daqiqa oldin', Math.floor(seconds / 60));
+  return t('{0} soat oldin', Math.floor(seconds / 3600));
 }

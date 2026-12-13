@@ -1,0 +1,40 @@
+PASS GET /products without new params: same shape
+PASS inStock=1 hides the sold-out product
+PASS minPrice/maxPrice filter the price range
+PASS invalid price parameter is ignored (no error)
+PASS tab bar: 5 destinations, each ≥ 48 px tall
+PASS catalog: sort and filter buttons are 48 px
+PASS sort «Arzonroq» orders by price ascending
+PASS filter: price ≥ 100 000 and in stock only (3 of the seeded products)
+PASS active filter count badge and removable chips
+PASS «Hammasini tozalash» resets every filter
+PASS search «soat» finds 2 products
+PASS search history shows the last search
+PASS local suggestions while typing «sum»
+PASS no-result state
+PASS heart marks a favourite
+PASS returning from a product restores the list scroll position
+PASS tapping a photo opens the full-screen viewer
+PASS viewer zoom toggles
+PASS quantity picker adds 2 pieces at once
+PASS cart survives an app restart
+PASS cart −/+ buttons are 48 px
+PASS removing the last piece offers «Qaytarish»
+PASS undo puts the line back
+PASS offline checkout: clear message, no order created
+PASS double tap on «Buyurtmani yuborish» creates exactly one order
+PASS order detail shows the status timeline from real data
+PASS repeat order puts the items back in the cart
+PASS profile: language, favourites, addresses, support, privacy
+PASS favourites list shows the saved product
+PASS offline start shows the cached catalogue with a notice
+PASS Russian: tab bar translated
+PASS Russian: plural «6 товаров» and «сум»
+PASS Russian: orders and Tashkent date in Russian
+PASS Russian: no Uzbek UI words left on the orders screen
+PASS no JavaScript errors during the flows
+PASS no sideways scrolling on 152 screens (320–820 px, light/dark, uz/ru)
+PASS no text smaller than 11 px
+PASS no single-line text clipped without an ellipsis
+PASS no visible control below 44×44 px
+PASS 39 · FAIL 0

@@ -7,6 +7,7 @@ import { Icon } from '../../../packages/ui/src/Icon';
 import { friendlyError } from '../../../packages/ui/src/format';
 import { MapView, currentPosition, distanceMeters, formatCoords, type LatLng } from '../../../packages/ui/src/maps';
 import { Field, Sheet, revealOnFocus } from './components';
+import { t } from '../../../packages/ui/src/i18n';
 
 // `confirmed`: a written-only address the customer confirmed in the picker (1.2.3+). The 1.2.2 build promoted the old
 // profile text automatically and without it; such an entry is not shown as the home «location».
@@ -38,14 +39,14 @@ export function useAddresses(legacyText = '') {
 }
 
 /** What to call an address on screen: its written form, or the map point when only a point was confirmed. */
-export function addressTitle(a: SavedAddress) { return a.text || (hasPoint(a) ? `Xaritada belgilangan nuqta · ${formatCoords(a)}` : 'Manzil'); }
+export function addressTitle(a: SavedAddress) { return a.text || (hasPoint(a) ? t('Xaritada belgilangan nuqta · {0}', formatCoords(a)) : t('Manzil')); }
 export function addressLine(a: SavedAddress) { return a.details ? `${addressTitle(a)} (${a.details})` : addressTitle(a); }
 
 /**
  * The picker sheet. `autoLocate` starts GPS on open (the customer tapped "Joylashuvimni aniqlash").
  * If permission is refused, the map and the written address still work.
  */
-export function AddressSheet({ apiKey, title = 'Manzil', saved, initial, autoLocate, onConfirm, onRemove, onClose, requireText = false }: { apiKey?: string; title?: string; saved: SavedAddress[]; initial: SavedAddress | null; autoLocate?: boolean; onConfirm: (a: SavedAddress) => void; onRemove?: (id: string) => void; onClose: () => void; requireText?: boolean }) {
+export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, autoLocate, onConfirm, onRemove, onClose, requireText = false }: { apiKey?: string; title?: string; saved: SavedAddress[]; initial: SavedAddress | null; autoLocate?: boolean; onConfirm: (a: SavedAddress) => void; onRemove?: (id: string) => void; onClose: () => void; requireText?: boolean }) {
   const [center, setCenter] = useState<LatLng | null>(hasPoint(initial) ? { lat: initial.lat, lng: initial.lng } : null);
   const [point, setPoint] = useState<(LatLng & { accuracy?: number }) | null>(hasPoint(initial) ? { lat: initial.lat, lng: initial.lng, accuracy: initial.accuracy } : null);
   const [source, setSource] = useState<SavedAddress['source']>(initial?.source ?? 'map');
@@ -59,7 +60,7 @@ export function AddressSheet({ apiKey, title = 'Manzil', saved, initial, autoLoc
       // A second tap must not return the same cached (possibly inaccurate) reading.
       const p = await currentPosition(20000, gpsFix.current ? 0 : 30000);
       gpsFix.current = p; setCenter({ lat: p.lat, lng: p.lng }); setPoint(p); setSource('gps');
-    } catch (e) { setError(`${friendlyError(e)} Xaritani surib nuqtani tanlang yoki manzilni yozing.`); }
+    } catch (e) { setError(t('{0} Xaritani surib nuqtani tanlang yoki manzilni yozing.', friendlyError(e))); }
     finally { setLocating(false); }
   }, []);
   useEffect(() => { if (autoLocate) void locate(); }, []);
@@ -79,25 +80,25 @@ export function AddressSheet({ apiKey, title = 'Manzil', saved, initial, autoLoc
   };
   const others = saved.filter(a => a.id !== initial?.id);
   return <Sheet title={title} onClose={onClose} footer={<>
-    <button className="btn btn-primary btn-lg btn-block" disabled={!canConfirm} onClick={confirm}><Icon name="check" size={20} />Shu joyni tasdiqlash</button>
-    {!canConfirm && <p className="t-caption sheet-why">{lowAccuracy ? `GPS aniqligi past (±${point?.accuracy} m). Xaritani surib, pinni aniq joyga qoʻying.` : 'Xaritada nuqtani belgilang yoki manzilni yozing (koʻcha, uy).'}</p>}
-    <button className="btn btn-quiet btn-block" onClick={onClose}>Bekor qilish</button>
+    <button className="btn btn-primary btn-lg btn-block" disabled={!canConfirm} onClick={confirm}><Icon name="check" size={20} />{t('Shu joyni tasdiqlash')}</button>
+    {!canConfirm && <p className="t-caption sheet-why">{lowAccuracy ? t('GPS aniqligi past (±{0} m). Xaritani surib, pinni aniq joyga qoʻying.', point?.accuracy) : t('Xaritada nuqtani belgilang yoki manzilni yozing (koʻcha, uy).')}</p>}
+    <button className="btn btn-quiet btn-block" onClick={onClose}>{t('Bekor qilish')}</button>
   </>}>
     <div className="form-stack address-sheet">
-      {others.length > 0 && <section className="saved-addresses" aria-label="Saqlangan manzillar">
-        <h3 className="t-label">Saqlangan manzillar</h3>
+      {others.length > 0 && <section className="saved-addresses" aria-label={t('Saqlangan manzillar')}>
+        <h3 className="t-label">{t('Saqlangan manzillar')}</h3>
         <ul>{others.map(a => <li key={a.id}>
           <button type="button" className="saved-address" onClick={() => onConfirm({ ...a, at: Date.now() })}><Icon name={hasPoint(a) ? 'pin' : 'home'} size={18} /><span><b>{addressTitle(a)}</b>{a.details && <small>{a.details}</small>}</span></button>
-          {onRemove && <button type="button" className="icon-btn" onClick={() => onRemove(a.id)} aria-label={`${addressTitle(a)} manzilini oʻchirish`}><Icon name="trash" size={17} /></button>}
+          {onRemove && <button type="button" className="icon-btn" onClick={() => onRemove(a.id)} aria-label={t('{0} manzilini oʻchirish', addressTitle(a))}><Icon name="trash" size={17} /></button>}
         </li>)}</ul>
       </section>}
-      <button type="button" className="btn btn-secondary btn-block" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />Aniqlanmoqda...</> : <><Icon name="target" size={18} />Joylashuvimni aniqlash (GPS)</>}</button>
+      <button type="button" className="btn btn-secondary btn-block" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />{t('Aniqlanmoqda...')}</> : <><Icon name="target" size={18} />{t('Joylashuvimni aniqlash (GPS)')}</>}</button>
       {error && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
-      <p className="t-caption">Xaritani suring — pin yetkazish nuqtasini koʻrsatadi.</p>
+      <p className="t-caption">{t('Xaritani suring — pin yetkazish nuqtasini koʻrsatadi.')}</p>
       <MapView apiKey={apiKey} center={center} picker onPick={onPick} onAddress={onAddress} className="tall" />
-      {point && <div className={`loc-summary${lowAccuracy ? ' warn' : ''}`}><Icon name={lowAccuracy ? 'alert' : 'pin'} size={20} /><div><strong>{source === 'gps' ? 'Joriy joylashuv (GPS)' : 'Xaritada belgilangan nuqta'}</strong><span className="t-caption num">{formatCoords(point)}{source === 'gps' && point.accuracy ? ` · ±${point.accuracy} m` : ''}</span></div></div>}
-      <Field label="Manzil" hint="Koʻcha, uy raqami — kuryer va doʻkon shu matnni koʻradi"><textarea className="input" rows={2} value={text} maxLength={300} onChange={e => { typed.current = true; setText(e.target.value); }} onFocus={revealOnFocus} placeholder="Masalan: Chilonzor 9-kvartal, 12-uy" /></Field>
-      <Field label="Podyezd, qavat, moʻljal" hint="Ixtiyoriy"><input className="input" value={details} maxLength={200} onChange={e => setDetails(e.target.value)} onFocus={revealOnFocus} placeholder="Masalan: 3-podyezd, 5-qavat, doʻkon yonida" /></Field>
+      {point && <div className={`loc-summary${lowAccuracy ? ' warn' : ''}`}><Icon name={lowAccuracy ? 'alert' : 'pin'} size={20} /><div><strong>{source === 'gps' ? t('Joriy joylashuv (GPS)') : t('Xaritada belgilangan nuqta')}</strong><span className="t-caption num">{formatCoords(point)}{source === 'gps' && point.accuracy ? ` · ±${point.accuracy} m` : ''}</span></div></div>}
+      <Field label={t('Manzil')} hint={t('Koʻcha, uy raqami — kuryer va doʻkon shu matnni koʻradi')}><textarea className="input" rows={2} value={text} maxLength={300} onChange={e => { typed.current = true; setText(e.target.value); }} onFocus={revealOnFocus} placeholder={t('Masalan: Chilonzor 9-kvartal, 12-uy')} /></Field>
+      <Field label={t('Podyezd, qavat, moʻljal')} hint={t('Ixtiyoriy')}><input className="input" value={details} maxLength={200} onChange={e => setDetails(e.target.value)} onFocus={revealOnFocus} placeholder={t('Masalan: 3-podyezd, 5-qavat, doʻkon yonida')} /></Field>
     </div>
   </Sheet>;
 }

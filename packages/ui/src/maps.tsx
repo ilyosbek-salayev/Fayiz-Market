@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { cachedBrand, isDarkTheme, markSource } from './brand';
+import { t } from './i18n';
 
 declare global { interface Window { google?: any; __fayzMapsReady?: () => void } }
 export type LatLng = { lat: number; lng: number };
@@ -27,9 +28,9 @@ export function loadGoogleMaps(key: string): Promise<any> {
     const script = document.createElement('script');
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&language=uz&region=UZ&callback=__fayzMapsReady`;
     script.async = true;
-    script.onerror = () => { loading = null; reject(new Error('Google Maps yuklanmadi')); };
+    script.onerror = () => { loading = null; reject(new Error(t('Google Maps yuklanmadi'))); };
     document.head.appendChild(script);
-    setTimeout(() => { if (!window.google?.maps) { loading = null; reject(new Error('Google Maps javob bermadi')); } }, 15000);
+    setTimeout(() => { if (!window.google?.maps) { loading = null; reject(new Error(t('Google Maps javob bermadi'))); } }, 15000);
   });
   return loading;
 }
@@ -58,7 +59,7 @@ export function distanceMeters(a: LatLng, b: LatLng) {
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 export const formatDistance = (m: number) => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} km`;
-export const formatDuration = (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} daqiqa` : `${Math.floor(s / 3600)} soat ${Math.round((s % 3600) / 60)} daqiqa`;
+export const formatDuration = (s: number) => s < 3600 ? t('{0} daqiqa', Math.max(1, Math.round(s / 60))) : t('{0} soat {1} daqiqa', Math.floor(s / 3600), Math.round((s % 3600) / 60));
 
 /** Common surface both providers implement, so markers/fit/picker logic is written once. */
 type Engine = { setMarkers(m: MapMarker[], fit: boolean, picker: boolean, route: RouteLine | null): void; panTo(p: LatLng): void; destroy(): void };
@@ -87,16 +88,16 @@ async function googleEngine(el: HTMLElement, key: string, center: LatLng | null 
 }
 
 async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean): Promise<Engine> {
-  if (!webglAvailable()) throw new Error('Bu qurilmada WebGL yoʻq — xarita chizilmaydi');
+  if (!webglAvailable()) throw new Error(t('Bu qurilmada WebGL yoʻq — xarita chizilmaydi'));
   const ml = await loadMapLibre();
   const start = center || DEFAULT_CENTER;
   const map = new ml.Map({ container: el, style: OPENFREEMAP_STYLE, center: [start.lng, start.lat], zoom: center ? 16 : 12, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: false, fadeDuration: 0 });
   map.touchZoomRotate.disableRotation();
   map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
   await new Promise<void>((resolve, reject) => {
-    const timeout = window.setTimeout(() => reject(new Error('Xarita serveri javob bermadi')), 20000);
+    const timeout = window.setTimeout(() => reject(new Error(t('Xarita serveri javob bermadi'))), 20000);
     map.once('load', () => { window.clearTimeout(timeout); resolve(); });
-    map.on('error', (e: any) => { if (!map.loaded() && !map.isStyleLoaded()) { window.clearTimeout(timeout); reject(new Error(e?.error?.message || 'Xarita yuklanmadi')); } });
+    map.on('error', (e: any) => { if (!map.loaded() && !map.isStyleLoaded()) { window.clearTimeout(timeout); reject(new Error(e?.error?.message || t('Xarita yuklanmadi'))); } });
   }).catch(e => { map.remove(); throw e; });
   // Prefer Uzbek, then Latin-script names; OSM local names are often Russian/Cyrillic in Tashkent.
   for (const layer of map.getStyle().layers || []) {
@@ -169,7 +170,7 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
       const e = await openFreeMapEngine(el, center, !!picker, idle); if (!cancelled) setProvider('openfreemap'); return e;
     };
     start().then(e => { if (cancelled) { e.destroy(); return; } engine.current = e; setState('ready'); })
-      .catch(e => { if (!cancelled) { setState('failed'); setError(e?.message || 'Xarita yuklanmadi'); } });
+      .catch(e => { if (!cancelled) { setState('failed'); setError(e?.message || t('Xarita yuklanmadi')); } });
     return () => { cancelled = true; kinds.forEach(k => el.removeEventListener(k, touch, opts)); engine.current?.destroy(); engine.current = null; };
   }, [apiKey]);
 
@@ -185,18 +186,18 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
 
   if (state === 'failed') {
     // Every known point is listed with its own link, so courier and destination stay usable without a map.
-    const points: { title: string; p: LatLng }[] = markers.length ? markers.map(m => ({ title: m.title, p: m })) : center ? [{ title: 'Tanlangan nuqta', p: center }] : [];
+    const points: { title: string; p: LatLng }[] = markers.length ? markers.map(m => ({ title: m.title, p: m })) : center ? [{ title: t('Tanlangan nuqta'), p: center }] : [];
     return <div className={`map-fallback ${className}`} role="note">
       <Icon name="map" size={26} stroke={1.6} />
-      <strong>Xarita yuklanmadi</strong>
-      <span className="t-caption">{error}. Internet aloqasini tekshiring — manzil koordinatalari pastda.</span>
-      {points.length === 1 && <><span className="num map-coords">{formatCoords(points[0].p)}</span><a className="btn btn-sm btn-secondary" href={mapsLink(points[0].p)} target="_blank" rel="noopener"><Icon name="navigation" size={16} />Google Maps’da ochish</a></>}
+      <strong>{t('Xarita yuklanmadi')}</strong>
+      <span className="t-caption">{error}{t('. Internet aloqasini tekshiring — manzil koordinatalari pastda.')}</span>
+      {points.length === 1 && <><span className="num map-coords">{formatCoords(points[0].p)}</span><a className="btn btn-sm btn-secondary" href={mapsLink(points[0].p)} target="_blank" rel="noopener"><Icon name="navigation" size={16} />{t('Google Maps’da ochish')}</a></>}
       {points.length > 1 && <ul className="map-points">{points.map((x, i) => <li key={i}><span>{x.title}</span><a className="num" href={mapsLink(x.p)} target="_blank" rel="noopener">{formatCoords(x.p)}</a></li>)}</ul>}
     </div>;
   }
   return <div className={`map-box ${className}`} data-provider={state === 'ready' ? provider : undefined}>
-    <div ref={box} className="map-canvas" aria-label="Xarita" role="application" />
-    {state === 'loading' && <div className="map-loading"><span className="spinner" />Xarita yuklanmoqda...</div>}
+    <div ref={box} className="map-canvas" aria-label={t('Xarita')} role="application" />
+    {state === 'loading' && <div className="map-loading"><span className="spinner" />{t('Xarita yuklanmoqda...')}</div>}
     {picker && <div className="map-pin" aria-hidden="true"><svg width="40" height="52" viewBox="0 0 40 52"><path d="M20 51s17-17.5 17-30A17 17 0 0 0 3 21c0 12.5 17 30 17 30z" fill="#E5484D" stroke="#fff" strokeWidth="3" /><circle cx="20" cy="21" r="6" fill="#fff" /></svg></div>}
   </div>;
 }
@@ -205,7 +206,7 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
 /** `maxAge` 0 forces a fresh fix (used when the customer taps "aniqlash" again after an inaccurate one). */
 export function currentPosition(timeout = 15000, maxAge = 30000): Promise<LatLng & { accuracy: number }> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) { reject(new Error('Bu qurilmada joylashuvni aniqlab boʻlmaydi')); return; }
-    navigator.geolocation.getCurrentPosition(p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }), e => reject(new Error(e.code === 1 ? 'Joylashuvga ruxsat berilmadi. Pinni xaritada qoʻlda belgilang.' : e.code === 3 ? 'Joylashuv aniqlanmadi (vaqt tugadi). Qayta urinib koʻring.' : 'Joylashuv aniqlanmadi. GPS yoqilganini tekshiring.')), { enableHighAccuracy: true, timeout, maximumAge: maxAge });
+    if (!navigator.geolocation) { reject(new Error(t('Bu qurilmada joylashuvni aniqlab boʻlmaydi'))); return; }
+    navigator.geolocation.getCurrentPosition(p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }), e => reject(new Error(e.code === 1 ? t('Joylashuvga ruxsat berilmadi. Pinni xaritada qoʻlda belgilang.') : e.code === 3 ? t('Joylashuv aniqlanmadi (vaqt tugadi). Qayta urinib koʻring.') : t('Joylashuv aniqlanmadi. GPS yoqilganini tekshiring.'))), { enableHighAccuracy: true, timeout, maximumAge: maxAge });
   });
 }

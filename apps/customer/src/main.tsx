@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { money } from '@fayz/shared';
+import { formatMoney as money } from '../../../packages/ui/src/i18n';
 import type { Category, Product, ProductVariant } from '@fayz/shared';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
@@ -22,6 +22,9 @@ import '../../../packages/ui/src/tokens.css';
 import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
 import './style.css';
+import { activeFilterCount, clearHistory, filterParams, loadCatalog, loadFavorites, loadHistory, loadNotices, logNotice, NO_FILTERS, rememberSearch, saveCatalog, suggest, toggleFavorite, type Filters, type Notice, type FavItem } from './prefs';
+import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
+import { t } from '../../../packages/ui/src/i18n';
 
 declare global { interface Window { FayzNative?: { share: (text: string) => void; isDebug?: () => boolean; openApiSettings?: () => void; reload?: () => void; setSystemBars?: (color: string, light: boolean) => void } } }
 type Tab = 'home' | 'catalog' | 'cart' | 'orders' | 'profile';
@@ -41,10 +44,18 @@ const BIO_FLAG = 'fayz_bio_login';
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const own = init?.headers as Record<string,string> | undefined;
   const auth = customerToken && !own?.Authorization ? { Authorization: `Customer ${customerToken}` } : {};
-  const response = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', ...auth, ...own } as Record<string,string> });
+  const method = (init?.method || 'GET').toUpperCase();
+  // Weak mobile networks: a read (GET) that never reached the server is retried twice (0.6 s, 1.5 s). Writes are
+  // never retried here — checkout has its own idempotent retry (placeOrder).
+  let response: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try { response = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', ...auth, ...own } as Record<string,string> }); break; }
+    catch (e) { if (method !== 'GET' || attempt >= 2 || !isNetworkFailure(e)) throw e; await new Promise(r => setTimeout(r, attempt ? 1500 : 600)); }
+  }
   let data: any;
-  try { data = await response.json(); } catch { throw new Error('Server javobi oʻqilmadi'); }
-  if (!response.ok) throw Object.assign(new Error(data.error?.message || `Server xatosi (${response.status})`), { status: response.status });
+  try { data = await response.json(); } catch { throw new Error(t('Server javobi oʻqilmadi')); }
+  // API messages are Uzbek; known ones are shown in the chosen language (unknown ones stay as sent).
+  if (!response.ok) throw Object.assign(new Error(data.error?.message ? t(data.error.message) : t('Server xatosi ({0})', response.status)), { status: response.status, code: data.error?.code });
   return data as T;
 }
 /**
@@ -64,19 +75,18 @@ async function placeOrder<T>(body: Record<string, unknown>, orderToken: string):
   }
 }
 const newOrderToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
-const statusNames: Record<string,string> = { new:'Yangi', confirmed:'Tasdiqlangan', preparing:'Tayyorlanmoqda', shipped:'Yoʻlda', delivered:'Yetkazildi', cancelled:'Bekor qilingan' };
-const themes: Record<string,{ label: string; swatch: [string,string] }> = { yellow:{label:'Sariq',swatch:['#FFCC29','#FFFFFF']}, green:{label:'Yashil',swatch:['#2DBE7E','#FFFFFF']}, blue:{label:'Koʻk',swatch:['#2F6FEB','#FFFFFF']}, black:{label:'Qora',swatch:['#1E1E1B','#FFCC29']} };
-const sorts: [string,string][] = [['newest','Yangi'],['price_asc','Arzonroq'],['price_desc','Qimmatroq'],['name','Nomi boʻyicha']];
-const CHECKOUT_RULES = 'Ism, +998 formatidagi telefon va manzilni toʻliq kiriting.';
-const PICKUP_RULES = 'Ism va +998 formatidagi telefonni kiriting.';
+const statusNames: Record<string,string> = { new:t('Yangi'), confirmed:t('Tasdiqlangan'), preparing:t('Tayyorlanmoqda'), shipped:t('Yoʻlda'), delivered:t('Yetkazildi'), cancelled:t('Bekor qilingan') };
+const themes: Record<string,{ label: string; swatch: [string,string] }> = { yellow:{label:t('Sariq'),swatch:['#FFCC29','#FFFFFF']}, green:{label:t('Yashil'),swatch:['#2DBE7E','#FFFFFF']}, blue:{label:t('Koʻk'),swatch:['#2F6FEB','#FFFFFF']}, black:{label:t('Qora'),swatch:['#1E1E1B','#FFCC29']} };
+const CHECKOUT_RULES = t('Ism, +998 formatidagi telefon va manzilni toʻliq kiriting.');
+const PICKUP_RULES = t('Ism va +998 formatidagi telefonni kiriting.');
 // Pickup orders reuse the order statuses; only their wording differs from a courier delivery.
-const pickupNames: Record<string,string> = { new:'Qabul qilindi', confirmed:'Tasdiqlandi', preparing:'Tayyorlanmoqda', shipped:'Olib ketishga tayyor', delivered:'Topshirildi', cancelled:'Bekor qilindi' };
+const pickupNames: Record<string,string> = { new:t('Qabul qilindi'), confirmed:t('Tasdiqlandi'), preparing:t('Tayyorlanmoqda'), shipped:t('Olib ketishga tayyor'), delivered:t('Topshirildi'), cancelled:t('Bekor qilindi') };
 const paymentHints: Record<string,(pickup:boolean)=>string> = {
-  cash: pickup => pickup ? 'Doʻkonda olayotganda naqd toʻlaysiz' : 'Buyurtmani olganingizda kuryerga naqd toʻlaysiz',
-  card_terminal: pickup => pickup ? 'Doʻkondagi terminal orqali karta bilan' : 'Kuryerdagi terminal orqali karta bilan (oldindan kelishiladi)',
-  bank_transfer: () => 'Buyurtmadan soʻng rekvizitlar koʻrsatiladi; pul tushgach doʻkon tasdiqlaydi',
-  payme: () => 'Payme’ning xavfsiz sahifasi ochiladi — karta maʼlumoti ilovaga kiritilmaydi',
-  click: () => 'Click’ning xavfsiz sahifasi ochiladi — karta maʼlumoti ilovaga kiritilmaydi',
+  cash: pickup => pickup ? t('Doʻkonda olayotganda naqd toʻlaysiz') : t('Buyurtmani olganingizda kuryerga naqd toʻlaysiz'),
+  card_terminal: pickup => pickup ? t('Doʻkondagi terminal orqali karta bilan') : t('Kuryerdagi terminal orqali karta bilan (oldindan kelishiladi)'),
+  bank_transfer: () => t('Buyurtmadan soʻng rekvizitlar koʻrsatiladi; pul tushgach doʻkon tasdiqlaydi'),
+  payme: () => t('Payme’ning xavfsiz sahifasi ochiladi — karta maʼlumoti ilovaga kiritilmaydi'),
+  click: () => t('Click’ning xavfsiz sahifasi ochiladi — karta maʼlumoti ilovaga kiritilmaydi'),
 };
 const paymentIcons: Record<string,'cash'|'card'|'bank'|'wallet'> = { cash:'cash', card_terminal:'card', bank_transfer:'bank', payme:'wallet', click:'wallet' };
 
@@ -89,6 +99,13 @@ function App() {
   const [search,setSearch] = useState(''); const [category,setCategory] = useState(''); const [sort,setSort] = useState('newest');
   const [page,setPage] = useState(1); const [total,setTotal] = useState(0); const [loading,setLoading] = useState(true); const [error,setError] = useState(''); const [offline,setOffline] = useState(false);
   const [selected,setSelected] = useState<Product|null>(null);
+  // Customer Experience 2.0 (Phase 03): filters, sort/filter sheets, search history, favourites, notices, offline cache.
+  const [filters,setFilters] = useState<Filters>(NO_FILTERS); const [sortOpen,setSortOpen] = useState(false); const [filterOpen,setFilterOpen] = useState(false);
+  const [searchFocus,setSearchFocus] = useState(false); const [history,setHistory] = useState<string[]>(() => loadHistory(localStorage));
+  const [favorites,setFavorites] = useState<FavItem[]>(() => loadFavorites(localStorage)); const [favOpen,setFavOpen] = useState(false);
+  const [notices,setNotices] = useState<Notice[]>(() => loadNotices(localStorage)); const [orderOpen,setOrderOpen] = useState(0);
+  const [cachedAt,setCachedAt] = useState(0);
+  const listScroll = useRef(0);
   const [cart,setCart] = useState<Record<string,number>>(() => read('fayz_cart',{}));
   const [cartProducts,setCartProducts] = useState<Record<string,Product>>(() => read('fayz_cart_products',{}));
   const [profile,setProfile] = useState<Profile>(() => read('fayz_profile',{customerName:'',phone:'+998',address:''}));
@@ -125,12 +142,12 @@ function App() {
   // Server default theme applies only until the customer picks a theme themselves.
   useEffect(() => { const d = storefront?.theme?.default; if(d && themes[d] && localStorage.getItem('fayz_theme_chosen')!=='1') setTheme(d); },[storefront?.theme?.default]);
   useEffect(() => { if(storefront) setAnalyticsRemote(storefront.features?.analytics !== false); },[storefront?.features?.analytics]);
-  const maintenance = storefront?.maintenance?.enabled ? (storefront.maintenance.message || 'Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.') : '';
+  const maintenance = storefront?.maintenance?.enabled ? (storefront.maintenance.message || t('Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.')) : '';
   const [fulfillment,setFulfillment] = useState<'delivery'|'pickup'>('delivery');
   const [paymentMethod,setPaymentMethod] = useState('cash');
   const [paying,setPaying] = useState(0); const [quickLogin,setQuickLogin] = useState(false);
   const checkoutOptions = storefront?.checkout;
-  const payOptions: PaymentOption[] = checkoutOptions?.payments?.length ? checkoutOptions.payments : [{ method:'cash', label:'Naqd pul', online:false }];
+  const payOptions: PaymentOption[] = checkoutOptions?.payments?.length ? checkoutOptions.payments : [{ method:'cash', label:t('Naqd pul'), online:false }];
   const pickupOffered = !!checkoutOptions?.fulfillment?.includes('pickup');
   useEffect(() => { if(!payOptions.some(o => o.method===paymentMethod)) setPaymentMethod(payOptions[0].method); if(fulfillment==='pickup' && !pickupOffered) setFulfillment('delivery'); },[JSON.stringify(payOptions),pickupOffered]);
   const mapsKey = settings.google_maps_key || undefined;
@@ -139,11 +156,11 @@ function App() {
     customerToken = token; setCustomer(who); setAuthSheet(null); setQuickLogin(false); setLocked(false); track('login_success');
     if(localStorage.getItem(BIO_FLAG)==='1' && biometricStored()) void biometricEnable(token); else localStorage.setItem('fayz_customer_token',token);
     setProfile(old => ({ ...old, customerName: old.customerName.trim() || who.name, phone: who.phone && who.phoneVerified ? who.phone : old.phone }));
-    setToast({message:`Xush kelibsiz, ${who.name || 'mijoz'}!`});
+    setToast({message:t('Xush kelibsiz, {0}!', who.name || 'mijoz')});
   },[]);
   const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
   // Account deletion (store requirement): the server erases the login identity; orders stay as business records.
-  const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:'Hisobingiz oʻchirildi'}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
+  const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:t('Hisobingiz oʻchirildi')}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
   const restore = useCallback(async (token:string) => { customerToken = token; try { const r = await api<{customer:Customer}>('/auth/me'); setCustomer(r.customer); return true; } catch { customerToken=''; return false; } },[]);
   useEffect(() => {
     void api<AuthConfig>('/auth/config').then(setAuthConfig).catch(() => setAuthConfig(null));
@@ -151,38 +168,54 @@ function App() {
     const saved = localStorage.getItem('fayz_customer_token');
     (async () => {
       if(saved && !(await restore(saved))) localStorage.removeItem('fayz_customer_token');
-      if(tg) { try { const r = await api<{token?:string;customer:Customer}>(tg.intent==='link' && customerToken ? '/auth/telegram/link' : '/auth/telegram',{method:'POST',body:JSON.stringify({auth:tg.auth})}); if(r.token) signIn(r.token,r.customer); else { setCustomer(r.customer); setToast({message:'Telegram hisobingiz bogʻlandi'}); } setTab('profile'); } catch(e) { setAccountError(friendlyError(e)); setTab('profile'); } }
+      if(tg) { try { const r = await api<{token?:string;customer:Customer}>(tg.intent==='link' && customerToken ? '/auth/telegram/link' : '/auth/telegram',{method:'POST',body:JSON.stringify({auth:tg.auth})}); if(r.token) signIn(r.token,r.customer); else { setCustomer(r.customer); setToast({message:t('Telegram hisobingiz bogʻlandi')}); } setTab('profile'); } catch(e) { setAccountError(friendlyError(e)); setTab('profile'); } }
     })();
   },[]);
   const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); if(r.ok && await restore(r.value)) { setLocked(false); return; }
     // A new fingerprint enrolled on the phone (or a removed screen lock) permanently invalidates the Keystore key.
-    if(!r.ok && (r.value==='invalidated' || r.value==='empty')) { localStorage.removeItem(BIO_FLAG); setAccountError('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.'); return; }
-    setAccountError(r.ok ? 'Sessiya tugagan. Parol bilan qayta kiring.' : r.value==='cancelled' ? '' : 'Barmoq izi tasdiqlanmadi'); };
+    if(!r.ok && (r.value==='invalidated' || r.value==='empty')) { localStorage.removeItem(BIO_FLAG); setAccountError(t('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.')); return; }
+    setAccountError(r.ok ? t('Sessiya tugagan. Parol bilan qayta kiring.') : r.value==='cancelled' ? '' : t('Barmoq izi tasdiqlanmadi')); };
   const toggleBiometric = async () => {
-    if(localStorage.getItem(BIO_FLAG)==='1') { biometricDisable(); localStorage.removeItem(BIO_FLAG); localStorage.setItem('fayz_customer_token',customerToken); setToast({message:'Barmoq izi bilan kirish oʻchirildi'}); return; }
+    if(localStorage.getItem(BIO_FLAG)==='1') { biometricDisable(); localStorage.removeItem(BIO_FLAG); localStorage.setItem('fayz_customer_token',customerToken); setToast({message:t('Barmoq izi bilan kirish oʻchirildi')}); return; }
     const r = await biometricEnable(customerToken);
-    if(r.ok) { localStorage.setItem(BIO_FLAG,'1'); localStorage.removeItem('fayz_customer_token'); setToast({message:'Endi ilova barmoq izi bilan ochiladi'}); }
-    else setAccountError(r.value==='cancelled' ? 'Bekor qilindi' : 'Barmoq izini yoqib boʻlmadi');
+    if(r.ok) { localStorage.setItem(BIO_FLAG,'1'); localStorage.removeItem('fayz_customer_token'); setToast({message:t('Endi ilova barmoq izi bilan ochiladi')}); }
+    else setAccountError(r.value==='cancelled' ? t('Bekor qilindi') : t('Barmoq izini yoqib boʻlmadi'));
   };
   useEffect(() => { localStorage.setItem('fayz_cart',JSON.stringify(cart)); },[cart]);
   useEffect(() => { localStorage.setItem('fayz_cart_products',JSON.stringify(cartProducts)); },[cartProducts]);
   useEffect(() => { localStorage.setItem('fayz_profile',JSON.stringify(profile)); },[profile]);
   useEffect(() => { localStorage.setItem('fayz_orders',JSON.stringify(savedOrders)); },[savedOrders]);
   useEffect(() => { localStorage.setItem('fayz_theme',theme); document.documentElement.dataset.theme = themes[theme] ? theme : 'yellow'; paintSystemBars(); },[theme]);
+  // Shop data that does not depend on the search (categories, settings, featured) is loaded once and on retry —
+  // before Phase 03 every keystroke and filter change re-fetched all four lists.
+  const metaLoaded = useRef(false);
+  const loadMeta = useCallback(async () => {
+    const [cats,config,top] = await Promise.all([api<{categories:Category[]}>('/categories'),api<{settings:Record<string,string>}>('/settings'),api<{products:Product[]}>('/products?featured=1&limit=8')]);
+    setCategories(cats.categories); setSettings(config.settings); setFeatured(top.products); metaLoaded.current = true;
+    return { categories: cats.categories, featured: top.products };
+  },[]);
+  const loadSeq = useRef(0);
   const load = useCallback(async (nextPage=1, append=false) => {
+    const seq = ++loadSeq.current; // a slower, older answer must not overwrite a newer search
     setLoading(true); setError(''); setOffline(false);
     try {
-      const query = new URLSearchParams({ page:String(nextPage),limit:'20',sort });
+      const query = new URLSearchParams({ page:String(nextPage),limit:'20',sort,...filterParams(filters) });
       if (search.trim()) query.set('q',search.trim()); if (category) query.set('category',category);
-      const [catalog,cats,config,top] = await Promise.all([
-        api<{products:Product[];total:number}>('/products?'+query), api<{categories:Category[]}>('/categories'),
-        api<{settings:Record<string,string>}>('/settings'),api<{products:Product[]}>('/products?featured=1&limit=8')
-      ]);
-      setProducts(old => append ? [...old,...catalog.products] : catalog.products); setTotal(catalog.total); setPage(nextPage);
-      setCategories(cats.categories); setSettings(config.settings); setFeatured(top.products);
-    } catch(e) { setError(friendlyError(e)); setOffline(isNetworkFailure(e)); } finally { setLoading(false); }
-  },[search,category,sort]);
+      const [catalog,meta] = await Promise.all([api<{products:Product[];total:number}>('/products?'+query), metaLoaded.current ? null : loadMeta()]);
+      if (seq !== loadSeq.current) return;
+      setProducts(old => append ? [...old,...catalog.products] : catalog.products); setTotal(catalog.total); setPage(nextPage); setCachedAt(0);
+      if (meta && nextPage===1 && !search.trim() && !category && !activeFilterCount(filters) && sort==='newest') saveCatalog(localStorage,{products:catalog.products,total:catalog.total,featured:meta.featured,categories:meta.categories});
+    } catch(e) {
+      if (seq !== loadSeq.current) return;
+      const net = isNetworkFailure(e), cache = net && !append ? loadCatalog(localStorage) : null;
+      // Offline: show the last saved catalogue read-only (prices are re-checked by the server at checkout).
+      if (cache && !products.length) { setProducts(cache.products); setTotal(cache.products.length); setFeatured(cache.featured); setCategories(cache.categories); setCachedAt(cache.at); setOffline(true); }
+      else { setError(friendlyError(e)); setOffline(net); }
+    } finally { if (seq === loadSeq.current) setLoading(false); }
+  },[search,category,sort,filters,loadMeta]);
   useEffect(() => { const timer=setTimeout(() => load(),search ? 350 : 0); return () => clearTimeout(timer); },[load]);
+  // Back online after showing the cached catalogue: refresh quietly.
+  useEffect(() => { if(online && cachedAt) void load(); },[online]);
   const openSlug = useCallback(async (slug:string) => { try { const result=await api<{product:Product}>('/products/'+encodeURIComponent(slug)); setSelected(result.product); setTab('catalog'); window.scrollTo({top:0}); } catch(e) { setToast({message:friendlyError(e)}); } },[]);
   useEffect(() => {
     const open = openSlug;
@@ -209,12 +242,15 @@ function App() {
   const freeByThreshold = feeRule.freeFrom>0 && cartTotal>=feeRule.freeFrom;
   const feeFor = (isPickup:boolean) => isPickup || feeRule.mode!=='fixed' || freeByThreshold ? 0 : feeRule.fee;
   const feePending = (isPickup:boolean) => !isPickup && feeRule.mode==='quote' && !freeByThreshold;
-  const feeText = (isPickup:boolean) => isPickup ? 'Qoʻshilmaydi' : feePending(false) ? 'Operator aniqlaydi' : feeFor(false) ? money(feeFor(false)) : 'Bepul';
+  const feeText = (isPickup:boolean) => isPickup ? t('Qoʻshilmaydi') : feePending(false) ? t('Operator aniqlaydi') : feeFor(false) ? money(feeFor(false)) : t('Bepul');
   function quantity(product:Product, delta:number, variant:ProductVariant|null=null) {
     const key = lineKey(product.id, variant?.id), limit = variant ? variant.stock : product.stock;
     if(delta<0 && (cart[key]||0)+delta<=0) track('remove_from_cart',{productId:product.id});
     setCartProducts(old => ({...old,[product.id]:product}));
+    const before = cart[key]||0;
     setCart(old => { const next={...old}; const count=Math.min(limit,Math.max(0,(next[key]||0)+delta)); if(count) next[key]=count; else delete next[key]; return next; });
+    // Removing the last piece of a line can be undone for a few seconds.
+    if(delta<0 && before>0 && before+delta<=0) setToast({message:t('Savatdan olib tashlandi'),action:t('Qaytarish'),onAction:() => setCart(old => ({...old,[key]:before}))});
   }
   const orderHeaders = useCallback((id:number):Record<string,string> => { const saved=savedOrders.find(o => o.id===id); return saved ? {Authorization:`Order ${saved.accessToken}`} : {}; },[savedOrders]);
   const refreshOrders = useCallback(async (quiet=false) => {
@@ -230,10 +266,10 @@ function App() {
       const all = [...mine,...guest];
       if(result.account.ok) setAccountOrders(mine);
       setOrders(Object.fromEntries(all.map(order => [order.id,order])));
-      setOrderError(result.failedGuests || !result.account.ok ? 'Ayrim buyurtmalar yuklanmadi. Qolgan buyurtmalar koʻrsatilmoqda. Qayta urinib koʻring.' : '');
+      setOrderError(result.failedGuests || !result.account.ok ? t('Ayrim buyurtmalar yuklanmadi. Qolgan buyurtmalar koʻrsatilmoqda. Qayta urinib koʻring.') : '');
       // Status-change notices: compare with the last stage this device has seen (first sight never notifies).
       const seen = read<Record<string,string>>('fayz_stage_seen',{});
-      for(const order of all) { const before=seen[order.id]; if(before && before!==order.stage) systemNotify(`order-${order.id}-${order.stage}`,stageNames[order.stage]||'Buyurtma holati oʻzgardi',order.orderNumber,order.id); seen[order.id]=order.stage; }
+      for(const order of all) { const before=seen[order.id]; if(before && before!==order.stage) { systemNotify(`order-${order.id}-${order.stage}`,stageNames[order.stage]||t('Buyurtma holati oʻzgardi'),order.orderNumber,order.id); setNotices(logNotice(localStorage,{orderId:order.id,orderNumber:order.orderNumber,stage:order.stage,at:Date.now()})); } seen[order.id]=order.stage; }
       localStorage.setItem('fayz_stage_seen',JSON.stringify(seen));
     } catch(e) { if(!quiet) setOrderError(friendlyError(e)); } finally { if(!quiet) setOrdersLoading(false); }
   },[savedOrders,customer]);
@@ -245,8 +281,26 @@ function App() {
   useEffect(() => { const open=() => { setSelected(null); setTab('orders'); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);
   const orderList = useMemo(() => { const ids=[...new Set([...accountOrders.map(o => o.id),...savedOrders.map(o => o.id)])].sort((a,b) => b-a); return ids.map(id => ({id,order:orders[id],saved:savedOrders.find(o => o.id===id)})); },[accountOrders,savedOrders,orders]);
   const awaiting = orderList.map(x => x.order).filter((o):o is OrderView => !!o && o.canConfirm);
+  const activeOrders = orderList.map(x => x.order).filter((o):o is OrderView => !!o && !['delivered','cancelled'].includes(o.status) && !o.canConfirm);
+  /** Puts the items of an earlier order back in the cart at today's prices and stock (the server re-checks at checkout). */
+  const repeatOrder = async (order:OrderView) => {
+    let added = 0, missing = 0;
+    for (const item of order.items) {
+      if(!item.slug) { missing++; continue; }
+      try {
+        const fresh = (await api<{product:Product}>('/products/'+encodeURIComponent(item.slug))).product;
+        const variant = item.variantId ? fresh.variants?.find(v => v.id===item.variantId) ?? null : null;
+        const stock = variant ? variant.stock : fresh.stock;
+        if((item.variantId && !variant) || (!item.variantId && hasVariants(fresh)) || stock<1) { missing++; continue; }
+        quantity(fresh,Math.min(item.quantity,stock),variant); added++;
+      } catch { missing++; }
+    }
+    setOrderOpen(0);
+    if(added) go('cart');
+    setToast({message: added ? (missing ? t('Savatga qoʻshildi; {0} ta mahsulot hozir mavjud emas', missing) : t('Buyurtma savatga qoʻshildi')) : t('Bu buyurtmadagi mahsulotlar hozir mavjud emas')});
+  };
   const confirmOrder = async (order:OrderView) => { setOrderBusy(order.id); try { await api(`/orders/${order.id}/confirm-delivery`,{method:'POST',headers:orderHeaders(order.id)}); const fresh=(await api<{order:OrderView}>(`/orders/${order.id}`,{headers:orderHeaders(order.id)})).order; await refreshOrders(true); setReviewing(fresh); } catch(e) { setOrderError(friendlyError(e)); } finally { setOrderBusy(0); } };
-  const disputeOrder = async (order:OrderView, reason:string) => { setOrderBusy(order.id); try { await api(`/orders/${order.id}/dispute`,{method:'POST',headers:orderHeaders(order.id),body:JSON.stringify({reason})}); setToast({message:'Doʻkonga xabar berildi'}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setOrderBusy(0); } };
+  const disputeOrder = async (order:OrderView, reason:string) => { setOrderBusy(order.id); try { await api(`/orders/${order.id}/dispute`,{method:'POST',headers:orderHeaders(order.id),body:JSON.stringify({reason})}); setToast({message:t('Doʻkonga xabar berildi')}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setOrderBusy(0); } };
   const pickup = fulfillment==='pickup';
   const nameInvalid = profile.customerName.trim().length<2, phoneInvalid = !/^\+998\d{9}$/.test(profile.phone), addressInvalid = !pickup && profile.address.trim().length<5;
   async function submit() {
@@ -254,6 +308,8 @@ function App() {
     setAttempted(true);
     if(nameInvalid || phoneInvalid || addressInvalid) { setCheckoutError(pickup ? PICKUP_RULES : CHECKOUT_RULES); return; }
     if(!cartItems.length) return;
+    // Never pretend an order went out while offline: nothing is sent or confirmed until the server answers.
+    if(!navigator.onLine) { setCheckoutError(t('Internet yoʻq — buyurtma yuborilmadi. Aloqa tiklangach «Buyurtmani yuborish» ni qayta bosing; savat saqlanadi.')); return; }
     if(maintenance) { setCheckoutError(maintenance); return; }
     setSubmitting(true); setCheckoutError('');
     try {
@@ -261,7 +317,7 @@ function App() {
       const latest=new Map((await Promise.all(slugs.map(slug => api<{product:Product}>('/products/'+encodeURIComponent(slug)).then(r => r.product)))).map(p => [p.id,p]));
       setCartProducts(old => ({...old,...Object.fromEntries([...latest.values()].map(p => [p.id,p]))}));
       const changed=cartItems.some(x => { const fresh=latest.get(x.product.id); if(!fresh) return true; const v=x.variant ? fresh.variants?.find(f => f.id===x.variant!.id) : null; if(x.variant && !v) return true; if(!x.variant && hasVariants(fresh)) return true; return (v ? v.price : fresh.price)!==x.price || (v ? v.stock : fresh.stock)<x.quantity; });
-      if(changed) { setCheckout(false); setCartNotice('Narx, variant yoki qoldiq oʻzgardi. Savatni qayta tekshiring.'); await load(); return; }
+      if(changed) { setCheckout(false); setCartNotice(t('Narx, variant yoki qoldiq oʻzgardi. Savatni qayta tekshiring.')); await load(); return; }
       // Pickup still sends a readable address so a server that predates pickup accepts the order unchanged.
       const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : profile.address.trim();
       track('button_click',{target:'place_order'});
@@ -269,7 +325,7 @@ function App() {
       checkoutToken.current = newOrderToken();
       (window.FayzNative as { requestNotifications?: () => void } | undefined)?.requestNotifications?.(); // Android 13+: ask once, right after the first order
       setSavedOrders(old => [{...result.order,paymentMethod},...old]); setCart({}); setCartProducts({}); setCheckout(false); setConfirmation(result.order.orderNumber); setTab('orders'); setCartNotice(''); setAttempted(false); setDeliveryDetails('');
-    } catch(e) { setCheckoutError('Buyurtma yuborilmadi: '+friendlyError(e)); } finally { setSubmitting(false); }
+    } catch(e) { setCheckoutError(t('Buyurtma yuborilmadi: ')+friendlyError(e)); } finally { setSubmitting(false); }
   }
   const go = (next:Tab) => { setSelected(null); setTab(next); window.scrollTo({top:0}); };
   const openSearch = () => { track('button_click',{target:'search_open'}); go('catalog'); setFocusSearch(true); };
@@ -289,18 +345,30 @@ function App() {
   },[search,loading,products.length,error]);
   /** Opens the product page; the full product (variants included) is fetched in the background. */
   const openProduct = (product:Product) => {
+    if(!selected) listScroll.current = window.scrollY; // restored when the customer comes back to the list
     setSelected(product); window.scrollTo({top:0});
     void api<{product:Product}>('/products/'+encodeURIComponent(product.slug)).then(r => setSelected(cur => cur && cur.id===r.product.id ? r.product : cur)).catch(() => undefined);
   };
   /** A product with variants is added from its page (the variant must be chosen); the card opens that page. */
-  const addToCart = (product:Product, variant:ProductVariant|null=null) => {
+  const addToCart = (product:Product, variant:ProductVariant|null=null, count=1) => {
     if(hasVariants(product) && !variant) { openProduct(product); return; }
-    track('add_to_cart',{productId:product.id}); quantity(product,1,variant); setToast({message:variant ? `Savatga qoʻshildi: ${variant.label}` : 'Savatga qoʻshildi',action:'Savatni ochish',onAction:() => go('cart')});
+    track('add_to_cart',{productId:product.id}); quantity(product,Math.max(1,count),variant); setToast({message:variant ? t('Savatga qoʻshildi: {0}', variant.label) : t('Savatga qoʻshildi'),action:t('Savatni ochish'),onAction:() => go('cart')});
   };
   const closeCheckout = useCallback(() => setCheckout(false),[]);
   // Android Back: a non-home tab returns home; the product page returns to the list (sheets handle themselves).
   useBackClose(tab!=='home', () => go('home'));
-  useBackClose(!!selected, () => setSelected(null));
+  const closeProduct = useCallback(() => { setSelected(null); const y = listScroll.current; requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({top:y}))); },[]);
+  useBackClose(!!selected, closeProduct);
+  const toggleFav = (p:Product) => { const r = toggleFavorite(localStorage,p); setFavorites(r.list); setToast({message:r.added ? t('Sevimlilarga qoʻshildi') : t('Sevimlilardan olib tashlandi')}); };
+  const isFav = (id:number) => favorites.some(f => f.id===id);
+  const pickSearch = (q:string) => { setSearch(q); setHistory(rememberSearch(localStorage,q)); setSearchFocus(false); searchRef.current?.blur(); };
+  const suggestions = useMemo(() => searchFocus ? suggest(search,[...products,...featured,...Object.values(cartProducts)].map(p => p.name).concat(categories.map(c => c.name)).concat(favorites.map(f => f.name))) : [],[searchFocus,search,products,featured,categories,favorites,cartProducts]);
+  const clearAll = () => { setSearch(''); setCategory(''); setFilters(NO_FILTERS); };
+  // Remember a search once results arrived for it (not every keystroke).
+  useEffect(() => { const q = search.trim(); if(q.length<2 || loading || error) return; const timer = setTimeout(() => setHistory(rememberSearch(localStorage,q)),2000); return () => clearTimeout(timer); },[search,loading,error]);
+  // Incremental loading: the next page loads when the end of the list scrolls into view (button stays as fallback).
+  const moreRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const el = moreRef.current; if(!el || !('IntersectionObserver' in window)) return; const io = new IntersectionObserver(entries => { if(entries.some(e => e.isIntersecting) && !loading) void load(page+1,true); },{rootMargin:'400px'}); io.observe(el); return () => io.disconnect(); },[page,loading,load,products.length,total]);
   const hideToast = useCallback(() => setToast(null),[]);
   // One address everywhere: home ("Sizning joylashuvingiz"), profile and checkout use the confirmed current address.
   const dropoff = addresses.current;
@@ -310,7 +378,7 @@ function App() {
     if(a.text) setProfile(old => ({...old,address:a.text}));
     if(a.details) setDeliveryDetails(a.details);
     if(hasPoint(a)) setUserLocation({lat:a.lat,lng:a.lng,accuracy:a.accuracy,address:a.text,source:a.source==='gps' ? 'gps' : 'manual',at:Date.now()});
-    setAddressSheet(null); setToast({message:'Manzil saqlandi'});
+    setAddressSheet(null); setToast({message:t('Manzil saqlandi')});
   };
   /** Checkout uses the address the customer confirmed earlier — never a raw, unconfirmed GPS fix. */
   const openCheckout = () => { setToast(null); setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
@@ -321,191 +389,203 @@ function App() {
     else if(target.startsWith('category:')) { setCategory(target.slice(9)); go('catalog'); }
     else if(target.startsWith('product:')) void openSlug(target.slice(8));
   };
-  const payOnline = async (order:OrderView) => { track('button_click',{target:'pay_online'}); setPaying(order.id); try { const r=await api<{url:string}>(`/orders/${order.id}/payment/link`,{headers:orderHeaders(order.id)}); openExternal(r.url); setToast({message:'Toʻlov sahifasi ochildi. Toʻlovdan soʻng shu yerga qayting.'}); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
-  const claimTransfer = async (order:OrderView) => { setPaying(order.id); try { await api(`/orders/${order.id}/payment/claim`,{method:'POST',headers:orderHeaders(order.id)}); setToast({message:'Doʻkon toʻlovni tekshiradi'}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
-  const share = (product:Product) => { track('button_click',{target:'share'}); const text=`Fayz Market: ${product.name} — ${API}/p/${product.slug}`; if(window.FayzNative) window.FayzNative.share(text); else navigator.share?.({text}).catch(() => navigator.clipboard?.writeText(text)); };
+  const payOnline = async (order:OrderView) => { track('button_click',{target:'pay_online'}); setPaying(order.id); try { const r=await api<{url:string}>(`/orders/${order.id}/payment/link`,{headers:orderHeaders(order.id)}); openExternal(r.url); setToast({message:t('Toʻlov sahifasi ochildi. Toʻlovdan soʻng shu yerga qayting.')}); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
+  const claimTransfer = async (order:OrderView) => { setPaying(order.id); try { await api(`/orders/${order.id}/payment/claim`,{method:'POST',headers:orderHeaders(order.id)}); setToast({message:t('Doʻkon toʻlovni tekshiradi')}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setPaying(0); } };
+  const share = (product:Product) => { track('button_click',{target:'share'}); const text=t('Fayz Market: {0} — {1}/p/{2}', product.name, API, product.slug); if(window.FayzNative) window.FayzNative.share(text); else navigator.share?.({text}).catch(() => navigator.clipboard?.writeText(text)); };
 
-  const card = (p:Product, rail=false) => <ProductCard key={p.id} product={p} rail={rail} inCart={inCartOf(p.id)} onOpen={() => openProduct(p)} onAdd={() => addToCart(p)} />;
+  const card = (p:Product, rail=false) => <ProductCard key={p.id} product={p} rail={rail} inCart={inCartOf(p.id)} onOpen={() => openProduct(p)} onAdd={() => addToCart(p)} fav={isFav(p.id)} onFav={() => toggleFav(p)} />;
   const errorState = error && <div className="state-card" role="alert">
     <div className="empty-icon"><Icon name={offline?'wifiOff':'alert'} size={30} stroke={1.6} /></div>
-    <h2 className="t-h2">{offline?'Aloqa yoʻq':'Maʼlumot yuklanmadi'}</h2><p className="t-body t-muted">{error}</p>
-    <div className="state-actions"><button className="btn btn-primary" onClick={() => load()}><Icon name="refresh" size={18} />Qayta urinish</button>{debug && <button className="btn btn-secondary" onClick={openApiSettings}><Icon name="server" size={18} />Server manzili</button>}</div>
+    <h2 className="t-h2">{offline?t('Aloqa yoʻq'):t('Maʼlumot yuklanmadi')}</h2><p className="t-body t-muted">{error}</p>
+    <div className="state-actions"><button className="btn btn-primary" onClick={() => load()}><Icon name="refresh" size={18} />{t('Qayta urinish')}</button>{debug && <button className="btn btn-secondary" onClick={openApiSettings}><Icon name="server" size={18} />{t('Server manzili')}</button>}</div>
   </div>;
   const productGrid = <>
     {errorState}
     {!error && <div className="grid" aria-busy={loading}>{products.map(p => card(p))}{loading && !products.length && Array.from({length:6},(_,i) => <ProductSkeleton key={i} />)}</div>}
-    {!loading && !error && !products.length && <EmptyState icon="search" title="Mahsulot topilmadi" text={search||category?'Boshqa soʻz bilan qidirib koʻring yoki filtrni tozalang.':'Katalog hozircha boʻsh.'} action={(search||category) ? <button className="btn btn-secondary" onClick={() => { setSearch(''); setCategory(''); }}>Filtrni tozalash</button> : undefined} />}
-    {products.length<total && !error && <button className="btn btn-secondary btn-block load-more" onClick={() => load(page+1,true)} disabled={loading}>{loading ? <><span className="spinner" />Yuklanmoqda...</> : 'Yana koʻrish'}</button>}
+    {!loading && !error && !products.length && <EmptyState icon="search" title={t('Mahsulot topilmadi')} text={search||category||activeFilterCount(filters)?t('Boshqa soʻz bilan qidirib koʻring yoki filtrni tozalang.'):t('Katalog hozircha boʻsh.')} action={(search||category||activeFilterCount(filters)) ? <button className="btn btn-secondary" onClick={clearAll}>{t('Filtrni tozalash')}</button> : undefined} />}
+    {products.length<total && !error && !cachedAt && <button ref={moreRef} className="btn btn-secondary btn-block load-more" onClick={() => load(page+1,true)} disabled={loading}>{loading ? <><span className="spinner" />{t('Yuklanmoqda...')}</> : t('Yana koʻrish')}</button>}
   </>;
   const profileFields = (inSheet:boolean, withAddress=true) => <>
-    <Field label="Ism" error={inSheet && attempted && nameInvalid ? 'Ismingizni kiriting (kamida 2 ta harf)' : undefined}><input className="input" value={profile.customerName} onChange={e => setProfile({...profile,customerName:e.target.value})} onFocus={revealOnFocus} autoComplete="name" placeholder="Ismingiz" aria-invalid={inSheet && attempted && nameInvalid} /></Field>
-    <Field label="Telefon" error={inSheet && attempted && phoneInvalid ? 'Raqamni +998 va 9 ta raqam bilan kiriting' : undefined} hint="Masalan: +998901234567"><input className="input num" type="tel" inputMode="tel" value={profile.phone} onChange={e => setProfile({...profile,phone:e.target.value})} onFocus={revealOnFocus} placeholder="+998901234567" autoComplete="tel" aria-invalid={inSheet && attempted && phoneInvalid} /></Field>
-    {withAddress && inSheet && <Field label="Yetkazib berish manzili" error={inSheet && attempted && addressInvalid ? 'Manzilni toʻliq kiriting' : undefined}><textarea className="input" value={profile.address} onChange={e => setProfile({...profile,address:e.target.value})} onFocus={revealOnFocus} autoComplete="street-address" placeholder="Shahar, tuman, koʻcha, uy" aria-invalid={inSheet && attempted && addressInvalid} /></Field>}
+    <Field label={t('Ism')} error={inSheet && attempted && nameInvalid ? t('Ismingizni kiriting (kamida 2 ta harf)') : undefined}><input className="input" value={profile.customerName} onChange={e => setProfile({...profile,customerName:e.target.value})} onFocus={revealOnFocus} autoComplete="name" enterKeyHint="next" placeholder={t('Ismingiz')} aria-invalid={inSheet && attempted && nameInvalid} /></Field>
+    <Field label={t('Telefon')} error={inSheet && attempted && phoneInvalid ? t('Raqamni +998 va 9 ta raqam bilan kiriting') : undefined} hint={t('Masalan: +998901234567')}><input className="input num" type="tel" inputMode="tel" value={profile.phone} onChange={e => setProfile({...profile,phone:e.target.value})} onFocus={revealOnFocus} placeholder="+998901234567" autoComplete="tel" enterKeyHint="next" aria-invalid={inSheet && attempted && phoneInvalid} /></Field>
+    {withAddress && inSheet && <Field label={t('Yetkazib berish manzili')} error={inSheet && attempted && addressInvalid ? t('Manzilni toʻliq kiriting') : undefined}><textarea className="input" value={profile.address} onChange={e => setProfile({...profile,address:e.target.value})} onFocus={revealOnFocus} autoComplete="street-address" placeholder={t('Shahar, tuman, koʻcha, uy')} aria-invalid={inSheet && attempted && addressInvalid} /></Field>}
   </>;
 
   let screen;
   if (selected) {
-    screen = <ProductDetail api={api} product={selected} inCart={inCartOf} cartQty={key => cart[key]||0} onAdd={(p,v) => addToCart(p,v)} onBack={() => setSelected(null)} onShare={share} onOpen={openProduct} onQuickAdd={p => addToCart(p)} />;
+    screen = <ProductDetail api={api} product={selected} inCart={inCartOf} cartQty={key => cart[key]||0} onAdd={(p,v,n) => addToCart(p,v,n)} onBack={closeProduct} onShare={share} onOpen={openProduct} onQuickAdd={p => addToCart(p)} fav={isFav(selected.id)} onFav={() => toggleFav(selected)} />;
   } else if (tab==='home') {
     screen = <div className="screen">
       {maintenance && <div className="banner banner-warning" role="status"><Icon name="alert" size={20} /><div>{maintenance}</div></div>}
       {storefront?.texts?.home_notice && <div className="banner banner-info" role="status"><Icon name="bell" size={20} /><div>{storefront.texts.home_notice}</div></div>}
+      {(offline && cachedAt) || !online ? <OfflineBar cachedAt={cachedAt || undefined} /> : null}
+      {activeOrders.slice(0,2).map(order => <button key={'a'+order.id} type="button" className="active-order" onClick={() => { go('orders'); setOrderOpen(order.id); }}><Icon name="truck" size={22} /><span><span className="t-caption">{t('Faol buyurtma')} · <span className="num">{order.orderNumber}</span></span><strong>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[order.stage]||order.status}</strong></span><Icon name="chevron" size={18} /></button>)}
       {awaiting.map(order => <ConfirmDelivery key={order.id} compact busy={orderBusy===order.id} onConfirm={() => confirmOrder(order)} onDispute={reason => disputeOrder(order,reason)} />)}
       <div className="home-top">
-        <button className="search-trigger" onClick={openSearch}><Icon name="search" size={20} /><span>Mahsulot qidirish</span></button>
+        <button className="search-trigger" onClick={openSearch}><Icon name="search" size={20} /><span>{t('Mahsulot qidirish')}</span></button>
         <LocationStrip storefront={storefront} user={userLocation} address={hasPoint(addresses.current) || addresses.current?.confirmed ? addresses.current.text : undefined} locating={locating} onStore={() => setStoreOpen(true)} onUser={locateUser} />
       </div>
-      <BannerCarousel banners={storefront?.banners || []} fallback={storefront?.defaultBanner || {title:settings.banner_title||'Fayz Market',subtitle:settings.banner_subtitle||'Siz uchun aksessuarlar'}} onCta={bannerAction} dark={dark} />
-      {categories.length>0 && <section className="block"><SectionHeader title="Kategoriyalar" /><div className="rail cats">{categories.map(c => <button key={c.id} className="cat-tile" onClick={() => { setCategory(c.slug); go('catalog'); }}><span className="cat-initial" aria-hidden="true">{c.name.slice(0,1)}</span><span>{c.name}</span></button>)}</div></section>}
-      {featured.length>0 && <section className="block"><SectionHeader title="Tanlangan mahsulotlar" /><div className="rail products-rail">{featured.map(p => card(p,true))}</div></section>}
-      <section className="block"><SectionHeader title={category ? (categories.find(c => c.slug===category)?.name || 'Mahsulotlar') : 'Barcha mahsulotlar'} action={<button className="link-btn" onClick={() => go('catalog')}>Katalog<Icon name="chevron" size={16} /></button>} />{productGrid}</section>
+      <BannerCarousel banners={storefront?.banners || []} fallback={storefront?.defaultBanner || {title:settings.banner_title||t('Fayz Market'),subtitle:settings.banner_subtitle||t('Siz uchun aksessuarlar')}} onCta={bannerAction} dark={dark} />
+      {categories.length>0 && <section className="block"><SectionHeader title={t('Kategoriyalar')} /><div className="rail cats">{categories.map(c => <button key={c.id} className="cat-tile" onClick={() => { setCategory(c.slug); go('catalog'); }}><span className="cat-initial" aria-hidden="true">{c.name.slice(0,1)}</span><span>{c.name}</span></button>)}</div></section>}
+      {featured.length>0 && <section className="block"><SectionHeader title={t('Tanlangan mahsulotlar')} /><div className="rail products-rail">{featured.map(p => card(p,true))}</div></section>}
+      <section className="block"><SectionHeader title={category ? (categories.find(c => c.slug===category)?.name || t('Mahsulotlar')) : t('Barcha mahsulotlar')} action={<button className="link-btn" onClick={() => go('catalog')}>{t('Katalog')}<Icon name="chevron" size={16} /></button>} />{productGrid}</section>
     </div>;
   } else if (tab==='catalog') {
     screen = <div className="screen">
       <div className="catalog-tools">
-        <h1 className="t-h1">Katalog</h1>
-        <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">Mahsulot qidirish</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mahsulot qidirish" enterKeyHint="search" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label="Qidiruvni tozalash"><Icon name="close" size={18} /></button>}</label>
-        <div className="rail chips" role="group" aria-label="Kategoriya"><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>Barchasi</button>{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
-        <div className="results-row"><span className="t-label num">{loading && !products.length ? 'Yuklanmoqda...' : `${total} ta mahsulot`}</span><label className="sort-select"><Icon name="sort" size={16} /><span className="visually-hidden">Saralash</span><select value={sort} onChange={e => setSort(e.target.value)}>{sorts.map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label></div>
+        <h1 className="t-h1">{t('Katalog')}</h1>
+        <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">{t('Mahsulot qidirish')}</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false),150)} onKeyDown={e => { if(e.key==='Enter') pickSearch(search); }} placeholder={t('Mahsulot qidirish')} enterKeyHint="search" autoComplete="off" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('Qidiruvni tozalash')}><Icon name="close" size={18} /></button>}</label>
+        <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
+        {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(localStorage))} />}
+        <CatalogToolbar total={total} loading={loading} sort={sort} filters={filters} onSort={() => setSortOpen(true)} onFilters={() => setFilterOpen(true)} />
+        <ActiveFilters category={category} categoryName={categories.find(c => c.slug===category)?.name} search={search} filters={filters} onClearCategory={() => setCategory('')} onClearSearch={() => setSearch('')} onChange={setFilters} onClearAll={clearAll} />
       </div>
       {productGrid}
     </div>;
   } else if (tab==='cart') {
     screen = <div className="screen">
-      <header className="page-head"><h1 className="t-h1">Savat</h1>{cartItems.length>0 && <span className="t-caption num">{cartCount} dona mahsulot</span>}</header>
+      <header className="page-head"><h1 className="t-h1">{t('Savat')}</h1>{cartItems.length>0 && <span className="t-caption num">{t('{0} dona mahsulot', cartCount)}</span>}</header>
       {cartNotice && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{cartNotice}</div></div>}
       {cartItems.length ? <>
         <div className="cart-list">{cartItems.map(({key,product,variant,quantity:count,price,compare,stock,image}) => <div className="cart-row" key={key}>
           <button className="cart-thumb" onClick={() => openProduct(product)} aria-label={product.name}><ProductImage src={image} /></button>
-          <div className="cart-info"><span className="cart-name">{product.name}</span>{variant && <span className="cart-variant">{variant.label}</span>}<span className="t-caption num">{money(price)} / dona{discountPercent(price,compare) ? <>{' '}<s className="old-price">{money(compare)}</s></> : null}</span>
-            <div className="cart-bottom"><div className="stepper" role="group" aria-label={`${product.name}${variant ? ' '+variant.label : ''} miqdori`}><button onClick={() => quantity(product,-1,variant)} aria-label={count===1?'Savatdan olib tashlash':'Kamaytirish'}><Icon name={count===1?'trash':'minus'} size={17} /></button><b className="num" aria-live="polite">{count}</b><button onClick={() => quantity(product,1,variant)} disabled={count>=stock} aria-label="Koʻpaytirish"><Icon name="plus" size={17} /></button></div><strong className="num">{money(price*count)}</strong></div>
+          <div className="cart-info"><span className="cart-name">{product.name}</span>{variant && <span className="cart-variant">{variant.label}</span>}<span className="t-caption num">{money(price)} {" "}{t('/ dona')}{discountPercent(price,compare) ? <>{' '}<s className="old-price">{money(compare)}</s></> : null}</span>
+            <div className="cart-bottom"><div className="stepper" role="group" aria-label={`${product.name}${variant ? ' '+variant.label : ''} miqdori`}><button onClick={() => quantity(product,-1,variant)} aria-label={count===1?t('Savatdan olib tashlash'):t('Kamaytirish')}><Icon name={count===1?'trash':'minus'} size={17} /></button><b className="num" aria-live="polite">{count}</b><button onClick={() => quantity(product,1,variant)} disabled={count>=stock} aria-label={t('Koʻpaytirish')}><Icon name="plus" size={17} /></button></div><strong className="num">{money(price*count)}</strong></div>
           </div>
         </div>)}</div>
-        <div className="summary"><div><span>Mahsulotlar ({cartCount} dona)</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>Chegirma</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>Yetkazib berish (kuryer)</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> dan oshsa — yetkazib berish bepul</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>Kuryer narxini doʻkon tasdiqlaydi{pickupOffered ? '; olib ketishda qoʻshilmaydi' : ''}.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>Jami</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> + yetkazish</small> : null}</strong></div></div>
-        <div className="action-bar"><div className="action-meta"><span className="t-caption">Jami</span><strong className="num">{money(cartTotal+feeFor(false))}</strong></div><button className="btn btn-primary btn-lg" onClick={openCheckout}>Buyurtma berish</button></div>
-      </> : <EmptyState icon="bag" title="Savat boʻsh" text="Yoqqan mahsulotni savatga qoʻshing — u shu yerda saqlanadi." action={<button className="btn btn-primary" onClick={() => go('catalog')}>Katalogga oʻtish</button>} />}
+        <div className="summary"><div><span>{t('Mahsulotlar ({0} dona)', cartCount)}</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{t('Yetkazib berish (kuryer)')}</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> {" "}{t('dan oshsa — yetkazib berish bepul')}</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>{t('Kuryer narxini doʻkon tasdiqlaydi')}{pickupOffered ? t('; olib ketishda qoʻshilmaydi') : ''}.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>{t('Jami')}</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div></div>
+        <div className="action-bar"><div className="action-meta"><span className="t-caption">{t('Jami')}</span><strong className="num">{money(cartTotal+feeFor(false))}</strong></div><button className="btn btn-primary btn-lg" onClick={openCheckout}>{t('Buyurtma berish')}</button></div>
+      </> : <EmptyState icon="bag" title={t('Savat boʻsh')} text={t('Yoqqan mahsulotni savatga qoʻshing — u shu yerda saqlanadi.')} action={<button className="btn btn-primary" onClick={() => go('catalog')}>{t('Katalogga oʻtish')}</button>} />}
     </div>;
   } else if (tab==='orders') {
     screen = <div className="screen">
-      <header className="page-head row"><h1 className="t-h1">Buyurtmalarim</h1><button className="icon-btn filled" onClick={() => refreshOrders()} disabled={ordersLoading} aria-label="Yangilash"><span className={ordersLoading?'spin-icon':''}><Icon name="refresh" size={20} /></span></button></header>
-      {confirmation && <div className="banner banner-success" role="status"><Icon name="check" size={20} stroke={2.2} /><div><strong>Buyurtma qabul qilindi</strong>Raqami: <span className="num">{confirmation}</span>. Holati va toʻlovini shu yerda kuzatishingiz mumkin.</div></div>}
-      {orderError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{orderError}<br /><button className="btn btn-sm btn-secondary" onClick={() => refreshOrders()}>Qayta urinish</button></div></div>}
-      {!orderList.length && <EmptyState icon="receipt" title="Hali buyurtma yoʻq" text="Birinchi buyurtmangizni bering — holati shu yerda koʻrinadi." action={<button className="btn btn-primary" onClick={() => go('catalog')}>Katalogga oʻtish</button>} />}
-      <div className="order-list">{orderList.map(({id,order,saved}) => { const stage=order?.stage||order?.status; const trackable=order && ['assigned','courier_accepted','picked_up','on_the_way','arrived','delivered_pending_confirmation','disputed'].includes(order.stage); const reviewable=order && order.canReview && (order.items.some(i => !order.reviewed.products.includes(i.productId)) || (order.reviewed.courierRatable && !order.reviewed.courier)); return <article className="order-card" key={id}>
-        <div className="order-top"><div><span className="t-caption">Buyurtma{order?.fulfillment==='pickup' ? ' · olib ketish' : ''}</span><strong className="num order-no">{order?.orderNumber||saved?.orderNumber}</strong></div>{order && stage ? <span className={`badge badge-${order.fulfillment==='pickup' ? (order.status==='shipped' ? 'confirmed' : order.status) : stageBadge[stage]||order.status}`}>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[stage]||statusNames[order.status]||order.status}</span> : orderError && !ordersLoading ? <span className="t-caption">Yuklanmadi</span> : <span className="skeleton" style={{width:84,height:24,borderRadius:99}} />}</div>
+      <header className="page-head row"><h1 className="t-h1">{t('Buyurtmalarim')}</h1><button className="icon-btn filled" onClick={() => refreshOrders()} disabled={ordersLoading} aria-label={t('Yangilash')}><span className={ordersLoading?'spin-icon':''}><Icon name="refresh" size={20} /></span></button></header>
+      {confirmation && <div className="banner banner-success" role="status"><Icon name="check" size={20} stroke={2.2} /><div><strong>{t('Buyurtma qabul qilindi')}</strong>{t('Raqami:')}{" "}<span className="num">{confirmation}</span>{t('. Holati va toʻlovini shu yerda kuzatishingiz mumkin.')}</div></div>}
+      {orderError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{orderError}<br /><button className="btn btn-sm btn-secondary" onClick={() => refreshOrders()}>{t('Qayta urinish')}</button></div></div>}
+      {!orderList.length && <EmptyState icon="receipt" title={t('Hali buyurtma yoʻq')} text={t('Birinchi buyurtmangizni bering — holati shu yerda koʻrinadi.')} action={<button className="btn btn-primary" onClick={() => go('catalog')}>{t('Katalogga oʻtish')}</button>} />}
+      <NoticeList notices={notices} onOpen={id => setOrderOpen(id)} />
+      <div className="order-list">{orderList.map(({id,order,saved}) => { const stage=order?.stage||order?.status; const trackable=order && ['assigned','courier_accepted','picked_up','on_the_way','arrived','delivered_pending_confirmation','disputed'].includes(order.stage); const reviewable=order && order.canReview && (order.items.some(i => !order.reviewed.products.includes(i.productId)) || (order.reviewed.courierRatable && !order.reviewed.courier)); return <article className="order-card" key={id} onClick={e => { if(order && !(e.target as HTMLElement).closest('button,a,textarea,input')) setOrderOpen(id); }}>
+        <div className="order-top"><div><span className="t-caption">{t('Buyurtma')}{order?.fulfillment==='pickup' ? t(' · olib ketish') : ''}</span><strong className="num order-no">{order?.orderNumber||saved?.orderNumber}</strong></div>{order && stage ? <span className={`badge badge-${order.fulfillment==='pickup' ? (order.status==='shipped' ? 'confirmed' : order.status) : stageBadge[stage]||order.status}`}>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[stage]||statusNames[order.status]||order.status}</span> : orderError && !ordersLoading ? <span className="t-caption">{t('Yuklanmadi')}</span> : <span className="skeleton" style={{width:84,height:24,borderRadius:99}} />}</div>
         {order ? <>
           <span className="t-caption">{formatDateTime(order.createdAt)}</span>
           <ul className="order-items">{order.items.map((item,i) => <li key={i}><span>{item.name}</span><span className="num">× {item.quantity}</span></li>)}</ul>
-          {!!order.discountTotal && <div className="order-fee discount-line"><span>Chegirma</span><span className="num">−{money(order.discountTotal)}</span></div>}
-          {!!order.deliveryFee && <div className="order-fee"><span>Yetkazib berish</span><span className="num">{money(order.deliveryFee)}</span></div>}
-          {order.deliveryFeePending && order.status!=='cancelled' && <div className="order-fee"><span>Yetkazib berish</span><span className="badge plain badge-new">Doʻkon aniqlaydi</span></div>}
-          <div className="order-total"><span>Jami</span><strong className="num">{money(order.total)}</strong></div>
+          {!!order.discountTotal && <div className="order-fee discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(order.discountTotal)}</span></div>}
+          {!!order.deliveryFee && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="num">{money(order.deliveryFee)}</span></div>}
+          {order.deliveryFeePending && order.status!=='cancelled' && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="badge plain badge-new">{t('Doʻkon aniqlaydi')}</span></div>}
+          <div className="order-total"><span>{t('Jami')}</span><strong className="num">{money(order.total)}</strong></div>
           {order.payment && <div className="order-pay">
             <div className="pay-line"><span className="t-caption"><Icon name={paymentIcons[order.payment.method]||'wallet'} size={15} /> {paymentMethodNames[order.payment.method]||order.payment.method}</span><span className={`badge plain badge-${paymentStatusBadge[order.payment.status]||'new'}`}>{paymentStatusNames[order.payment.status]||order.payment.status}</span></div>
-            {order.payment.note && <p className="t-caption">Sabab: {order.payment.note}</p>}
-            {order.payment.bankTransferDetails && <><p className="t-caption">Quyidagi rekvizitlarga <b className="num">{money(order.total)}</b> oʻtkazing, izohga buyurtma raqamini yozing:</p><div className="pay-details">{order.payment.bankTransferDetails}</div></>}
-            {order.payment.canClaimTransfer && <button className="btn btn-sm btn-secondary" disabled={paying===order.id} onClick={() => claimTransfer(order)}><Icon name="check" size={16} />Pulni oʻtkazdim</button>}
-            {order.payment.canPayOnline && <button className="btn btn-sm btn-primary" disabled={paying===order.id} onClick={() => payOnline(order)}>{paying===order.id ? <span className="spinner" /> : <Icon name="wallet" size={16} />}{order.payment.status==='verifying' ? 'Toʻlov sahifasini qayta ochish' : `${paymentMethodNames[order.payment.method]} orqali toʻlash`}</button>}
+            {order.payment.note && <p className="t-caption">{t('Sabab:')}{" "}{order.payment.note}</p>}
+            {order.payment.bankTransferDetails && <><p className="t-caption">{t('Quyidagi rekvizitlarga')}{" "}<b className="num">{money(order.total)}</b> {" "}{t('oʻtkazing, izohga buyurtma raqamini yozing:')}</p><div className="pay-details">{order.payment.bankTransferDetails}</div></>}
+            {order.payment.canClaimTransfer && <button className="btn btn-sm btn-secondary" disabled={paying===order.id} onClick={() => claimTransfer(order)}><Icon name="check" size={16} />{t('Pulni oʻtkazdim')}</button>}
+            {order.payment.canPayOnline && <button className="btn btn-sm btn-primary" disabled={paying===order.id} onClick={() => payOnline(order)}>{paying===order.id ? <span className="spinner" /> : <Icon name="wallet" size={16} />}{order.payment.status==='verifying' ? t('Toʻlov sahifasini qayta ochish') : t('{0} orqali toʻlash', paymentMethodNames[order.payment.method])}</button>}
           </div>}
           {order.canConfirm && <ConfirmDelivery busy={orderBusy===order.id} onConfirm={() => confirmOrder(order)} onDispute={reason => disputeOrder(order,reason)} />}
-          {order.stage==='disputed' && <div className="banner banner-warning"><Icon name="alert" size={20} /><div>Xabaringiz doʻkonga yuborildi. Administrator tekshirib, siz bilan bogʻlanadi.</div></div>}
+          {order.stage==='disputed' && <div className="banner banner-warning"><Icon name="alert" size={20} /><div>{t('Xabaringiz doʻkonga yuborildi. Administrator tekshirib, siz bilan bogʻlanadi.')}</div></div>}
           {(trackable || reviewable) && <div className="order-actions">
-            {trackable && <button className="btn btn-sm btn-secondary" onClick={() => setTracking(order)}><Icon name="map" size={16} />Kuzatish</button>}
-            {reviewable && <button className="btn btn-sm btn-primary" onClick={() => setReviewing(order)}><Icon name="star" size={16} />Baholash</button>}
+            {trackable && <button className="btn btn-sm btn-secondary" onClick={() => setTracking(order)}><Icon name="map" size={16} />{t('Kuzatish')}</button>}
+            {reviewable && <button className="btn btn-sm btn-primary" onClick={() => setReviewing(order)}><Icon name="star" size={16} />{t('Baholash')}</button>}
           </div>}
         </> : !orderError && <div aria-hidden="true"><div className="skeleton" style={{height:12,width:'40%',marginTop:4}} /><div className="skeleton" style={{height:12,width:'75%',marginTop:14}} /></div>}
       </article>; })}</div>
     </div>;
   } else {
     screen = <div className="screen">
-      <header className="page-head"><h1 className="t-h1">Profil</h1></header>
+      <header className="page-head"><h1 className="t-h1">{t('Profil')}</h1></header>
       {accountError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{accountError}</div></div>}
       {customer ? <section className="panel account-panel">
-        <div className="account-row"><span className="avatar" aria-hidden="true">{(customer.name||'?').slice(0,1).toUpperCase()}</span><div><strong>{customer.name||'Mijoz'}</strong><span className="t-caption num">{customer.phone ? <>{customer.phone}{customer.phoneVerified && <span className="verified"><Icon name="shield" size={13} />tasdiqlangan</span>}</> : 'Telefon tasdiqlanmagan'}</span>{customer.telegram && <span className="t-caption">Telegram{customer.telegram.username ? ` · @${customer.telegram.username}` : ''}</span>}{customer.email && <span className="t-caption">{customer.email}</span>}</div></div>
+        <div className="account-row"><span className="avatar" aria-hidden="true">{(customer.name||'?').slice(0,1).toUpperCase()}</span><div><strong>{customer.name||t('Mijoz')}</strong><span className="t-caption num">{customer.phone ? <>{customer.phone}{customer.phoneVerified && <span className="verified"><Icon name="shield" size={13} />{t('tasdiqlangan')}</span>}</> : t('Telefon tasdiqlanmagan')}</span>{customer.telegram && <span className="t-caption">{t('Telegram')}{customer.telegram.username ? ` · @${customer.telegram.username}` : ''}</span>}{customer.email && <span className="t-caption">{customer.email}</span>}</div></div>
         <div className="info-rows">
-          {!customer.phoneVerified && <button className="info-row as-btn" onClick={() => setLinkPhone(true)}><Icon name="phone" size={20} /><div><span>Telefonni tasdiqlash</span><span className="t-caption">SMS kod bilan</span></div><Icon name="chevron" size={18} /></button>}
-          {!customer.telegram && authConfig?.telegram.enabled && <button className="info-row as-btn" onClick={() => authConfig && startTelegram('link',authConfig)}><Icon name="send" size={20} /><div><span>Telegramni bogʻlash</span><span className="t-caption">Keyingi safar Telegram orqali kirish</span></div><Icon name="chevron" size={18} /></button>}
-          {bio==='available' && <label className="info-row as-btn toggle-row"><Icon name="fingerprint" size={20} /><div><span>Barmoq izi bilan kirish</span><span className="t-caption">Sessiya telefon xavfsiz xotirasida shifrlanadi</span></div><input type="checkbox" checked={localStorage.getItem(BIO_FLAG)==='1'} onChange={toggleBiometric} /></label>}
-          {bio==='none' && <div className="info-row"><Icon name="fingerprint" size={20} /><div><span>Barmoq izi</span><span className="t-caption">Telefon sozlamalarida barmoq izini qoʻshing</span></div></div>}
-          <button className="info-row as-btn" onClick={signOut}><Icon name="logout" size={20} /><div><span>Chiqish</span></div><Icon name="chevron" size={18} /></button>
-          <button className="info-row as-btn danger-row" onClick={() => setDeleteAsk(true)}><Icon name="trash" size={20} /><div><span>Hisobni oʻchirish</span></div><Icon name="chevron" size={18} /></button>
+          {!customer.phoneVerified && <button className="info-row as-btn" onClick={() => setLinkPhone(true)}><Icon name="phone" size={20} /><div><span>{t('Telefonni tasdiqlash')}</span><span className="t-caption">{t('SMS kod bilan')}</span></div><Icon name="chevron" size={18} /></button>}
+          {!customer.telegram && authConfig?.telegram.enabled && <button className="info-row as-btn" onClick={() => authConfig && startTelegram('link',authConfig)}><Icon name="send" size={20} /><div><span>{t('Telegramni bogʻlash')}</span><span className="t-caption">{t('Keyingi safar Telegram orqali kirish')}</span></div><Icon name="chevron" size={18} /></button>}
+          {bio==='available' && <label className="info-row as-btn toggle-row"><Icon name="fingerprint" size={20} /><div><span>{t('Barmoq izi bilan kirish')}</span><span className="t-caption">{t('Sessiya telefon xavfsiz xotirasida shifrlanadi')}</span></div><input type="checkbox" checked={localStorage.getItem(BIO_FLAG)==='1'} onChange={toggleBiometric} /></label>}
+          {bio==='none' && <div className="info-row"><Icon name="fingerprint" size={20} /><div><span>{t('Barmoq izi')}</span><span className="t-caption">{t('Telefon sozlamalarida barmoq izini qoʻshing')}</span></div></div>}
+          <button className="info-row as-btn" onClick={signOut}><Icon name="logout" size={20} /><div><span>{t('Chiqish')}</span></div><Icon name="chevron" size={18} /></button>
+          <button className="info-row as-btn danger-row" onClick={() => setDeleteAsk(true)}><Icon name="trash" size={20} /><div><span>{t('Hisobni oʻchirish')}</span></div><Icon name="chevron" size={18} /></button>
         </div>
-        {deleteAsk && <div className="banner banner-error" role="alertdialog" aria-label="Hisobni oʻchirish"><Icon name="alert" size={20} /><div><strong>Hisob butunlay oʻchiriladi</strong><p className="t-caption">Ism, telefon, email va kirish maʼlumotlari oʻchiriladi. Buyurtmalar tarixi doʻkonda hisob-kitob uchun saqlanadi.</p><div className="cta-row"><button className="btn btn-danger" disabled={deleting} onClick={deleteAccount}>{deleting ? 'Oʻchirilmoqda…' : 'Ha, oʻchirish'}</button><button className="btn btn-secondary" onClick={() => setDeleteAsk(false)}>Bekor qilish</button></div></div></div>}
+        {deleteAsk && <div className="banner banner-error" role="alertdialog" aria-label={t('Hisobni oʻchirish')}><Icon name="alert" size={20} /><div><strong>{t('Hisob butunlay oʻchiriladi')}</strong><p className="t-caption">{t('Ism, telefon, email va kirish maʼlumotlari oʻchiriladi. Buyurtmalar tarixi doʻkonda hisob-kitob uchun saqlanadi.')}</p><div className="cta-row"><button className="btn btn-danger" disabled={deleting} onClick={deleteAccount}>{deleting ? t('Oʻchirilmoqda…') : t('Ha, oʻchirish')}</button><button className="btn btn-secondary" onClick={() => setDeleteAsk(false)}>{t('Bekor qilish')}</button></div></div></div>}
       </section> : <section className="panel account-cta">
-        <div className="account-row"><span className="empty-icon small"><Icon name="user" size={24} /></span><div><strong>Hisobingizga kiring</strong><span className="t-caption">Buyurtmalaringiz barcha qurilmalarda saqlanadi, yetkazilgandan keyin baho qoldirasiz.</span></div></div>
-        {authConfig?.phone.codeLogin ? <div className="cta-stack"><button className="btn btn-primary btn-lg btn-block" onClick={() => setQuickLogin(true)}><Icon name="phone" size={20} />Telefon raqam bilan kirish</button><button className="btn btn-secondary btn-block" onClick={() => setAuthSheet('login')}>Boshqa usullar: parol, email</button></div>
-          : <div className="cta-row"><button className="btn btn-primary" onClick={() => setAuthSheet('login')}>Kirish</button><button className="btn btn-secondary" onClick={() => setAuthSheet('register')}>Roʻyxatdan oʻtish</button></div>}
-        {authConfig?.telegram.enabled && <button className="btn btn-telegram btn-block" onClick={() => authConfig && startTelegram('login',authConfig)}><Icon name="send" size={18} />Telegram orqali kirish</button>}
-        <p className="t-caption">Hisobsiz ham buyurtma berishingiz mumkin.</p>
+        <div className="account-row"><span className="empty-icon small"><Icon name="user" size={24} /></span><div><strong>{t('Hisobingizga kiring')}</strong><span className="t-caption">{t('Buyurtmalaringiz barcha qurilmalarda saqlanadi, yetkazilgandan keyin baho qoldirasiz.')}</span></div></div>
+        {authConfig?.phone.codeLogin ? <div className="cta-stack"><button className="btn btn-primary btn-lg btn-block" onClick={() => setQuickLogin(true)}><Icon name="phone" size={20} />{t('Telefon raqam bilan kirish')}</button><button className="btn btn-secondary btn-block" onClick={() => setAuthSheet('login')}>{t('Boshqa usullar: parol, email')}</button></div>
+          : <div className="cta-row"><button className="btn btn-primary" onClick={() => setAuthSheet('login')}>{t('Kirish')}</button><button className="btn btn-secondary" onClick={() => setAuthSheet('register')}>{t('Roʻyxatdan oʻtish')}</button></div>}
+        {authConfig?.telegram.enabled && <button className="btn btn-telegram btn-block" onClick={() => authConfig && startTelegram('login',authConfig)}><Icon name="send" size={18} />{t('Telegram orqali kirish')}</button>}
+        <p className="t-caption">{t('Hisobsiz ham buyurtma berishingiz mumkin.')}</p>
       </section>}
-      {(profile.customerName.trim() || profile.phone.length>4) && <div className="profile-card"><div className="avatar" aria-hidden="true">{profile.customerName.trim() ? profile.customerName.trim().slice(0,1).toUpperCase() : <Icon name="user" size={26} />}</div><div><strong>{profile.customerName.trim() || 'Ismingizni kiriting'}</strong><span className="t-caption num">{profile.phone.length>4 ? profile.phone : 'Telefon raqami kiritilmagan'}</span></div></div>}
-      <section className="panel"><SectionHeader title="Yetkazib berish maʼlumotlari" /><p className="t-caption panel-note">Maʼlumotlar faqat shu telefonda saqlanadi va buyurtma berishda avtomatik toʻldiriladi.</p><div className="form-stack">{profileFields(false)}
-        <div className="field"><span className="field-label">Manzil</span>{dropoff ? <div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{addressTitle(dropoff)}</strong><span className="t-caption">{dropoff.details || (hasPoint(dropoff) ? 'Xaritada belgilangan' : 'Faqat matn')}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'profile'})}>Oʻzgartirish</button></div>
-          : <div className="loc-choice"><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'profile',locate:true})}><Icon name="target" size={20} />Joylashuvimni aniqlash (GPS)</button><button className="btn btn-quiet btn-block loc-btn" onClick={() => setAddressSheet({for:'profile'})}><Icon name="map" size={20} />Xaritada tanlash yoki yozish</button></div>}
-          {addresses.list.length>1 && <span className="field-hint">Saqlangan manzillar: {addresses.list.length} ta — «Oʻzgartirish» orqali tanlang</span>}</div>
+      {(profile.customerName.trim() || profile.phone.length>4) && <div className="profile-card"><div className="avatar" aria-hidden="true">{profile.customerName.trim() ? profile.customerName.trim().slice(0,1).toUpperCase() : <Icon name="user" size={26} />}</div><div><strong>{profile.customerName.trim() || t('Ismingizni kiriting')}</strong><span className="t-caption num">{profile.phone.length>4 ? profile.phone : t('Telefon raqami kiritilmagan')}</span></div></div>}
+      <section className="panel"><SectionHeader title={t('Yetkazib berish maʼlumotlari')} /><p className="t-caption panel-note">{t('Maʼlumotlar faqat shu telefonda saqlanadi va buyurtma berishda avtomatik toʻldiriladi.')}</p><div className="form-stack">{profileFields(false)}
+        <div className="field"><span className="field-label">{t('Manzil')}</span>{dropoff ? <div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{addressTitle(dropoff)}</strong><span className="t-caption">{dropoff.details || (hasPoint(dropoff) ? t('Xaritada belgilangan') : t('Faqat matn'))}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'profile'})}>{t('Oʻzgartirish')}</button></div>
+          : <div className="loc-choice"><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'profile',locate:true})}><Icon name="target" size={20} />{t('Joylashuvimni aniqlash (GPS)')}</button><button className="btn btn-quiet btn-block loc-btn" onClick={() => setAddressSheet({for:'profile'})}><Icon name="map" size={20} />{t('Xaritada tanlash yoki yozish')}</button></div>}
+          {addresses.list.length>1 && <span className="field-hint">{t('Saqlangan manzillar: {0} ta — «Oʻzgartirish» orqali tanlang', addresses.list.length)}</span>}</div>
       </div></section>
-      <section className="panel"><SectionHeader title="Koʻrinish" /><div className="themes" role="radiogroup" aria-label="Rang mavzusi">{Object.entries(themes).map(([key,t]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${t.swatch[0]} 0 50%, ${t.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{t.label}</span></button>)}</div></section>
-      {hasAbout(storefront?.about) && <section className="panel"><div className="info-rows"><button className="info-row as-btn" onClick={() => setAboutOpen(true)}><Icon name="store" size={20} /><div><span>Biz haqimizda</span><span className="t-caption">Kompaniya, ijtimoiy tarmoqlar, aloqa</span></div><Icon name="chevron" size={18} /></button></div></section>}
-      <section className="panel"><SectionHeader title="Doʻkon bilan aloqa" /><div className="info-rows">{storefront?.store.configured && <button className="info-row as-btn" onClick={() => setStoreOpen(true)}><Icon name="store" size={20} /><div><span className="t-caption">Doʻkon manzili</span><span>{storefront.store.address||storefront.store.name}</span></div><Icon name="chevron" size={18} /></button>}<div className="info-row"><Icon name="phone" size={20} /><div><span className="t-caption">Telefon</span><span className="num">{settings.contact_phone||'Aloqa raqami kiritilmagan'}</span></div></div>{settings.delivery_info && <div className="info-row"><Icon name="truck" size={20} /><div><span className="t-caption">Yetkazib berish</span><span>{settings.delivery_info}</span></div></div>}</div></section>
-      {debug && <section className="panel"><SectionHeader title="Texnik sozlamalar" /><p className="t-caption panel-note">Faqat sinov (debug) ilovasida koʻrinadi.</p><div className="info-rows"><button className="info-row as-btn" onClick={openApiSettings}><Icon name="server" size={20} /><div><span>Server (API) manzili</span><span className="t-caption">Server manzilini oʻzgartirish</span></div><Icon name="chevron" size={18} /></button><button className="info-row as-btn" onClick={nativeReload}><Icon name="refresh" size={20} /><div><span>Ilovani qayta yuklash</span><span className="t-caption">Serverdan maʼlumotlarni qaytadan olish</span></div><Icon name="chevron" size={18} /></button></div></section>}
-      <section className="panel"><SectionHeader title="Maxfiylik" /><div className="info-rows">
-        <label className="info-row as-btn toggle-row"><Icon name="chart" size={20} /><div><span>Anonim statistika</span><span className="t-caption">Ilovani yaxshilash uchun umumiy foydalanish statistikasi</span></div><input type="checkbox" checked={!statsOff} onChange={e => { setAnalyticsOptOut(!e.target.checked); setStatsOff(!e.target.checked); }} /></label>
-        <button className="info-row as-btn" onClick={() => openExternal(`${API}/privacy`)}><Icon name="shield" size={20} /><div><span>Maxfiylik siyosati</span></div><Icon name="chevron" size={18} /></button>
+      <section className="panel"><SectionHeader title={t('Til')} /><LanguagePicker /></section>
+      <section className="panel"><div className="info-rows"><Row icon="heart" title={t('Sevimlilar')} caption={favorites.length ? t('{0} ta mahsulot', favorites.length) : t('Hali sevimli mahsulot yoʻq')} onClick={() => setFavOpen(true)} /><Row icon="pin" title={t('Saqlangan manzillar')} caption={addresses.list.length ? t('{0} ta manzil', addresses.list.length) : t('Manzil hali kiritilmagan')} onClick={() => setAddressSheet({for:'profile'})} /></div></section>
+      <section className="panel"><SectionHeader title={t('Koʻrinish')} /><div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div></section>
+      {hasAbout(storefront?.about) && <section className="panel"><div className="info-rows"><button className="info-row as-btn" onClick={() => setAboutOpen(true)}><Icon name="store" size={20} /><div><span>{t('Biz haqimizda')}</span><span className="t-caption">{t('Kompaniya, ijtimoiy tarmoqlar, aloqa')}</span></div><Icon name="chevron" size={18} /></button></div></section>}
+      <section className="panel"><SectionHeader title={t('Doʻkon bilan aloqa')} /><div className="info-rows">{settings.contact_phone && <Row icon="phone" title={t('Yordam: doʻkonga qoʻngʻiroq')} caption={settings.contact_phone} onClick={() => openExternal(`tel:${settings.contact_phone.replace(/[^+\d]/g,'')}`)} />}{storefront?.store.configured && <button className="info-row as-btn" onClick={() => setStoreOpen(true)}><Icon name="store" size={20} /><div><span className="t-caption">{t('Doʻkon manzili')}</span><span>{storefront.store.address||storefront.store.name}</span></div><Icon name="chevron" size={18} /></button>}<div className="info-row"><Icon name="phone" size={20} /><div><span className="t-caption">{t('Telefon')}</span><span className="num">{settings.contact_phone||t('Aloqa raqami kiritilmagan')}</span></div></div>{settings.delivery_info && <div className="info-row"><Icon name="truck" size={20} /><div><span className="t-caption">{t('Yetkazib berish')}</span><span>{settings.delivery_info}</span></div></div>}</div></section>
+      {debug && <section className="panel"><SectionHeader title={t('Texnik sozlamalar')} /><p className="t-caption panel-note">{t('Faqat sinov (debug) ilovasida koʻrinadi.')}</p><div className="info-rows"><button className="info-row as-btn" onClick={openApiSettings}><Icon name="server" size={20} /><div><span>{t('Server (API) manzili')}</span><span className="t-caption">{t('Server manzilini oʻzgartirish')}</span></div><Icon name="chevron" size={18} /></button><button className="info-row as-btn" onClick={nativeReload}><Icon name="refresh" size={20} /><div><span>{t('Ilovani qayta yuklash')}</span><span className="t-caption">{t('Serverdan maʼlumotlarni qaytadan olish')}</span></div><Icon name="chevron" size={18} /></button></div></section>}
+      <section className="panel"><SectionHeader title={t('Maxfiylik')} /><div className="info-rows">
+        <label className="info-row as-btn toggle-row"><Icon name="chart" size={20} /><div><span>{t('Anonim statistika')}</span><span className="t-caption">{t('Ilovani yaxshilash uchun umumiy foydalanish statistikasi')}</span></div><input type="checkbox" checked={!statsOff} onChange={e => { setAnalyticsOptOut(!e.target.checked); setStatsOff(!e.target.checked); }} /></label>
+        <button className="info-row as-btn" onClick={() => openExternal(`${API}/privacy`)}><Icon name="shield" size={20} /><div><span>{t('Maxfiylik siyosati')}</span></div><Icon name="chevron" size={18} /></button>
       </div></section>
-      <p className="t-caption app-version">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION}</p>
+      <p className="t-caption app-version">{t('Fayz Market V1 · versiya')}{" "}{import.meta.env.VITE_APP_VERSION}</p>
     </div>;
   }
 
-  const navItems: [Tab,string,'home'|'grid'|'bag'|'receipt'|'user'][] = [['home','Bosh sahifa','home'],['catalog','Katalog','grid'],['cart','Savat','bag'],['orders','Buyurtmalar','receipt'],['profile','Profil','user']];
+  const navItems: [Tab,string,'home'|'grid'|'bag'|'receipt'|'user'][] = [['home',t('Bosh sahifa'),'home'],['catalog',t('Katalog'),'grid'],['cart',t('Savat'),'bag'],['orders',t('Buyurtmalar'),'receipt'],['profile',t('Profil'),'user']];
   const showHeader = !selected && tab==='home';
   return <div className={`app${selected||(tab==='cart'&&cartItems.length)?' has-action':''}`}>
-    {showHeader && <header className="app-header"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || 'Fayz Market'}</span></div></div><button className="icon-btn header-go" onClick={() => setStoreOpen(true)} aria-label="Doʻkonga yoʻl — xaritada"><Icon name="directions" size={24} /></button></header>}
+    {showHeader && <header className="app-header"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><button className="icon-btn header-go" onClick={() => setStoreOpen(true)} aria-label={t('Doʻkonga yoʻl — xaritada')}><Icon name="directions" size={24} /></button></header>}
     <main key={selected ? 'p'+selected.id : tab} className="main">{screen}</main>
-    <nav className="tabbar" aria-label="Asosiy menyu"><div className="tabbar-inner">{navItems.map(([key,label,icon]) => { const current = tab===key && !selected; return <button key={key} className={current?'current':''} aria-current={current?'page':undefined} aria-label={key==='cart' ? `Savat, ${cartCount} ta mahsulot` : undefined} onClick={() => go(key)}><span className="tab-icon"><Icon name={icon} size={22} stroke={current?2:1.8} />{key==='cart' && cartCount>0 && <span className="tab-badge num">{cartCount>99?'99+':cartCount}</span>}</span><span className="tab-label">{label}</span></button>; })}</div></nav>
-    {checkout && <Sheet title="Buyurtmani rasmiylashtirish" onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting}>{submitting ? <><span className="spinner" />Yuborilmoqda...</> : <>Buyurtmani yuborish<span className="btn-total num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? ' +' : ''}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>Bekor qilish</button></>}>
+    <nav className="tabbar" aria-label={t('Asosiy menyu')}><div className="tabbar-inner">{navItems.map(([key,label,icon]) => { const current = tab===key && !selected; return <button key={key} className={current?'current':''} aria-current={current?'page':undefined} aria-label={key==='cart' ? t('Savat, {0} ta mahsulot', cartCount) : undefined} onClick={() => go(key)}><span className="tab-icon"><Icon name={icon} size={22} stroke={current?2:1.8} />{key==='cart' && cartCount>0 && <span className="tab-badge num">{cartCount>99?'99+':cartCount}</span>}</span><span className="tab-label">{label}</span></button>; })}</div></nav>
+    {checkout && <Sheet title={t('Buyurtmani rasmiylashtirish')} onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting}>{submitting ? <><span className="spinner" />{t('Yuborilmoqda...')}</> : <>{t('Buyurtmani yuborish')}<span className="btn-total num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? ' +' : ''}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>{t('Bekor qilish')}</button></>}>
       <div className="co-summary"><div className="co-items">{cartItems.map(({key,product,variant,quantity:count,price,image}) => <div key={key} className="co-item"><span className="co-thumb"><ProductImage src={image} /></span><span className="co-name"><span className="co-title">{product.name}<span className="t-caption num"> × {count}</span></span>{variant && <span className="co-variant">{variant.label}</span>}</span><span className="num">{money(price*count)}</span></div>)}</div>
-        <div className="co-lines"><div><span>Mahsulotlar summasi</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>Chegirma</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{pickup ? 'Yetkazish haqi' : 'Kuryer / yetkazish haqi'}</span><span className="num">{feeText(pickup)}</span></div></div>
-        <div className="summary-total"><span>Yakuniy jami</span><strong className="num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? <small> + yetkazish</small> : null}</strong></div>
-        {feePending(pickup) && <p className="t-caption">Kuryer narxi tasdiqlangach buyurtmangizda alohida qatorda koʻrinadi.</p>}</div>
+        <div className="co-lines"><div><span>{t('Mahsulotlar summasi')}</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{pickup ? t('Yetkazish haqi') : t('Kuryer / yetkazish haqi')}</span><span className="num">{feeText(pickup)}</span></div></div>
+        <div className="summary-total"><span>{t('Yakuniy jami')}</span><strong className="num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div>
+        {feePending(pickup) && <p className="t-caption">{t('Kuryer narxi tasdiqlangach buyurtmangizda alohida qatorda koʻrinadi.')}</p>}</div>
       {checkoutError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{checkoutError}</div></div>}
-      <div className="form-stack"><h3 className="t-h2">Qabul qilish usuli</h3>
-        <div className="choice-list fulfil-choices" role="radiogroup" aria-label="Qabul qilish usuli">
-          {pickupOffered && <button type="button" role="radio" aria-checked={pickup} className="choice" onClick={() => setFulfillment('pickup')}><span className="choice-icon"><Icon name="store" size={20} /></span><span className="choice-body"><strong>Doʻkondan olib ketish</strong><span>{`${storefront?.store.address || checkoutOptions?.pickupAddress || 'Doʻkon manzili'} · yetkazish haqi qoʻshilmaydi`}</span></span><span className="choice-radio" aria-hidden="true" /></button>}
-          <button type="button" role="radio" aria-checked={!pickup} className="choice" onClick={() => setFulfillment('delivery')}><span className="choice-icon"><Icon name="truck" size={20} /></span><span className="choice-body"><strong>Kuryer orqali yetkazish</strong><span>{feePending(false) ? 'Kuryer narxi: doʻkon tasdiqlaydi' : feeFor(false) ? `Kuryer narxi: ${money(feeFor(false))}` : 'Yetkazish bepul'}</span></span><span className="choice-radio" aria-hidden="true" /></button>
+      <div className="form-stack"><h3 className="t-h2">{t('Qabul qilish usuli')}</h3>
+        <div className="choice-list fulfil-choices" role="radiogroup" aria-label={t('Qabul qilish usuli')}>
+          {pickupOffered && <button type="button" role="radio" aria-checked={pickup} className="choice" onClick={() => setFulfillment('pickup')}><span className="choice-icon"><Icon name="store" size={20} /></span><span className="choice-body"><strong>{t('Doʻkondan olib ketish')}</strong><span>{t('{0} · yetkazish haqi qoʻshilmaydi', storefront?.store.address || checkoutOptions?.pickupAddress || 'Doʻkon manzili')}</span></span><span className="choice-radio" aria-hidden="true" /></button>}
+          <button type="button" role="radio" aria-checked={!pickup} className="choice" onClick={() => setFulfillment('delivery')}><span className="choice-icon"><Icon name="truck" size={20} /></span><span className="choice-body"><strong>{t('Kuryer orqali yetkazish')}</strong><span>{feePending(false) ? t('Kuryer narxi: doʻkon tasdiqlaydi') : feeFor(false) ? t('Kuryer narxi: {0}', money(feeFor(false))) : t('Yetkazish bepul')}</span></span><span className="choice-radio" aria-hidden="true" /></button>
         </div>
       </div>
-      {pickup ? <div className="form-stack"><h3 className="t-h2">Olib ketish manzili</h3>
-        <div className="loc-summary"><Icon name="store" size={20} /><div><strong>{storefront?.store.name||'Fayz Market'}</strong><span className="t-caption">{checkoutOptions?.pickupAddress||storefront?.store.address}</span></div><button className="link-btn" onClick={() => setStoreOpen(true)}>Xaritada</button></div>
-        <p className="t-caption">Buyurtma tayyor boʻlganda holati «Olib ketishga tayyor» boʻladi.</p>
-      </div> : <div className="form-stack"><h3 className="t-h2">Yetkazish manzili</h3>
-        {dropoff ? <><div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{dropoff.text || 'Tanlangan nuqta'}</strong><span className="t-caption num">{hasPoint(dropoff) ? <>{dropoff.source==='gps' ? 'GPS' : 'Xaritada'} · {formatCoords(dropoff)}{dropoff.accuracy ? ` · ±${dropoff.accuracy} m` : ''}</> : 'Xaritada belgilanmagan — kuryer matn boʻyicha topadi'}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'checkout'})}>Oʻzgartirish</button></div><p className="t-caption">{hasPoint(dropoff) ? 'Kuryer shu nuqtaga keladi va yetib kelganda sizga qoʻngʻiroq qiladi.' : 'Aniqroq boʻlishi uchun xaritada belgilashingiz mumkin.'}</p></>
-          : <div className="loc-choice"><button className="btn btn-primary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout',locate:true})}><Icon name="target" size={20} />Joylashuvimni aniqlash (GPS)</button><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout'})}><Icon name="map" size={20} />Xaritada tanlash</button><p className="t-caption">GPS nuqtasi siz tasdiqlagandan keyingina yetkazish manzili boʻladi. Manzilni pastda matn bilan ham yozishingiz mumkin.</p></div>}
-        <Field label="Podyezd, qavat, moʻljal" hint="Ixtiyoriy — kuryerga yordam beradi"><input className="input" value={deliveryDetails} maxLength={300} onChange={e => setDeliveryDetails(e.target.value)} onFocus={revealOnFocus} placeholder="Masalan: 3-podyezd, 5-qavat, doʻkon yonida" /></Field>
+      {pickup ? <div className="form-stack"><h3 className="t-h2">{t('Olib ketish manzili')}</h3>
+        <div className="loc-summary"><Icon name="store" size={20} /><div><strong>{storefront?.store.name||t('Fayz Market')}</strong><span className="t-caption">{checkoutOptions?.pickupAddress||storefront?.store.address}</span></div><button className="link-btn" onClick={() => setStoreOpen(true)}>{t('Xaritada')}</button></div>
+        <p className="t-caption">{t('Buyurtma tayyor boʻlganda holati «Olib ketishga tayyor» boʻladi.')}</p>
+      </div> : <div className="form-stack"><h3 className="t-h2">{t('Yetkazish manzili')}</h3>
+        {addresses.list.length>1 && <div className="rail chips saved-addr" role="radiogroup" aria-label={t('Saqlangan manzillar')}>{addresses.list.slice(0,4).map(a => <button key={a.id} type="button" role="radio" aria-checked={dropoff?.id===a.id} className={`chip${dropoff?.id===a.id?' active':''}`} onClick={() => { addresses.save(a); if(a.text) setProfile(old => ({...old,address:a.text})); setDeliveryDetails(a.details||''); }}><Icon name={hasPoint(a) ? 'pin' : 'home'} size={16} /><span>{addressTitle(a)}</span></button>)}</div>}
+        {dropoff ? <><div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{dropoff.text || t('Tanlangan nuqta')}</strong><span className="t-caption num">{hasPoint(dropoff) ? <>{dropoff.source==='gps' ? t('GPS') : t('Xaritada')} · {formatCoords(dropoff)}{dropoff.accuracy ? ` · ±${dropoff.accuracy} m` : ''}</> : t('Xaritada belgilanmagan — kuryer matn boʻyicha topadi')}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'checkout'})}>{t('Oʻzgartirish')}</button></div><p className="t-caption">{hasPoint(dropoff) ? t('Kuryer shu nuqtaga keladi va yetib kelganda sizga qoʻngʻiroq qiladi.') : t('Aniqroq boʻlishi uchun xaritada belgilashingiz mumkin.')}</p></>
+          : <div className="loc-choice"><button className="btn btn-primary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout',locate:true})}><Icon name="target" size={20} />{t('Joylashuvimni aniqlash (GPS)')}</button><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout'})}><Icon name="map" size={20} />{t('Xaritada tanlash')}</button><p className="t-caption">{t('GPS nuqtasi siz tasdiqlagandan keyingina yetkazish manzili boʻladi. Manzilni pastda matn bilan ham yozishingiz mumkin.')}</p></div>}
+        <Field label={t('Podyezd, qavat, moʻljal')} hint={t('Ixtiyoriy — kuryerga yordam beradi')}><input className="input" value={deliveryDetails} maxLength={300} onChange={e => setDeliveryDetails(e.target.value)} onFocus={revealOnFocus} placeholder={t('Masalan: 3-podyezd, 5-qavat, doʻkon yonida')} /></Field>
       </div>}
-      <div className="form-stack"><h3 className="t-h2">Toʻlov usuli</h3>
-        <div className="choice-list" role="radiogroup" aria-label="Toʻlov usuli">{payOptions.filter(o => !(o.online && feePending(pickup))).map(o => <button type="button" key={o.method} role="radio" aria-checked={paymentMethod===o.method} className="choice" onClick={() => setPaymentMethod(o.method)}><span className="choice-icon"><Icon name={paymentIcons[o.method]||'wallet'} size={20} /></span><span className="choice-body"><strong>{o.label}</strong><span>{paymentHints[o.method]?.(pickup)||''}</span></span><span className="choice-radio" aria-hidden="true" /></button>)}</div>
-        <p className="t-caption">Buyurtma yuborilgani toʻlov qilingani emas: toʻlov doʻkon yoki toʻlov tizimi tasdiqlagandan keyin «Toʻlandi» boʻladi.</p>
+      <div className="form-stack"><h3 className="t-h2">{t('Toʻlov usuli')}</h3>
+        <div className="choice-list" role="radiogroup" aria-label={t('Toʻlov usuli')}>{payOptions.filter(o => !(o.online && feePending(pickup))).map(o => <button type="button" key={o.method} role="radio" aria-checked={paymentMethod===o.method} className="choice" onClick={() => setPaymentMethod(o.method)}><span className="choice-icon"><Icon name={paymentIcons[o.method]||'wallet'} size={20} /></span><span className="choice-body"><strong>{o.label}</strong><span>{paymentHints[o.method]?.(pickup)||''}</span></span><span className="choice-radio" aria-hidden="true" /></button>)}</div>
+        <p className="t-caption">{t('Buyurtma yuborilgani toʻlov qilingani emas: toʻlov doʻkon yoki toʻlov tizimi tasdiqlagandan keyin «Toʻlandi» boʻladi.')}</p>
       </div>
-      <div className="form-stack"><h3 className="t-h2">Qabul qiluvchi</h3>{profileFields(true,!pickup)}<Field label="Izoh" hint="Ixtiyoriy: qulay vaqt va boshqalar"><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
+      <div className="form-stack"><h3 className="t-h2">{t('Qabul qiluvchi')}</h3>{profileFields(true,!pickup)}<Field label={t('Izoh')} hint={t('Ixtiyoriy: qulay vaqt va boshqalar')}><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
     </Sheet>}
     {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
-    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? 'Sizning joylashuvingiz' : addressSheet.for==='checkout' ? 'Yetkazish manzili' : 'Manzilim'} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} />}
+    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} />}
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}
     {authSheet && <AuthSheet api={api} config={authConfig} initialMode={authSheet} onDone={signIn} onClose={() => setAuthSheet(null)} />}
-    {linkPhone && <LinkPhoneSheet api={api} config={authConfig} onClose={() => setLinkPhone(false)} onDone={who => { setCustomer(who); setLinkPhone(false); setToast({message:'Telefon tasdiqlandi'}); }} />}
+    {linkPhone && <LinkPhoneSheet api={api} config={authConfig} onClose={() => setLinkPhone(false)} onDone={who => { setCustomer(who); setLinkPhone(false); setToast({message:t('Telefon tasdiqlandi')}); }} />}
     {tracking && <TrackingSheet api={api} order={tracking} headers={orderHeaders(tracking.id)} apiKey={mapsKey} onClose={() => setTracking(null)} onChanged={() => refreshOrders(true)} />}
-    {reviewing && <ReviewSheet api={api} order={reviewing} headers={orderHeaders(reviewing.id)} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); setToast({message:'Rahmat! Bahoyingiz saqlandi'}); void refreshOrders(true); }} />}
-    {locked && <div className="lock-screen" role="dialog" aria-modal="true" aria-label="Ilova qulflangan">
-      <BrandMark size={72} brand={brand} dark={dark} /><h1 className="t-h1">{brand.name}</h1><p className="t-body t-muted">Hisobingiz barmoq izi bilan himoyalangan</p>
+    {reviewing && <ReviewSheet api={api} order={reviewing} headers={orderHeaders(reviewing.id)} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); setToast({message:t('Rahmat! Bahoyingiz saqlandi')}); void refreshOrders(true); }} />}
+    {locked && <div className="lock-screen" role="dialog" aria-modal="true" aria-label={t('Ilova qulflangan')}>
+      <BrandMark size={72} brand={brand} dark={dark} /><h1 className="t-h1">{brand.name}</h1><p className="t-body t-muted">{t('Hisobingiz barmoq izi bilan himoyalangan')}</p>
       {accountError && <div className="banner banner-error"><Icon name="alert" size={20} /><div>{accountError}</div></div>}
       {/* Once the Keystore key is invalidated the flag is gone: only the password route can work. */}
       {localStorage.getItem(BIO_FLAG)==='1'
-        ? <><button className="btn btn-primary btn-lg btn-block" onClick={unlock}><Icon name="fingerprint" size={22} />Barmoq izi bilan ochish</button>
-          <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setAuthSheet('login'); }}>Parol bilan kirish</button></>
-        : <button className="btn btn-primary btn-lg btn-block" onClick={() => { setLocked(false); setAuthSheet('login'); }}>Parol bilan kirish</button>}
-      <button className="link-btn" onClick={() => setLocked(false)}>Hisobsiz davom etish</button>
+        ? <><button className="btn btn-primary btn-lg btn-block" onClick={unlock}><Icon name="fingerprint" size={22} />{t('Barmoq izi bilan ochish')}</button>
+          <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setAuthSheet('login'); }}>{t('Parol bilan kirish')}</button></>
+        : <button className="btn btn-primary btn-lg btn-block" onClick={() => { setLocked(false); setAuthSheet('login'); }}>{t('Parol bilan kirish')}</button>}
+      <button className="link-btn" onClick={() => setLocked(false)}>{t('Hisobsiz davom etish')}</button>
     </div>}
+    {sortOpen && <SortSheet sort={sort} onPick={setSort} onClose={() => setSortOpen(false)} />}
+    {filterOpen && <FilterSheet filters={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} />}
+    {favOpen && <Sheet title={t('Sevimlilar')} onClose={() => setFavOpen(false)}>{favorites.length ? <div className="fav-list">{favorites.map(f => <div key={f.id} className="fav-row"><button type="button" className="fav-open" onClick={() => { setFavOpen(false); void openSlug(f.slug); }}><span className="cart-thumb"><ProductImage src={f.image} /></span><span className="fav-text"><span className="cart-name">{f.name}</span><span className="t-caption num">{money(f.price)}</span></span></button><button type="button" className="icon-btn" aria-label={t('{0} — olib tashlash', f.name)} onClick={() => setFavorites(toggleFavorite(localStorage,{id:f.id} as Product).list)}><Icon name="trash" size={18} /></button></div>)}</div> : <EmptyState icon="star" title={t('Hali sevimli mahsulot yoʻq')} text={t('Mahsulot kartasidagi yurakchani bosing — u shu yerda saqlanadi.')} />}</Sheet>}
+    {orderOpen>0 && orders[orderOpen] && <OrderSheet order={orders[orderOpen]} onClose={() => setOrderOpen(0)} onRepeat={repeatOrder} />}
     {toast && <Toast message={toast.message} action={toast.action} onAction={toast.onAction} onDone={hideToast} />}
   </div>;
 }

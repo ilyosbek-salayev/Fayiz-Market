@@ -24,23 +24,23 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | OPS-002 | Reliability | Off-machine encrypted copy of `~/FayzMarket-Private` | ops | P2 | S | 02 | owner confirms location | OPEN (owner) |
 | DB-001 | Database | Query-plan check of hot queries on restored copy | api | P2 | S | 02 | no full scans on orders/products lists | OPEN |
 | ARCH-001 | Code quality | Split `index.ts` routes into modules (catalog, orders, admin-auth) without behaviour change | api | P2 | M | 02 | identical test results; routes and shapes unchanged | DONE (Phase 02, 7 modules, route order verified) |
-| UX-C01 | UX | 44 px sort control | customer | P1 | S | 03 | audit: no sort tap target < 40 px | OPEN |
-| UX-C02 | Accessibility | 44 px cart −/+/remove hit areas | customer | P1 | S | 03 | audit clean for cart | OPEN |
-| UX-C03 | UI polishing | Ellipsis for clipped labels on 360 px | customer | P1 | S | 03 | 0 "clipped without ellipsis" | OPEN |
-| UX-C04 | UI polishing | Banner dot hit areas | customer | P2 | S | 03 | audit clean | OPEN |
-| UX-C05 | UX | Price/stock/variant filters | customer+api | P1 | M | 03 | filters combine with search and sort; API backward compatible | OPEN |
-| UX-C06 | Localization | Russian language | customer+admin | P1 | L | 03/04 | every screen translated; language persisted; server texts uz/ru | OPEN |
-| UX-C07 | UX | Order status timeline + ETA | customer | P2 | M | 07 | timeline from `order_events`, ETA from route | OPEN |
-| UX-C08 | UX | Checkout steps, saved addresses | customer | P2 | M | 03 | fewer fields per step; addresses reused | OPEN |
-| UX-C09 | UX | Unified empty/error/offline states with retry | ui | P2 | S | 03 | one component used everywhere | OPEN |
-| UX-C11 | Accessibility | aria-labels + contrast check (axe) | ui | P2 | S | 03 | axe: 0 serious issues | OPEN |
+| UX-C01 | UX | 44 px sort control | customer | P1 | S | 03 | audit: no sort tap target < 40 px | DONE (Phase 03: 48 px sort button + sheet) |
+| UX-C02 | Accessibility | 44 px cart −/+/remove hit areas | customer | P1 | S | 03 | audit clean for cart | DONE (Phase 03: 48 px stepper) |
+| UX-C03 | UI polishing | Ellipsis for clipped labels on 360 px | customer | P1 | S | 03 | 0 "clipped without ellipsis" | DONE (Phase 03; remaining audit hits are screen-reader-only labels) |
+| UX-C04 | UI polishing | Banner dot hit areas | customer | P2 | S | 03 | audit clean | DONE (Phase 03: 48 px dot hit areas) |
+| UX-C05 | UX | Price/stock/variant filters | customer+api | P1 | M | 03 | filters combine with search and sort; API backward compatible | DONE (Phase 03: price range + in stock, API params minPrice/maxPrice/inStock) |
+| UX-C06 | Localization | Russian language | customer+admin | P1 | L | 03/04 | every screen translated; language persisted; server texts uz/ru | DONE for the customer app (Phase 03, 500+ keys); admin app → Phase 04 |
+| UX-C07 | UX | Order status timeline + ETA | customer | P2 | M | 07 | timeline from `order_events`, ETA from route | PARTIAL (Phase 03: status timeline from real timestamps; ETA/live GPS → Phase 07) |
+| UX-C08 | UX | Checkout steps, saved addresses | customer | P2 | M | 03 | fewer fields per step; addresses reused | PARTIAL (Phase 03: saved-address chips, keyboard hints, offline guard; multi-step layout not needed after review) |
+| UX-C09 | UX | Unified empty/error/offline states with retry | ui | P2 | S | 03 | one component used everywhere | DONE (Phase 03: offline bar, cached catalogue, unified empty/no-result states) |
+| UX-C11 | Accessibility | aria-labels + contrast check (axe) | ui | P2 | S | 03 | axe: 0 serious issues | PARTIAL (Phase 03: aria-labels on new controls, 48 px, ≥ 11 px text; axe run → Phase 15) |
 | UX-A01 | UI polishing | Product table actions at 1024–1280 px | admin | P1 | S | 04 | audit clean | OPEN |
 | UX-A02 | Accessibility | Minimum 12 px text | admin | P1 | S | 04 | 0 "text < 11 px" | OPEN |
 | UX-A03 | UX | Quick actions in order list | admin | P1 | M | 04 | accept/assign/mark paid without opening detail | OPEN |
 | UX-A04 | UX | Bulk product actions | admin+api | P2 | M | 04 | multi-select price/stock/active | OPEN |
 | UX-A05 | Navigation | Two-pane desktop layout | admin/desktop | P2 | M | 04 | list+detail ≥ 1024 px | OPEN |
 | UX-A06 | UX | Grouped, searchable settings | admin | P2 | M | 04 | settings search finds every option | OPEN |
-| ANIM-001 | Animations | Respect `prefers-reduced-motion`; ≤ 200 ms transitions | ui | P3 | S | 03 | CSS audit | OPEN |
+| ANIM-001 | Animations | Respect `prefers-reduced-motion`; ≤ 200 ms transitions | ui | P3 | S | 03 | CSS audit | DONE (Phase 03: reduced-motion disables press transforms; global token rule kept) |
 | OFF-001 | Offline | Admin offline read-only cache of last orders | admin | P3 | M | 04 | orders visible offline, clearly marked stale | OPEN |
 | SRCH-001 | Business logic | FTS5 search with ranking | api | P2 | M | 12 | additive migration; results ranked | OPEN |
 | TEST-001 | Automated testing | Run `scripts/ui-qa/full-audit.mjs` in CI (headless) | CI | P3 | M | 15 | audit report artifact per push | OPEN |
@@ -50,3 +50,7 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | SEC-013 | Security | Login/OTP limiters without D1 writes (same pattern as abuse.ts) | api | P2 | S | 13 | no D1 write for rejected logins | OPEN |
 | CF-007 | Cloudflare | Worker requests/day and DO usage are dashboard-only (no Analytics scope in the CLI token) | ops | P3 | S | 14 | owner adds a read-only Analytics token or keeps manual check | OPEN |
 | CF-008 | Cloudflare | Rate Limiting binding did not reject on staging (53 calls/key/2 min, limit 10/60); find out why (plan, location spread, warm-up) or replace with a Durable Object counter for a global limit | api | P2 | S | 14 | staging test shows 429 from the binding layer | OPEN |
+| CX-001 | UX | Subcategories need a `parent_id` on categories (schema) — not in Phase 03 | catalog/api | P2 | M | 10 | nested categories in catalogue and admin | OPEN |
+| CX-002 | UX | «Popular products» needs a sales ranking from orders (read model) — not faked in Phase 03 | api | P3 | M | 12 | popular rail from real order counts | OPEN |
+| CX-003 | Localization | Server texts (store notice, about, banners) are single-language; add optional `_ru` fields | api/admin | P3 | M | 04 | owner can enter ru texts; app shows them in ru | OPEN |
+| CX-004 | Automated testing | Remaining strict-audit hits are false positives (off-screen carousel slide, screen-reader-only label, required map attribution); teach the audit to skip them | scripts | P3 | S | 15 | 0 false positives | OPEN |

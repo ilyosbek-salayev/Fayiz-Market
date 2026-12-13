@@ -402,3 +402,119 @@
 
 /* Account deletion row: destructive action in the danger colour. */
 .info-row.danger-row > div > span:first-child, .info-row.danger-row > svg { color: var(--danger); }
+
+/* ===== Customer Experience 2.0 (V2.0 Phase 03) — usability only, brand colours unchanged ===== */
+/* Android touch target: 48 dp for every interactive control (visual size may stay smaller, hit area does not). */
+:root { --tap: 48px; }
+.chip { height: 44px; min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip > span { overflow: hidden; text-overflow: ellipsis; }
+.chips { padding-block: 2px; }
+.stepper { height: 48px; }
+.stepper button { width: 48px; height: 48px; }
+.pcard-add { width: 48px; height: 48px; right: 6px; bottom: 6px; }
+.link-btn { min-height: 48px; }
+.toast button { height: 44px; min-width: 64px; }
+.search-field .icon-btn { width: 48px; height: 48px; }
+.info-row.as-btn, .info-row { min-height: 56px; }
+.tab-label { font-size: 11.5px; }
+.pcard-cat, .stock, .t-caption, .brand span { font-size: 12.5px; }
+/* No clipped labels on 320–360 px: long words wrap, single-line labels end with an ellipsis. */
+.catalog-tools, .screen { min-width: 0; }
+.search-field input { text-overflow: ellipsis; }
+.t-h1, .t-h2, .cart-name, .co-title, .choice-body strong { overflow-wrap: anywhere; }
+.btn { white-space: normal; text-align: center; line-height: 1.2; }
+.btn span:not(.spinner):not(.btn-total) { min-width: 0; }
+
+/* Catalogue toolbar: result count + 48 px sort / filter buttons. */
+.cat-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cat-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-tool-btns { display: flex; gap: 8px; flex: none; }
+.tool-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; max-width: 46vw; }
+.tool-btn > span:not(.tool-badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-btn.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tool-badge { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 12px; }
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip.removable { padding-right: 10px; }
+.clear-all { padding-left: 4px; }
+.price-range { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Search history and local suggestions. */
+.search-panel { display: grid; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-2); overflow: hidden; }
+.search-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px 0; border-top: 1px solid var(--line); }
+.search-panel-head:first-child { border-top: 0; }
+.search-opt { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--text); font-size: 15px; text-align: left; cursor: pointer; }
+.search-opt svg { flex: none; color: var(--muted); }
+.search-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-opt:hover, .search-opt:focus-visible { background: var(--surface-2); }
+
+/* Favourites. */
+.fav-btn { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text); cursor: pointer; }
+.fav-btn.on { color: var(--danger); }
+.fav-btn.on svg path { fill: currentColor; }
+.pcard-fav { position: absolute; z-index: 2; top: 2px; right: 2px; background: color-mix(in srgb, var(--surface) 85%, transparent); width: 44px; height: 44px; }
+.detail-bar-end { display: flex; gap: 8px; }
+.fav-list { display: grid; gap: 8px; }
+.fav-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fav-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.fav-text { display: grid; min-width: 0; }
+
+/* Product photos: tap to open the zoomable viewer. */
+.gallery .slide { border: 0; padding: 0; background: none; cursor: zoom-in; }
+.viewer { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto 1fr auto; background: #000; color: #fff; }
+.viewer-bar, .viewer-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.viewer-nav { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.viewer .icon-btn { color: #fff; }
+.viewer .icon-btn:disabled { opacity: .35; }
+.viewer .flip svg { transform: scaleX(-1); }
+.viewer-stage { overflow: auto; display: grid; place-items: center; touch-action: pinch-zoom pan-x pan-y; }
+.viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer-stage.zoomed { place-items: start; }
+.viewer-stage.zoomed img { max-width: none; max-height: none; width: 200%; }
+.qty-picker { margin-right: auto; }
+
+/* Orders: active order on home, tappable cards, timeline, notices. */
+.active-order { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 1.5px solid var(--text); border-radius: var(--r-md); background: var(--accent-soft); color: var(--text); text-align: left; cursor: pointer; }
+.active-order > span { display: grid; flex: 1; min-width: 0; }
+.order-card { cursor: pointer; }
+.timeline { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 0; }
+.tl-step { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding-bottom: 14px; color: var(--muted); }
+.tl-step::before { content: ''; position: absolute; left: 11px; top: 18px; bottom: 0; width: 2px; background: var(--line); }
+.tl-step:last-child::before { display: none; }
+.tl-step > div { display: grid; }
+.tl-dot { width: 14px; height: 14px; margin: 4px 5px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); }
+.tl-step.done { color: var(--text); }
+.tl-step.done .tl-dot { background: var(--text); border-color: var(--text); }
+.tl-step.done::before { background: var(--text); }
+.tl-step.current .tl-dot { box-shadow: 0 0 0 4px var(--accent-soft); }
+.tl-step.cancelled .tl-dot { background: var(--danger); border-color: var(--danger); }
+.offline-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font-size: 13.5px; }
+.offline-bar svg { flex: none; }
+.lang-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lang-opt { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; }
+.lang-opt.active { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-soft); }
+.saved-addr .chip { max-width: 70vw; }
+.promo-badge { font-weight: 700; }
+
+/* Narrow phones (320 px): keep the toolbar on one line, let the count shrink first. */
+@media (max-width: 359px) {
+  .tool-btn { padding: 0 10px; font-size: 13px; }
+  .tool-btn > svg { display: none; }
+  .pcard-name { font-size: 13.5px; }
+}
+/* Large system font: rows grow instead of clipping. */
+.cart-row, .order-card, .choice { height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-stage, .gallery { scroll-behavior: auto; }
+  .btn:active, .icon-btn:active, .pcard-add:active { transform: none !important; }
+}
+.tab-badge { font-size: 11.5px; min-width: 20px; height: 20px; line-height: 20px; }
+/* Phase 03 strict audit (48 px): remaining small controls. */
+.pcard-fav { width: 48px; height: 48px; top: 0; right: 0; }
+.promo-dots { gap: 0; }
+.promo-dots button { width: 48px; height: 48px; }
+.segmented button { min-height: 48px; }
+.channel-switch button { min-height: 48px; }
+.btn-sm { min-height: 44px; }
+.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+.maplibregl-ctrl-group button { width: 48px !important; height: 48px !important; }
+.store-actions .link-btn, .loc-actions .link-btn, a.link-btn { min-height: 48px; display: inline-flex; align-items: center; }

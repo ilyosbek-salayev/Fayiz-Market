@@ -1,20 +1,21 @@
+import { t } from './i18n';
 // Social platforms for «Biz haqimizda»: names and simple line icons shared by the customer page and the admin editor.
 export type SocialPlatform = 'telegram' | 'instagram' | 'facebook' | 'youtube' | 'tiktok' | 'whatsapp' | 'x' | 'website' | 'other';
 export type PublicLink = { platform: SocialPlatform; label: string; url: string };
 export type About = { name?: string; logo?: string; text?: string; phone?: string; website?: string; address?: string; hours?: string; links: PublicLink[] };
 
 export const SOCIAL_PLATFORMS: { id: SocialPlatform; name: string; example: string }[] = [
-  { id: 'telegram', name: 'Telegram', example: 'https://t.me/kanal_nomi' },
-  { id: 'instagram', name: 'Instagram', example: 'https://instagram.com/sahifa' },
-  { id: 'facebook', name: 'Facebook', example: 'https://facebook.com/sahifa' },
-  { id: 'youtube', name: 'YouTube', example: 'https://youtube.com/@kanal' },
-  { id: 'tiktok', name: 'TikTok', example: 'https://tiktok.com/@sahifa' },
-  { id: 'whatsapp', name: 'WhatsApp', example: 'https://wa.me/998901234567' },
-  { id: 'x', name: 'X (Twitter)', example: 'https://x.com/sahifa' },
-  { id: 'website', name: 'Veb-sayt', example: 'https://misol.uz' },
-  { id: 'other', name: 'Boshqa', example: 'https://…' },
+  { id: 'telegram', name: t('Telegram'), example: 'https://t.me/kanal_nomi' },
+  { id: 'instagram', name: t('Instagram'), example: 'https://instagram.com/sahifa' },
+  { id: 'facebook', name: t('Facebook'), example: 'https://facebook.com/sahifa' },
+  { id: 'youtube', name: t('YouTube'), example: 'https://youtube.com/@kanal' },
+  { id: 'tiktok', name: t('TikTok'), example: 'https://tiktok.com/@sahifa' },
+  { id: 'whatsapp', name: t('WhatsApp'), example: 'https://wa.me/998901234567' },
+  { id: 'x', name: t('X (Twitter)'), example: 'https://x.com/sahifa' },
+  { id: 'website', name: t('Veb-sayt'), example: 'https://misol.uz' },
+  { id: 'other', name: t('Boshqa'), example: 'https://…' },
 ];
-export const platformName = (p: SocialPlatform) => SOCIAL_PLATFORMS.find(s => s.id === p)?.name || 'Havola';
+export const platformName = (p: SocialPlatform) => SOCIAL_PLATFORMS.find(s => s.id === p)?.name || t('Havola');
 
 const paths: Record<SocialPlatform, string> = {
   telegram: 'M21 4 3 11.2l5.6 2.1L19 6.5l-8.3 8.1v4.9l3-3.1 4.3 3.2z',
@@ -44,11 +45,11 @@ const HOSTS: Partial<Record<SocialPlatform, RegExp>> = {
 /** Mirror of the API rule (apps/api/src/about.ts) so the editor can say exactly what is wrong before saving. */
 export function linkProblem(platform: SocialPlatform, raw: string): string {
   const name = platformName(platform);
-  let u: URL; try { u = new URL(raw.trim()); } catch { return `${name}: toʻliq havola kiriting (https://…)`; }
-  if (u.protocol !== 'https:') return `${name}: havola https:// bilan boshlanishi kerak`;
-  if (u.username || u.password || u.port || !/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i.test(u.hostname)) return `${name}: havola manzili notoʻgʻri`;
+  let u: URL; try { u = new URL(raw.trim()); } catch { return t('{0}: toʻliq havola kiriting (https://…)', name); }
+  if (u.protocol !== 'https:') return t('{0}: havola https:// bilan boshlanishi kerak', name);
+  if (u.username || u.password || u.port || !/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i.test(u.hostname)) return t('{0}: havola manzili notoʻgʻri', name);
   const rule = HOSTS[platform];
-  if (rule && !rule.test(u.hostname.toLowerCase())) return `${name} havolasi ${name} manziliga olib borishi kerak`;
-  if (rule && (u.pathname === '/' || !u.pathname)) return `${name} havolasida sahifa yoki kanal nomi yoʻq`;
+  if (rule && !rule.test(u.hostname.toLowerCase())) return t('{0} havolasi {0} manziliga olib borishi kerak', name);
+  if (rule && (u.pathname === '/' || !u.pathname)) return t('{0} havolasida sahifa yoki kanal nomi yoʻq', name);
   return '';
 }

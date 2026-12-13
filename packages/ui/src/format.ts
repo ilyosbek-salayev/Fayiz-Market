@@ -1,13 +1,14 @@
+import { formatTashkent, t } from './i18n';
 // Presentation helpers (no business logic). Server timestamps come from SQLite CURRENT_TIMESTAMP,
 // which is UTC in the form "YYYY-MM-DD HH:MM:SS"; they are shown in the device's local time.
 const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
-const pad = (n: number) => String(n).padStart(2, '0');
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value) ? value.replace(' ', 'T') + 'Z' : value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.getDate()}-${months[date.getMonth()]} ${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  // Asia/Tashkent (UTC+5, no DST) in the chosen language — the shop's own time zone on every device.
+  return formatTashkent(date);
 }
 
 /** Calendar day ("YYYY-MM-DD") without timezone shifting. */
@@ -18,7 +19,7 @@ export function formatDay(value: string): string {
 }
 
 /** fetch() rejects with a TypeError when the server cannot be reached ("Failed to fetch"). */
-export const NETWORK_MESSAGE = 'Serverga ulanib boʻlmadi. Internet yoki Wi‑Fi aloqasini tekshirib, qayta urinib koʻring.';
+export const NETWORK_MESSAGE = t('Serverga ulanib boʻlmadi. Internet yoki Wi‑Fi aloqasini tekshirib, qayta urinib koʻring.');
 export function isNetworkFailure(error: unknown): boolean {
   return error instanceof TypeError || (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message));
 }

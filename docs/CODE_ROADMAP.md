@@ -91,7 +91,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 
 | App | Entry | Notes |
 |---|---|---|
-| Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts`, `analytics.ts` (events, opt-out); account deletion + Maxfiylik in Profil |
+| Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts`, `analytics.ts` (events, opt-out); account deletion + Maxfiylik in Profil. Phase 03: `ux.tsx` (sort/filter sheets, active filters, search panel, favourites, photo viewer, quantity picker, order sheet + timeline, notices, offline bar, language picker, promo slot), `prefs.ts` (favourites, search history, catalogue cache, notice log, filter params) |
+| Localisation | `packages/ui/src/i18n.ts` (`t()`, uz source keys, ru plurals, Tashkent time, `formatMoney`), `packages/ui/src/i18n-ru.ts` | customer app fully uz/ru (`fayz_lang`, reload on switch); admin still Uzbek; server messages translated by text |
 | Admin | `apps/admin/src/main.tsx` | `analytics.tsx` («Analitika»), `app-update.tsx` (update banner, release + maintenance panels), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
 | Customer PWA (iPhone) | `apps/customer/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}`; `main.tsx` (`/app/` → API = origin, SW registration) | built by `scripts/build-pwa.mjs` → `build/pwa/app` → `/app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
@@ -125,6 +126,10 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Full UI/UX audit (local) | `node scripts/build-pwa.mjs && node scripts/ui-qa/full-audit.mjs && node scripts/ui-qa/audit-sheets.mjs` |
 | Order burst / idempotency (staging) | `LT_BASE=<staging> node scripts/load/stock-race.mjs 150` |
 | Load test (staging only) | `LT_BASE=<staging> LT_TOKEN_FILE=<file> node scripts/load/loadtest.mjs 50,100,250,500,1000` |
+| Customer v2 UI (filters, search, favourites, cart, offline checkout, orders, ru, 320–820 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/customer-v2-ui.mjs` |
+| Customer performance before/after | `node scripts/ui-qa/customer-perf.mjs <build/pwa> <label>` |
+| Android customer update 14 → 15 (emulator) | `node scripts/android-qa/upgrade15-check.mjs <dir with build-14 customer-debug.apk>` |
+| Customer-only APK build | `FAYZ_APPS=customer npm run build:apks` |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |
