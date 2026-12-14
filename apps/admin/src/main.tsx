@@ -23,7 +23,8 @@ import { ImagePicker, IntegrationsView, OrderDelivery, PasswordPanel, ReviewsVie
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, desktopSession } from '../../../packages/ui/src/native';
 import { deliveryNames } from '../../../packages/ui/src/stages';
 import { HintButton } from '../../../packages/ui/src/hint';
-import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex } from './admin-v2';
+import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
+import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
 import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
@@ -37,7 +38,7 @@ type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | '
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
-type Report = { orders: { orders: number; ordered_total: number; delivered_total: number }; payments: { received_total: number; verifying?: number }; inventory: { products: number; units: number }; daily: { day: string; orders: number; total: number }[] };
+type Report = { orders: { orders: number; ordered_total: number; delivered_total: number }; payments: { received_total: number; verifying?: number }; inventory: { products: number; units: number; low?: number; out?: number }; daily: { day: string; orders: number; total: number }[]; today?: { orders: number; total: number } };
 const statusNames: Record<string, string> = { new: 'Yangi', confirmed: 'Tasdiqlangan', preparing: 'Tayyorlanmoqda', shipped: 'Yoʻlda', delivered: 'Yetkazildi', cancelled: 'Bekor qilingan' };
 const pickupStatusNames: Record<string, string> = { shipped: 'Olib ketishga tayyor', delivered: 'Topshirildi' };
 const paymentFilters: [string, string][] = [['', 'Hammasi'], ['pending', 'Kutilmoqda'], ['verifying', 'Tekshirilmoqda'], ['paid', 'Toʻlangan'], ['failed', 'Muvaffaqiyatsiz']];
@@ -61,7 +62,14 @@ const allowedView = (key: View, role: string) => (key !== 'integrations' && key 
 /** Phone bottom bar (mockup admin 02): the rest lives in «Barcha boʻlimlar». */
 const TABS: [View, string, IconName][] = [['dashboard', 'Panel', 'grid'], ['orders', 'Buyurtmalar', 'receipt'], ['couriers', 'Kuryer', 'courier'], ['staff', 'Xodimlar', 'users']];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
-type Confirmation = { title: string; text: string; label: string; run: () => void };
+type Confirmation = { title: string; text: string; label: string; run: () => void; cancel?: string };
+const orderStatusFilters: [string, string][] = [['', 'Barcha holatlar'], ['new', 'Yangi'], ['confirmed', 'Tasdiqlangan'], ['preparing', 'Tayyorlanmoqda'], ['shipped', 'Yoʻlda / tayyor'], ['delivered', 'Yetkazildi'], ['cancelled', 'Bekor qilingan']];
+const productFilters: [string, string][] = [['', 'Hammasi'], ['active', 'Faol'], ['hidden', 'Yashirin'], ['low', 'Kam qolgan'], ['out', 'Tugagan']];
+/** The next step that is safe straight from the list — the same PATCH and server rule as in the order detail.
+ * Cancelling is never a list action: it needs the detail and a confirmation. Courier steps stay with the courier. */
+const quickNext = (o: Order): [string, string] | null => o.status === 'new' ? ['confirmed', 'Qabul qilish'] : o.status === 'confirmed' ? ['preparing', 'Tayyorlash'] : o.status === 'preparing' && o.fulfillment === 'pickup' ? ['shipped', 'Olib ketishga tayyor'] : null;
+type BulkAction = 'activate' | 'hide' | 'feature' | 'unfeature';
+const bulkDone: Record<BulkAction, string> = { activate: 'katalogda koʻrsatildi', hide: 'yashirildi', feature: '«Tanlangan»ga qoʻshildi', unfeature: '«Tanlangan»dan olindi' };
 
 function App() {
   const [token, setToken] = useState(adminToken.get() || '');
@@ -76,6 +84,13 @@ function App() {
   const [users, setUsers] = useState<{ id: number; email: string; role: string }[]>([]);
   const [newUser, setNewUser] = useState({ email: '', password: '', role: 'manager' });
   const [page, setPage] = useState(1); const [total, setTotal] = useState(0);
+  // Phase 04.1: list search/filter/sort, product selection, search/shortcut/import dialogs and undo.
+  const [orderStatus, setOrderStatus] = useState(''); const [orderSort, setOrderSort] = useState('newest'); const [orderQ, setOrderQ] = useState('');
+  const [productFilter, setProductFilter] = useState(''); const [productSort, setProductSort] = useState('newest'); const [productQ, setProductQ] = useState('');
+  const orderQuery = useDebounced(orderQ.trim(), 300), productQuery = useDebounced(productQ.trim(), 300);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false); const [keysOpen, setKeysOpen] = useState(false); const [importOpen, setImportOpen] = useState(false); const [priceFor, setPriceFor] = useState<Product | null>(null);
+  const [undo, setUndo] = useState<{ text: string; run: () => Promise<unknown> } | null>(null);
   // UI-only state
   const [menuOpen, setMenuOpen] = useState(false); const [bellOpen, setBellOpen] = useState(false); const [confirmBox, setConfirmBox] = useState<Confirmation | null>(null); const [loaded, setLoaded] = useState<View | ''>('');
   const debug = useMemo(nativeDebug, []);
@@ -143,14 +158,29 @@ function App() {
     // Panel: the summary + the first page of orders for «Soʻnggi buyurtmalar»; Kuryer: the same list (delivery fields).
     if (target === 'dashboard') { const [summary, recent] = await Promise.all([request<Report>('/admin/reports/summary'), request<{ orders: Order[]; total: number }>('/admin/orders?page=1')]); setReport(summary); setOrders(recent.orders); }
     if (target === 'couriers') { const recent = await request<{ orders: Order[]; total: number }>('/admin/orders?page=1'); setOrders(recent.orders); }
-    if (target === 'products') { const data = await request<{ products: Product[]; total: number }>(`/admin/products?page=${p}`); setProducts(data.products); setTotal(data.total); }
-    if (target === 'orders') { const data = await request<{ orders: Order[]; total: number }>(`/admin/orders?page=${p}${paymentFilter ? `&payment=${paymentFilter}` : ''}`); setOrders(data.orders); setTotal(data.total); }
+    if (target === 'products') { const data = await request<{ products: Product[]; total: number }>(`/admin/products?${productParams(p)}`); setProducts(data.products); setTotal(data.total); setSelected(ids => ids.filter(id => data.products.some(x => x.id === id))); }
+    if (target === 'orders') { const data = await request<{ orders: Order[]; total: number }>(`/admin/orders?${orderParams(p)}`); setOrders(data.orders); setTotal(data.total); }
     if (target === 'settings') { const data = await request<{ settings: typeof settings }>('/settings'); setSettings(data.settings); if (me.admin.role === 'owner') { const userData = await request<{ users: typeof users }>('/admin/users'); setUsers(userData.users); } }
     setLoaded(target);
   }
-  useEffect(() => { if (token && me && me.role !== 'courier') execute(() => load(view, page), ''); }, [token, view, page, me, paymentFilter]);
+  function orderParams(p?: number) { const qs = new URLSearchParams(p ? { page: String(p) } : {}); if (paymentFilter) qs.set('payment', paymentFilter); if (orderStatus) qs.set('status', orderStatus); if (orderQuery) qs.set('q', orderQuery); if (orderSort !== 'newest') qs.set('sort', orderSort); return qs.toString(); }
+  function productParams(p: number) { const qs = new URLSearchParams({ page: String(p) }); if (productQuery) qs.set('q', productQuery); if (productFilter) qs.set('filter', productFilter); if (productSort !== 'newest') qs.set('sort', productSort); return qs.toString(); }
+  useEffect(() => { if (token && me && me.role !== 'courier') execute(() => load(view, page), ''); }, [token, view, page, me, paymentFilter, orderStatus, orderSort, orderQuery, productFilter, productSort, productQuery]);
+  // «Ish joyi»: each person gets back their last section and list filters on this device.
+  const [wsReady, setWsReady] = useState(false);
+  useEffect(() => {
+    if (!me || me.role === 'courier' || wsReady) return;
+    const ws = workspace.read(me.id); const last = views.find(v => v[0] === ws.view)?.[0];
+    if (last && allowedView(last, me.role)) setView(last);
+    setOrderStatus(ws.orderStatus || ''); setOrderSort(ws.orderSort || 'newest'); setPaymentFilter(ws.paymentFilter || ''); setProductFilter(ws.productFilter || ''); setProductSort(ws.productSort || 'newest');
+    setWsReady(true);
+  }, [me]);
+  useEffect(() => { if (me && wsReady) workspace.write(me.id, { view, orderStatus, orderSort, paymentFilter, productFilter, productSort }); }, [me, wsReady, view, orderStatus, orderSort, paymentFilter, productFilter, productSort]);
+  useEffect(() => { if (!undo) return; const timer = setTimeout(() => setUndo(null), 8000); return () => clearTimeout(timer); }, [undo]);
   useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(''), 3200); return () => clearTimeout(timer); }, [message]);
-  const changeView = (next: View) => { setPage(1); setView(next); setError(''); setMessage(''); setMenuOpen(false); setLoaded(''); window.scrollTo({ top: 0 }); };
+  const changeView = (next: View) => { setPage(1); setView(next); setError(''); setMessage(''); setMenuOpen(false); setLoaded(''); setSelected([]); window.scrollTo({ top: 0 }); };
+  /** Dashboard «Diqqat talab qiladi» → the matching filtered list. */
+  const focusOn = (f: Focus) => { if (f === 'new' || f === 'unpaid') { setOrderStatus(f === 'new' ? 'new' : ''); setPaymentFilter(f === 'unpaid' ? 'pending' : ''); setOrderQ(''); changeView('orders'); } else { setProductFilter(f); setProductQ(''); changeView('products'); } };
   const login = (event: React.FormEvent) => {
     event.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
@@ -206,9 +236,34 @@ function App() {
     if (!me || me.role === 'courier') return;
     try { if (view === 'dashboard' || view === 'orders') await load(view, page); if (selectedOrder) await fetchOrder(selectedOrder.id); } catch { /* next signal retries */ }
   }
-  const quickConfirm = (order: Order) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) }); await load('orders'); }, 'Buyurtma tasdiqlandi');
-  const status = (next: string) => { if (!selectedOrder) return; execute(async () => { await request(`/admin/orders/${selectedOrder.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await openOrder(selectedOrder.id); await load('orders'); }); };
-  const removeProduct = (p: Product) => setConfirmBox({ title: 'Mahsulotni yashirish', text: `«${p.name}» katalogdan yashiriladi. Mavjud buyurtmalar oʻzgarmaydi.`, label: 'Yashirish', run: () => execute(async () => { await request(`/admin/products/${p.id}`, { method: 'DELETE' }); await load('products'); }) });
+  const quickStatus = (order: Order, next: string) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await load(view, page); }, next === 'confirmed' ? 'Buyurtma tasdiqlandi' : `${order.orderNumber}: ${(order.fulfillment === 'pickup' && pickupStatusNames[next]) || statusNames[next] || next}`);
+  const applyStatus = (order: Order, next: string) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await openOrder(order.id); await load('orders'); });
+  // Cancelling cannot be undone (no transition leaves «Bekor qilingan»), so it always asks first.
+  const status = (next: string) => { if (!selectedOrder) return; const order = selectedOrder; if (next !== 'cancelled') { applyStatus(order, next); return; } setConfirmBox({ title: 'Buyurtmani bekor qilish', text: `${order.orderNumber} bekor qilinadi va mijoz ilovasida «Bekor qilingan» boʻladi. Bu holatdan qaytib boʻlmaydi.`, label: 'Ha, bekor qilish', cancel: 'Orqaga', run: () => applyStatus(order, next) }); };
+  const runExport = (what: 'products' | 'orders') => execute(async () => {
+    const r = what === 'products' ? await exportProducts(request) : await exportOrders(request, orderParams(), { status: statusNames, payment: paymentStatusNames, method: paymentMethodNames });
+    setMessage(r.via === 'share' ? `${r.count} ta qator ulashish oynasiga yuborildi` : `${r.count} ta qator CSV faylga saqlandi`);
+  }, '');
+  /** Show/hide and «Tanlangan» for many products at once; «Qaytarish» puts back each product's previous value. */
+  const bulk = (ids: number[], action: BulkAction) => execute(async () => {
+    const before = products.filter(p => ids.includes(p.id));
+    await request('/admin/products/bulk', { method: 'POST', body: JSON.stringify({ ids, action }) });
+    setSelected([]); await load('products');
+    const flag = action === 'activate' || action === 'hide' ? 'active' : 'featured';
+    const groups: [BulkAction, number[]][] = flag === 'active' ? [['activate', before.filter(p => p.active).map(p => p.id)], ['hide', before.filter(p => !p.active).map(p => p.id)]] : [['feature', before.filter(p => p.featured).map(p => p.id)], ['unfeature', before.filter(p => !p.featured).map(p => p.id)]];
+    setUndo({ text: `${ids.length} ta mahsulot ${bulkDone[action]}`, run: async () => { for (const [a, list] of groups) if (list.length) await request('/admin/products/bulk', { method: 'POST', body: JSON.stringify({ ids: list, action: a }) }); await load('products'); } });
+  }, '');
+  const hideProducts = (ids: number[], label: string) => setConfirmBox({ title: ids.length > 1 ? `${ids.length} ta mahsulotni yashirish` : 'Mahsulotni yashirish', text: `${label} katalogdan yashiriladi. Mavjud buyurtmalar oʻzgarmaydi; 8 soniya ichida «Qaytarish» bilan bekor qilish mumkin.`, label: 'Yashirish', run: () => bulk(ids, 'hide') });
+  /** Copy of a product as a new, hidden draft: same texts, photos, options and prices; stock 0 and a unique slug. */
+  const duplicateProduct = (p: Product) => execute(async () => {
+    const { product: full } = await request<{ product: Product & { variants?: VariantDraft[] } }>(`/admin/products/${p.id}`);
+    const tag = Date.now().toString(36).slice(-4);
+    setProduct({ ...emptyProduct, ...full, id: undefined, name: `${full.name} (nusxa)`.slice(0, 160), slug: `${full.slug.slice(0, 80)}-nusxa-${tag}`, stock: 0, active: false, featured: false, comparePrice: full.comparePrice || 0, options: full.options || [], attributes: full.attributes || [], variants: (full.variants || []).map(v => ({ options: v.options, price: v.price, comparePrice: v.comparePrice, stock: 0, image: v.image, active: v.active })) });
+    setEditingProduct(true);
+  }, '');
+  const selectAll = (on: boolean) => setSelected(on ? products.map(p => p.id) : []);
+  const toggleSelect = (id: number) => setSelected(list => list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
+  const removeProduct = (p: Product) => hideProducts([p.id], `«${p.name}»`);
   const removeCategory = (cat: Category) => setConfirmBox({ title: 'Kategoriyani oʻchirish', text: `«${cat.name}» kategoriyasi oʻchiriladi.`, label: 'Oʻchirish', run: () => execute(async () => { await request(`/admin/categories/${cat.id}`, { method: 'DELETE' }); await load('categories'); }) });
   const closeProduct = useCallback(() => setEditingProduct(false), []);
   const closeAdjust = useCallback(() => setAdjust({ id: 0, delta: 0, reason: '' }), []);
@@ -219,6 +274,25 @@ function App() {
   useBackClose(menuOpen, () => setMenuOpen(false));
   useBackClose(!!me && me.role !== 'courier' && view !== 'dashboard', () => changeView('dashboard'));
   useEffect(() => { if (!menuOpen) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [menuOpen, closeMenu]);
+  // Desktop keyboard shortcuts (Phase 04.1). Never while typing in a field or while a dialog is open; Ctrl/⌘ K always searches.
+  useEffect(() => {
+    if (!me || me.role === 'courier') return;
+    let g = 0;
+    const jumps: Record<string, View> = { d: 'dashboard', o: 'orders', p: 'products', k: 'categories', c: 'couriers', s: 'settings', a: 'analytics' };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true); return; }
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) || document.querySelector('.modal-backdrop')) return;
+      const key = e.key.toLowerCase();
+      if (g && Date.now() - g < 1500) { g = 0; const target = jumps[key]; if (target && allowedView(target, role)) { e.preventDefault(); changeView(target); } return; }
+      if (key === 'g') { g = Date.now(); return; }
+      if (e.key === '/') { e.preventDefault(); setSearchOpen(true); }
+      else if (e.key === '?') { e.preventDefault(); setKeysOpen(true); }
+      else if (key === 'n' && view === 'products') { e.preventDefault(); openProduct(); }
+      else if (key === 'r' && ['dashboard', 'orders', 'products'].includes(view)) { e.preventDefault(); execute(() => load(view, page), ''); }
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [me, role, view, page, paymentFilter, orderStatus, orderSort, orderQuery, productFilter, productSort, productQuery]);
 
   if (!token && locked) return <main className="login-page"><div className="login-card">
     <div className="login-brand"><BrandMark size={56} brand={brand} dark={darkTheme} /><div><h1>{brand.name}</h1><p>Ilova qulflangan. Shu telefonda yoqilgan barmoq izi bilan oching.</p></div></div>
@@ -259,6 +333,8 @@ function App() {
         <div className="topbar-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong>{brand.name}</strong><span>Boshqaruv paneli</span></div></div>
         <div className="topbar-actions">
           {view === 'products' && <button className="btn btn-primary" onClick={() => openProduct()} disabled={busy}><Icon name="plus" size={18} /><span className="hide-xs">Mahsulot qoʻshish</span><span className="visually-hidden show-xs-sr">Mahsulot qoʻshish</span></button>}
+          <HintButton hint="Qidirish" hintText="Buyurtma, mijoz, telefon, mahsulot yoki boʻlim (Ctrl/⌘ K)" className="icon-btn search-btn" onClick={() => setSearchOpen(true)}><Icon name="search" size={20} /></HintButton>
+          <HintButton hint="Klaviatura yorliqlari" hintText="Tezkor tugmalar roʻyxati (?)" className="icon-btn desktop-only keys-btn" onClick={() => setKeysOpen(true)}><Icon name="key" size={20} /></HintButton>
           {(view === 'dashboard' || view === 'orders') && <HintButton hint="Yangilash" hintText="Roʻyxatni serverdan qayta oladi" className="icon-btn" onClick={() => execute(() => load(view, page), '')} disabled={busy}><Icon name="refresh" size={20} /></HintButton>}
           <HintButton hint="Bildirishnomalar" hintText="Yangi buyurtma xabarlari va qurilma ruxsati" className="icon-btn bell-btn" onClick={() => setBellOpen(true)}><Icon name="bell" size={22} />{notices.length > 0 && <span className="count-badge on-icon unread" aria-hidden="true">{badgeText(notices.length)}</span>}</HintButton>
           <HintButton hint="Barcha boʻlimlar" hintText="Statistika, mahsulotlar, sozlamalar va boshqalar" className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label={pending ? `Menyu: ${pending} ta tasdiqlanmagan buyurtma` : 'Menyu'} aria-expanded={menuOpen}><Icon name="menu" />{pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</HintButton>
@@ -271,7 +347,7 @@ function App() {
       <main className="view" key={view}>
 
         {view === 'dashboard' && <>
-          <DashboardOverview request={request} pending={pending} orders={orders} statusNames={statusNames} onOpenOrder={openOrder} onAllOrders={() => changeView('orders')} onStats={allowedView('analytics', role) ? () => changeView('analytics') : undefined} />
+          <DashboardOverview request={request} pending={pending} orders={orders} statusNames={statusNames} onOpenOrder={openOrder} onAllOrders={() => changeView('orders')} onStats={allowedView('analytics', role) ? () => changeView('analytics') : undefined} today={report?.today} stock={report?.inventory} awaiting={counters.awaitingPayment || 0} onFocus={focusOn} />
           <h2 className="t-h2 section-title">Savdo va ombor</h2>
           <div className="metrics">
             <MetricCard icon="receipt" label="Buyurtmalar" loading={!report} value={report?.orders.orders ?? '—'} caption="Barcha holatlar" />
@@ -291,25 +367,43 @@ function App() {
         {view === 'analytics' && <AnalyticsView request={request} role={role} />}
 
         {view === 'products' && <>
-          <div className="list-meta"><span className="num">{loading ? 'Yuklanmoqda...' : `${total} ta mahsulot`}</span>{pages > 1 && <span className="num">{page}-sahifa</span>}</div>
-          {!loading && loaded === 'products' && !products.length ? <Panel><EmptyState icon="box" title="Mahsulot yoʻq" text="Birinchi mahsulotni qoʻshing — u mijoz ilovasida koʻrinadi." action={<button className="btn btn-primary" onClick={() => openProduct()}><Icon name="plus" size={18} />Mahsulot qoʻshish</button>} /></Panel> : <>
-            <div className="table-wrap desktop-only"><table className="table"><thead><tr><th>Mahsulot</th><th className="r">Narx</th><th className="r">Qoldiq</th><th>Holat</th><th className="r">Amallar</th></tr></thead><tbody>
-              {loading && !products.length && [0, 1, 2, 3].map(i => <tr key={i}><td colSpan={5}><div className="skeleton" style={{ height: 40 }} /></td></tr>)}
-              {products.map(p => <tr key={p.id}><td><div className="prod-cell"><Thumb src={p.images[0]} /><div><strong>{p.name}</strong><span className="t-caption">{p.categoryName}</span></div></div></td><td className="r num nowrap">{p.variantCount ? <>{money(p.priceFrom ?? p.price)}<span className="t-caption">{p.priceTo && p.priceTo !== p.priceFrom ? ` – ${money(p.priceTo)}` : ''}</span></> : money(p.price)}</td><td className={`r num${p.stock ? '' : ' danger-text'}`}>{p.stock}{p.variantCount ? <span className="t-caption"> · {p.variantCount} variant</span> : null}</td><td><div className="badges"><span className={`badge ${p.active ? 'badge-ok' : ''}`}>{p.active ? 'Faol' : 'Yashirin'}</span>{p.featured && <span className="badge badge-confirmed plain">Tanlangan</span>}</div></td><td className="r"><div className="acts">
+          <div className="list-tools">
+            <label className="search-input"><Icon name="search" size={18} /><input className="input" type="search" value={productQ} onChange={e => { setProductQ(e.target.value); setPage(1); }} placeholder="Nomi, slug yoki id" aria-label="Mahsulot qidirish" /></label>
+            <select className="input" value={productSort} onChange={e => { setProductSort(e.target.value); setPage(1); }} aria-label="Saralash"><option value="newest">Avval yangilari</option><option value="name">Nomi boʻyicha (A–Z)</option><option value="price">Avval arzonlari</option><option value="stock">Avval qoldigʻi kamlari</option></select>
+            <div className="tool-acts"><HintButton hint="Eksport (CSV)" hintText="Barcha mahsulotlar: Excel ochadigan CSV fayl" className="btn btn-secondary" onClick={() => runExport('products')} disabled={busy}><Icon name="download" size={18} /><span>Eksport</span></HintButton><HintButton hint="Import (CSV)" hintText="Narx va qoldiqni fayldan yangilash, oldindan koʻrib chiqib" className="btn btn-secondary" onClick={() => setImportOpen(true)} disabled={busy}><Icon name="upload" size={18} /><span>Import</span></HintButton></div>
+          </div>
+          <div className="chips-row" role="group" aria-label="Mahsulot holati">{productFilters.map(([key, label]) => <button key={key} type="button" className={`chip${productFilter === key ? ' active' : ''}`} aria-pressed={productFilter === key} onClick={() => { setProductFilter(key); setPage(1); }}>{label}</button>)}</div>
+          <div className="list-meta"><span className="select-all"><label className="check"><input type="checkbox" checked={!!products.length && selected.length === products.length} onChange={e => selectAll(e.target.checked)} aria-label="Sahifadagi hammasini tanlash" disabled={!products.length} /><span className="check-box" aria-hidden="true" /></label><span className="num">{loading ? 'Yuklanmoqda...' : `${total} ta mahsulot`}</span></span>{pages > 1 && <span className="num">{page}-sahifa</span>}</div>
+          {selected.length > 0 && <div className="bulk-bar" role="toolbar" aria-label="Tanlangan mahsulotlar bilan">
+            <strong className="num">{selected.length} ta tanlandi</strong>
+            <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={() => bulk(selected, 'activate')}><Icon name="eye" size={16} />Koʻrsatish</button>
+            <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={() => hideProducts(selected, `${selected.length} ta mahsulot`)}><Icon name="lock" size={16} />Yashirish</button>
+            <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={() => bulk(selected, 'feature')}><Icon name="star" size={16} />Tanlanganga</button>
+            <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={() => bulk(selected, 'unfeature')}>Tanlangandan olish</button>
+            <button type="button" className="btn btn-sm btn-quiet" onClick={() => setSelected([])}>Bekor qilish</button>
+          </div>}
+          {!loading && loaded === 'products' && !products.length ? <Panel>{(productQ.trim() || productFilter) ? <EmptyState icon="search" title="Mos mahsulot topilmadi" text="Qidiruv yoki filtrni oʻzgartiring." action={<button className="btn btn-secondary" onClick={() => { setProductQ(''); setProductFilter(''); setPage(1); }}>Filtrni tozalash</button>} /> : <EmptyState icon="box" title="Mahsulot yoʻq" text="Birinchi mahsulotni qoʻshing — u mijoz ilovasida koʻrinadi." action={<button className="btn btn-primary" onClick={() => openProduct()}><Icon name="plus" size={18} />Mahsulot qoʻshish</button>} />}</Panel> : <>
+            <div className="table-wrap desktop-only"><table className="table products-table"><thead><tr><th className="sel-col"><span className="visually-hidden">Tanlash</span></th><th>Mahsulot</th><th className="r">Narx</th><th className="r">Qoldiq</th><th>Holat</th><th className="r">Amallar</th></tr></thead><tbody>
+              {loading && !products.length && [0, 1, 2, 3].map(i => <tr key={i}><td colSpan={6}><div className="skeleton" style={{ height: 40 }} /></td></tr>)}
+              {products.map(p => <tr key={p.id} className={selected.includes(p.id) ? 'selected' : undefined}><td className="sel-col"><label className="check"><input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} aria-label={`${p.name}: tanlash`} /><span className="check-box" aria-hidden="true" /></label></td><td><div className="prod-cell"><Thumb src={p.images[0]} /><div><strong>{p.name}</strong><span className="t-caption">{p.categoryName}</span></div></div></td><td className="r num nowrap">{p.variantCount ? <>{money(p.priceFrom ?? p.price)}<span className="t-caption">{p.priceTo && p.priceTo !== p.priceFrom ? ` – ${money(p.priceTo)}` : ''}</span></> : money(p.price)}</td><td className={`r num${p.stock ? '' : ' danger-text'}`}>{p.stock}{p.variantCount ? <span className="t-caption"> · {p.variantCount} variant</span> : null}</td><td><div className="badges"><span className={`badge ${p.active ? 'badge-ok' : ''}`}>{p.active ? 'Faol' : 'Yashirin'}</span>{p.featured && <span className="badge badge-confirmed plain">Tanlangan</span>}<StockBadge state={stockState(p)} /></div></td><td className="r"><div className="acts">
                 <IconAction icon="edit" label="Tahrirlash" onClick={() => openProduct(p)} disabled={busy} compact />
+                {!p.variantCount && <IconAction icon="tag" label="Narx" onClick={() => setPriceFor(p)} disabled={busy} compact />}
                 <IconAction icon="box" label="Qoldiq" onClick={() => openAdjust(p)} disabled={busy} compact />
-                {p.active && <IconAction icon="trash" label="Oʻchirish" tone="danger" onClick={() => removeProduct(p)} disabled={busy} compact />}
+                <IconAction icon="layers" label="Nusxa olish" onClick={() => duplicateProduct(p)} disabled={busy} compact />
+                {p.active ? <IconAction icon="trash" label="Yashirish" tone="danger" onClick={() => removeProduct(p)} disabled={busy} compact /> : <IconAction icon="eye" label="Koʻrsatish" onClick={() => bulk([p.id], 'activate')} disabled={busy} compact />}
               </div></td></tr>)}
             </tbody></table></div>
             <div className="cards mobile-only">
               {loading && !products.length && [0, 1, 2].map(i => <div key={i} className="m-card"><div className="skeleton" style={{ height: 64 }} /></div>)}
-              {products.map(p => <article key={p.id} className="m-card">
-                <div className="m-card-top"><Thumb src={p.images[0]} size={64} /><div className="m-card-main"><strong>{p.name}</strong><span className="t-caption">{p.categoryName}</span><div className="badges"><span className={`badge ${p.active ? 'badge-ok' : ''}`}>{p.active ? 'Faol' : 'Yashirin'}</span>{p.featured && <span className="badge badge-confirmed plain">Tanlangan</span>}</div></div></div>
+              {products.map(p => <article key={p.id} className={`m-card${selected.includes(p.id) ? ' selected' : ''}`}>
+                <div className="m-card-top"><Thumb src={p.images[0]} size={64} /><div className="m-card-main"><strong>{p.name}</strong><span className="t-caption">{p.categoryName}</span><div className="badges"><span className={`badge ${p.active ? 'badge-ok' : ''}`}>{p.active ? 'Faol' : 'Yashirin'}</span>{p.featured && <span className="badge badge-confirmed plain">Tanlangan</span>}<StockBadge state={stockState(p)} /></div></div><label className="check card-check"><input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} aria-label={`${p.name}: tanlash`} /><span className="check-box" aria-hidden="true" /></label></div>
                 <dl className="m-card-facts"><div><dt>Narx</dt><dd className="num">{money(p.price)}</dd></div><div><dt>Qoldiq</dt><dd className={`num${p.stock ? '' : ' danger-text'}`}>{p.stock} dona</dd></div></dl>
-                <div className="acts">
+                <div className="acts acts-grid">
                   <IconAction icon="edit" label="Tahrirlash" onClick={() => openProduct(p)} disabled={busy} />
+                  {!p.variantCount && <IconAction icon="tag" label="Narx" onClick={() => setPriceFor(p)} disabled={busy} />}
                   <IconAction icon="box" label="Qoldiq" onClick={() => openAdjust(p)} disabled={busy} />
-                  {p.active && <IconAction icon="trash" label="Oʻchirish" tone="danger" onClick={() => removeProduct(p)} disabled={busy} />}
+                  <IconAction icon="layers" label="Nusxa" onClick={() => duplicateProduct(p)} disabled={busy} />
+                  {p.active ? <IconAction icon="trash" label="Yashirish" tone="danger" onClick={() => removeProduct(p)} disabled={busy} /> : <IconAction icon="eye" label="Koʻrsatish" onClick={() => bulk([p.id], 'activate')} disabled={busy} />}
                 </div>
               </article>)}
             </div>
@@ -333,11 +427,17 @@ function App() {
 
         {view === 'orders' && <>
           {(pending > 0 || (counters.awaitingPayment || 0) > 0) && <div className="order-counters" role="status"><span><b className="num">{pending}</b> ta tasdiqlanmagan</span><span><b className="num">{unread}</b> tasi koʻrilmagan</span>{(counters.awaitingPayment || 0) > 0 && <button type="button" className="link-btn" onClick={() => { setPage(1); setPaymentFilter('pending'); }}><b className="num">{counters.awaitingPayment}</b> ta yetkazilgan, toʻlovi tasdiqlanmagan</button>}</div>}
+          <div className="list-tools">
+            <label className="search-input"><Icon name="search" size={18} /><input className="input" type="search" value={orderQ} onChange={e => { setOrderQ(e.target.value); setPage(1); }} placeholder="Raqam, mijoz yoki telefon" aria-label="Buyurtma qidirish" /></label>
+            <select className="input" value={orderStatus} onChange={e => { setOrderStatus(e.target.value); setPage(1); }} aria-label="Buyurtma holati">{orderStatusFilters.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+            <select className="input" value={orderSort} onChange={e => { setOrderSort(e.target.value); setPage(1); }} aria-label="Tartib"><option value="newest">Avval yangilari</option><option value="oldest">Avval eskilari (navbat)</option></select>
+            {role === 'owner' && <div className="tool-acts"><HintButton hint="Eksport (CSV)" hintText="Joriy filtr boʻyicha buyurtmalar. Mijoz telefoni bor — faylni ehtiyot qiling" className="btn btn-secondary" onClick={() => runExport('orders')} disabled={busy}><Icon name="download" size={18} /><span>Eksport</span></HintButton></div>}
+          </div>
           <div className="list-meta"><span className="num">{loading ? 'Yuklanmoqda...' : `${total} ta buyurtma`}</span><div className="chips-row" role="group" aria-label="Toʻlov holati boʻyicha">{paymentFilters.map(([key, label]) => <button key={key} type="button" className={`chip${paymentFilter === key ? ' active' : ''}`} aria-pressed={paymentFilter === key} onClick={() => { setPage(1); setPaymentFilter(key); }}>{label}</button>)}</div></div>
-          {!loading && loaded === 'orders' && !orders.length ? <Panel><EmptyState icon="receipt" title="Buyurtma yoʻq" text="Mijoz ilovasidan tushgan buyurtmalar shu yerda koʻrinadi." /></Panel> : <>
-            <div className="table-wrap desktop-only"><table className="table clickable"><thead><tr><th>Raqam</th><th>Xaridor</th><th>Holat</th><th>Toʻlov</th><th className="r">Jami</th><th>Sana</th><th /></tr></thead><tbody>
-              {loading && !orders.length && [0, 1, 2].map(i => <tr key={i}><td colSpan={7}><div className="skeleton" style={{ height: 28 }} /></td></tr>)}
-              {orders.map(order => <tr key={order.id} className={order.status === 'new' && order.seen === false ? 'unseen' : undefined} onClick={() => openOrder(order.id)}><td className="num strong nowrap">{order.status === 'new' && order.seen === false && <span className="unseen-dot" title="Koʻrilmagan" aria-label="Koʻrilmagan" />}{order.orderNumber}</td><td><div className="stack"><span>{order.customerName}</span><span className="t-caption num">{order.phone}</span></div></td><td><div className="stack"><span className={`badge badge-${order.status}`}>{(order.fulfillment === 'pickup' && pickupStatusNames[order.status]) || statusNames[order.status] || order.status}</span>{order.fulfillment === 'pickup' ? <span className="t-caption">Olib ketish</span> : order.courierName && <span className="t-caption">{order.courierName} · {deliveryNames[order.deliveryStatus || ''] || ''}</span>}</div></td><td><div className="stack"><span className={`badge plain badge-${paymentStatusBadge[order.paymentStatus || 'pending']}`}>{paymentStatusNames[order.paymentStatus || 'pending']}</span><span className="t-caption">{paymentMethodNames[order.paymentMethod || 'cash']}</span></div></td><td className="r num nowrap strong">{money(order.total)}</td><td className="t-muted nowrap">{formatDateTime(order.createdAt)}</td><td className="r"><button className="btn btn-sm btn-secondary" onClick={e => { e.stopPropagation(); openOrder(order.id); }} disabled={busy}>Koʻrish</button></td></tr>)}
+          {!loading && loaded === 'orders' && !orders.length ? <Panel>{(orderQ.trim() || orderStatus || paymentFilter) ? <EmptyState icon="search" title="Mos buyurtma topilmadi" text="Qidiruv yoki filtrni oʻzgartiring." action={<button className="btn btn-secondary" onClick={() => { setOrderQ(''); setOrderStatus(''); setPaymentFilter(''); setPage(1); }}>Filtrni tozalash</button>} /> : <EmptyState icon="receipt" title="Buyurtma yoʻq" text="Mijoz ilovasidan tushgan buyurtmalar shu yerda koʻrinadi." />}</Panel> : <>
+            <div className="table-wrap desktop-only"><table className="table clickable orders-table"><thead><tr><th>Raqam va sana</th><th>Xaridor</th><th>Holat va toʻlov</th><th className="r">Jami</th><th className="r">Keyingi amal</th></tr></thead><tbody>
+              {loading && !orders.length && [0, 1, 2].map(i => <tr key={i}><td colSpan={5}><div className="skeleton" style={{ height: 28 }} /></td></tr>)}
+              {orders.map(order => { const next = quickNext(order); return <tr key={order.id} className={order.status === 'new' && order.seen === false ? 'unseen' : undefined} onClick={() => openOrder(order.id)}><td><div className="stack"><span className="num strong nowrap">{order.status === 'new' && order.seen === false && <span className="unseen-dot" title="Koʻrilmagan" aria-label="Koʻrilmagan" />}{order.orderNumber}</span><span className="t-caption nowrap">{formatDateTime(order.createdAt)}</span></div></td><td><div className="stack"><span>{order.customerName}</span><span className="t-caption num">{order.phone}</span></div></td><td><div className="stack"><span className={`badge badge-${order.status}`}>{(order.fulfillment === 'pickup' && pickupStatusNames[order.status]) || statusNames[order.status] || order.status}</span><span className={`badge plain badge-${paymentStatusBadge[order.paymentStatus || 'pending']}`}>{paymentStatusNames[order.paymentStatus || 'pending']}</span><span className="t-caption">{paymentMethodNames[order.paymentMethod || 'cash']}{order.fulfillment === 'pickup' ? ' · olib ketish' : order.courierName ? ` · ${order.courierName}, ${deliveryNames[order.deliveryStatus || ''] || ''}` : ''}</span></div></td><td className="r num nowrap strong">{money(order.total)}</td><td className="r"><div className="acts">{next && <button className="btn btn-sm btn-primary" onClick={e => { e.stopPropagation(); quickStatus(order, next[0]); }} disabled={busy}>{next[1]}</button>}<HintButton hint="Koʻrish" hintText="Buyurtma tafsiloti" className="act act-icon" onClick={e => { e.stopPropagation(); openOrder(order.id); }} disabled={busy}><Icon name="eye" size={17} /></HintButton></div></td></tr>; })}
             </tbody></table></div>
             <div className="cards mobile-only">
               {orders.map(order => <article key={order.id} className={`m-card${order.status === 'new' && order.seen === false ? ' unseen' : ''}`}>
@@ -345,7 +445,7 @@ function App() {
                 <dl className="m-card-facts"><div><dt>Xaridor</dt><dd>{order.customerName}<span className="t-caption num">{order.phone}</span></dd></div><div><dt>Jami</dt><dd className="num">{money(order.total)}</dd></div><div><dt>Toʻlov</dt><dd><span className={`badge plain badge-${paymentStatusBadge[order.paymentStatus || 'pending']}`}>{paymentStatusNames[order.paymentStatus || 'pending']}</span><span className="t-caption">{paymentMethodNames[order.paymentMethod || 'cash']}{order.fulfillment === 'pickup' ? ' · olib ketish' : ''}</span></dd></div></dl>
                 {order.courierName && <span className="t-caption"><Icon name="courier" size={14} /> {order.courierName} · {deliveryNames[order.deliveryStatus || ''] || ''}</span>}
                 {/* Next action at a glance (mockup admin 03): a new order is confirmed with the same server rule as in the detail. */}
-                <div className="card-acts">{order.status === 'new' && <button className="btn btn-primary" onClick={() => quickConfirm(order)} disabled={busy}><Icon name="check" size={18} />Qabul qilish</button>}<button className="btn btn-secondary" onClick={() => openOrder(order.id)} disabled={busy}>Koʻrish</button></div>
+                <div className="card-acts">{(() => { const next = quickNext(order); return next && <button className="btn btn-primary" onClick={() => quickStatus(order, next[0])} disabled={busy}><Icon name="check" size={18} />{next[1]}</button>; })()}<button className="btn btn-secondary" onClick={() => openOrder(order.id)} disabled={busy}>Koʻrish</button></div>
               </article>)}
             </div>
             <Pagination page={page} total={total} setPage={setPage} />
@@ -412,7 +512,8 @@ function App() {
       </div></section>
     </Modal>}
 
-    {adjust.id > 0 && <Modal as="form" size="sm" title="Qoldiqni oʻzgartirish" subtitle={products.find(p => p.id === adjust.id)?.name} onClose={closeAdjust} onSubmit={e => { e.preventDefault(); execute(async () => { await request(`/admin/products/${adjust.id}/adjust-stock`, { method: 'POST', body: JSON.stringify({ delta: adjust.delta, reason: adjust.reason, ...(adjust.variantId ? { variantId: adjust.variantId } : {}) }) }); setAdjust({ id: 0, delta: 0, reason: '' }); await load('products'); }); }} footer={<><button type="button" className="btn btn-quiet" onClick={closeAdjust}>Bekor qilish</button><button className="btn btn-primary" disabled={busy}>Saqlash</button></>}>
+    {adjust.id > 0 && <Modal as="form" size="sm" title="Qoldiqni oʻzgartirish" subtitle={products.find(p => p.id === adjust.id)?.name} onClose={closeAdjust} onSubmit={e => { e.preventDefault(); execute(async () => { const done = { ...adjust }; await request(`/admin/products/${done.id}/adjust-stock`, { method: 'POST', body: JSON.stringify({ delta: done.delta, reason: done.reason, ...(done.variantId ? { variantId: done.variantId } : {}) }) }); setAdjust({ id: 0, delta: 0, reason: '' }); await load('products');
+      setUndo({ text: `Qoldiq ${done.delta > 0 ? '+' : ''}${done.delta} dona saqlandi`, run: async () => { await request(`/admin/products/${done.id}/adjust-stock`, { method: 'POST', body: JSON.stringify({ delta: -done.delta, reason: `Bekor qilindi: ${done.reason}`.slice(0, 250), ...(done.variantId ? { variantId: done.variantId } : {}) }) }); await load('products'); } }); }, ''); }} footer={<><button type="button" className="btn btn-quiet" onClick={closeAdjust}>Bekor qilish</button><button className="btn btn-primary" disabled={busy}>Saqlash</button></>}>
       <div className="form-stack">
         {adjust.variants?.length ? <Field label="Variant"><select className="input" value={adjust.variantId} onChange={e => setAdjust(a => ({ ...a, variantId: Number(e.target.value) }))}>{adjust.variants.map(v => <option key={v.id} value={v.id}>{Object.values(v.options).join(' · ')} — {v.stock} dona{v.active ? '' : ' (sotuvda emas)'}</option>)}</select></Field>
           : <p className="t-muted">Hozirgi qoldiq: <strong className="num">{products.find(p => p.id === adjust.id)?.stock ?? '—'} dona</strong></p>}
@@ -441,9 +542,14 @@ function App() {
 
     {/* Phone bottom bar (mockup admin 02–15): only the sections this role may open. */}
     <nav className="adm-tabs glass" aria-label="Asosiy boʻlimlar">{TABS.filter(([key]) => allowedView(key, role)).map(([key, label, icon]) => <button key={key} type="button" className={view === key ? 'current' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)}><span className="tab-ico"><Icon name={icon} size={22} />{key === 'orders' && pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</span><span className="tab-label">{label}</span></button>)}</nav>
-    {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} />}
-    {confirmBox && <ConfirmDialog title={confirmBox.title} text={confirmBox.text} confirmLabel={confirmBox.label} busy={busy} onCancel={closeConfirm} onConfirm={() => { const run = confirmBox.run; setConfirmBox(null); run(); }} />}
-    {message && <div className="toast" role="status"><Icon name="check" size={18} stroke={2.2} />{message}</div>}
+    {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} staffKey={`staff-${me?.id || 0}`} />}
+    {searchOpen && <GlobalSearch request={request} sections={views.filter(([key]) => allowedView(key, role))} canOrders canProducts onClose={() => setSearchOpen(false)} onSection={key => { setSearchOpen(false); changeView(key as View); }} onOrder={id => { setSearchOpen(false); openOrder(id); }} onProduct={p => { setSearchOpen(false); if (view !== 'products') changeView('products'); openProduct(p); }} />}
+    {keysOpen && <ShortcutsModal onClose={() => setKeysOpen(false)} />}
+    {importOpen && <ImportModal request={request} onClose={() => setImportOpen(false)} onDone={text => { setMessage(text); void load('products'); }} />}
+    {priceFor && <PriceModal product={priceFor} request={request} onClose={() => setPriceFor(null)} onSaved={before => { const p = priceFor; setPriceFor(null); void load('products'); setUndo({ text: `«${p.name}» narxi saqlandi`, run: async () => { await request(`/admin/products/${p.id}/price`, { method: 'PATCH', body: JSON.stringify(before) }); await load('products'); } }); }} />}
+    {confirmBox && <ConfirmDialog title={confirmBox.title} text={confirmBox.text} confirmLabel={confirmBox.label} cancelLabel={confirmBox.cancel} busy={busy} onCancel={closeConfirm} onConfirm={() => { const run = confirmBox.run; setConfirmBox(null); run(); }} />}
+    {undo ? <div className="toast undo-toast" role="status"><Icon name="check" size={18} stroke={2.2} /><span>{undo.text}</span><button type="button" className="btn btn-sm btn-secondary" onClick={() => { const u = undo; setUndo(null); execute(u.run, 'Qaytarildi'); }}>Qaytarish</button></div>
+      : message && <div className="toast" role="status"><Icon name="check" size={18} stroke={2.2} />{message}</div>}
   </div>;
 }
 function Pagination({ page, total, setPage }: { page: number; total: number; setPage: (n: number) => void }) {

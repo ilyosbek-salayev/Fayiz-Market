@@ -34,12 +34,12 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | UX-C08 | UX | Checkout steps, saved addresses | customer | P2 | M | 03 | fewer fields per step; addresses reused | PARTIAL (Phase 03: saved-address chips, keyboard hints, offline guard; multi-step layout not needed after review) |
 | UX-C09 | UX | Unified empty/error/offline states with retry | ui | P2 | S | 03 | one component used everywhere | DONE (Phase 03: offline bar, cached catalogue, unified empty/no-result states) |
 | UX-C11 | Accessibility | aria-labels + contrast check (axe) | ui | P2 | S | 03 | axe: 0 serious issues | PARTIAL (Phase 03: aria-labels on new controls, 48 px, ≥ 11 px text; axe run → Phase 15) |
-| UX-A01 | UI polishing | Product table actions at 1024–1280 px | admin | P1 | S | 04 | audit clean | OPEN |
-| UX-A02 | Accessibility | Minimum 12 px text | admin | P1 | S | 04 | 0 "text < 11 px" | OPEN |
-| UX-A03 | UX | Quick actions in order list | admin | P1 | M | 04 | accept/assign/mark paid without opening detail | OPEN |
-| UX-A04 | UX | Bulk product actions | admin+api | P2 | M | 04 | multi-select price/stock/active | OPEN |
+| UX-A01 | UI polishing | Product table actions at 1024–1280 px | admin | P1 | S | 04 | audit clean | DONE (Phase 04.1: 40 × 40 icon actions, order table fits at 1024, rail scrolls on short windows) |
+| UX-A02 | Accessibility | Minimum 12 px text | admin | P1 | S | 04 | 0 "text < 11 px" | DONE (Phase 04: 0 «text < 11 px» in the admin audit; 12 px floor everywhere not yet audited) |
+| UX-A03 | UX | Quick actions in order list | admin | P1 | M | 04 | accept/assign/mark paid without opening detail | PARTIAL (Phase 04.1: accept, start preparing, pickup ready from the list; assign courier and mark paid still in the detail) |
+| UX-A04 | UX | Bulk product actions | admin+api | P2 | M | 04 | multi-select price/stock/active | PARTIAL (Phase 04.1: multi-select show/hide/featured with undo, audited `POST /admin/products/bulk`; price/stock in bulk through CSV import) |
 | UX-A05 | Navigation | Two-pane desktop layout | admin/desktop | P2 | M | 04 | list+detail ≥ 1024 px | OPEN |
-| UX-A06 | UX | Grouped, searchable settings | admin | P2 | M | 04 | settings search finds every option | OPEN |
+| UX-A06 | UX | Grouped, searchable settings | admin | P2 | M | 04 | settings search finds every option | PARTIAL (Phase 04: grouped settings index; universal search finds sections, not single options) |
 | ANIM-001 | Animations | Respect `prefers-reduced-motion`; ≤ 200 ms transitions | ui | P3 | S | 03 | CSS audit | DONE (Phase 03: reduced-motion disables press transforms; global token rule kept) |
 | OFF-001 | Offline | Admin offline read-only cache of last orders | admin | P3 | M | 04 | orders visible offline, clearly marked stale | OPEN |
 | SRCH-001 | Business logic | FTS5 search with ranking | api | P2 | M | 12 | additive migration; results ranked | OPEN |

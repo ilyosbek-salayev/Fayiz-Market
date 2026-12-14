@@ -15,3 +15,8 @@ description: Admin, manager and courier app usability (phone-first shell, orders
   text address + call; after hand-over show «mijoz tasdigʻi kutilmoqda». Keep `.courier-actions` and labels in tests.
 - Icon-only buttons use `HintButton` (`packages/ui/src/hint.tsx`). Yellow `#FFCC29` (`--accent`) and dark theme stay.
 - Tests: `node scripts/build-pwa.mjs && node scripts/ui-qa/phase04-ui.mjs`, admin suites in docs/CODE_ROADMAP.md.
+- Phase 04.1 tools (`admin-ops.tsx`, `csv.ts`): universal search (Ctrl/⌘ K, «/»), shortcuts (G+key, N, R, ?), list
+  search/filter/sort through additive API params, product multi-select (show/hide/featured) with 8 s «Qaytarish»,
+  quick price (non-variant only), duplicate = hidden draft, CSV export (Android shell shares text) and CSV import of
+  price/stock with preview. Irreversible steps (order cancel, staff disable, key delete) always confirm first.
+  Tests: `scripts/v1/phase041-verify.mjs`, `scripts/ui-qa/phase041-ui.mjs`.

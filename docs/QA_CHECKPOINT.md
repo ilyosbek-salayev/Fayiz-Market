@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-14 (later) — V2.0 Phase 04.1 admin completion (local commit, not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 134/134 | npm run typecheck, vitest (csv tests added) |
+| API suites (9) + integration | 476/476 + 38/38 | scripts/v1/*-verify.mjs (phase041 42), integration.mjs |
+| Phase 04.1 admin tools UI | PASS 78/78 | `scripts/ui-qa/phase041-ui.mjs` |
+| All other UI suites | all PASS (real-device-fixes 100/100, v1-storefront 78/78, phase04 51/51) | ui-qa suites |
+| CI on `cae2ec8` | FAIL — Maven Central 429 during Gradle resolution (external) | GitHub job log; `cache: gradle` added |
+| NOT verified | — | native builds (no JDK/SDK on this Mac), real devices, desktop CSV save dialog |
+
 ## 2026-12-14 — V2.0 Phase 04 UI (local only, not committed, not deployed)
 
 | Check | Result | How |

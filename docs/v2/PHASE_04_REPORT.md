@@ -1,5 +1,7 @@
 # FAYZ MARKET V2.0 — PHASE 04 HISOBOTI (Admin, Mijoz, Kuryer UI — 62 maket)
 
+**Yangilanish (2026-12-14):** bu ish egasi tomonidan `cae2ec8` sifatida commit va push qilingan, production'da. Davomi va tuzatishlar: [PHASE_04_1_REPORT.md](PHASE_04_1_REPORT.md).
+
 **Sana:** 2026-12-14 · **Holat:** lokal review. **Push yoʻq, deploy yoʻq, commit yoʻq, Google Play yoʻq.**
 Backend, auth, toʻlov, rollar, migratsiyalar, provayderlar va production pipeline oʻzgarmagan (`apps/api`,
 `packages/shared` diff = 0). Sariq `#FFCC29` va barcha mavzular saqlangan.

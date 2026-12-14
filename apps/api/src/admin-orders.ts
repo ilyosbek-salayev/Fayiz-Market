@@ -8,6 +8,7 @@ import { adminOrderExtras, getDelivery } from './delivery';
 import { notify, pushCustomer } from './push';
 import { adminPaymentView, settleFromLedger } from './payments';
 import { availableStockSql } from './catalog';
+import { LOW_STOCK } from './admin-catalog';
 import { ctxOf, limitFrom, pageFrom, ownerOnly } from './http';
 
 export function registerAdminOrders(app: Hono<Env>) {
@@ -19,8 +20,16 @@ export function registerAdminOrders(app: Hono<Env>) {
     const where: string[] = [], binds: string[] = [];
     if (status) { where.push('o.status=?'); binds.push(status); }
     if (payment) { where.push('o.payment_status=?'); binds.push(payment); }
+    // V2.0 Phase 04.1 (additive): search by order number, customer name or phone; sort=oldest for the queue view.
+    const q = (c.req.query('q') || '').trim().slice(0, 80), sort = c.req.query('sort') || 'newest';
+    if (!['newest', 'oldest'].includes(sort)) fail(400, 'INVALID_SORT', 'Saralash notoʻgʻri');
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, ch => '\\' + ch)}%`, digits = q.replace(/\D/g, '');
+      where.push("(o.order_number LIKE ? ESCAPE '\\' OR o.customer_name LIKE ? ESCAPE '\\'" + (digits.length >= 3 ? " OR replace(replace(o.phone,' ',''),'+','') LIKE ?" : '') + ')');
+      binds.push(like, like, ...(digits.length >= 3 ? [`%${digits}%`] : []));
+    }
     const sqlWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id DESC LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
+    const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id ${sort === 'oldest' ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>();
     return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total: count?.total || 0 });
   });
@@ -93,7 +102,10 @@ export function registerAdminOrders(app: Hono<Env>) {
     const payments = await c.env.DB.prepare("SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded') + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed') AS received_total, (SELECT COUNT(*) FROM orders WHERE payment_status='verifying') AS verifying").first();
     const inventory = await c.env.DB.prepare(`SELECT COUNT(*) AS products,COALESCE(SUM(${availableStockSql}),0) AS units FROM products p WHERE p.active=1`).first();
     const daily = await c.env.DB.prepare("SELECT date(created_at) AS day,COUNT(*) AS orders,SUM(total) AS total FROM orders WHERE status!='cancelled' GROUP BY date(created_at) ORDER BY day DESC LIMIT 30").all();
-    return c.json({ orders, payments, inventory, daily: daily.results });
+    // V2.0 Phase 04.1 (additive fields): today in Tashkent (UTC+5, no DST) and low/out-of-stock counts.
+    const today = await c.env.DB.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total FROM orders WHERE status!='cancelled' AND created_at>=datetime('now','+5 hours','start of day','-5 hours')").first();
+    const stock = await c.env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN s BETWEEN 1 AND ${LOW_STOCK} THEN 1 ELSE 0 END),0) AS low,COALESCE(SUM(CASE WHEN s<=0 THEN 1 ELSE 0 END),0) AS out FROM (SELECT ${availableStockSql} AS s FROM products p WHERE p.active=1)`).first<{ low: number; out: number }>();
+    return c.json({ orders, payments, inventory: { ...inventory, low: stock?.low || 0, out: stock?.out || 0 }, daily: daily.results, today });
   });
   app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200), support_email: z.union([z.literal(''), z.string().trim().email().max(120)]), maintenance_mode: z.enum(['0', '1']), maintenance_message: z.string().trim().max(200) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
 }

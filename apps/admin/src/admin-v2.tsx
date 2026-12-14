@@ -8,6 +8,7 @@ import { deliveryNames } from '../../../packages/ui/src/stages';
 import { EmptyState, Modal } from './components';
 import { NotificationSettings, WebPushSettings } from './notification-settings';
 import type { Notice, Request } from './expansion';
+import { NotificationHistory } from './admin-ops';
 
 /** List row from the mockups: icon chip, title, caption, chevron. */
 export function NavRow({ icon, title, caption, onClick, end }: { icon: IconName; title: string; caption?: ReactNode; onClick?: () => void; end?: ReactNode }) {
@@ -26,9 +27,11 @@ type MiniOrder = { id: number; orderNumber: string; status: string; total: numbe
  * existing analytics endpoint (owner, or a manager the owner allowed). Without permission or data the cards say so —
  * no invented numbers. Recent orders come from the existing order list.
  */
-export function DashboardOverview({ request, pending, orders, statusNames, onOpenOrder, onAllOrders, onStats }: {
+export type Focus = 'new' | 'unpaid' | 'low' | 'out';
+export function DashboardOverview({ request, pending, orders, statusNames, onOpenOrder, onAllOrders, onStats, today, stock, awaiting = 0, onFocus }: {
   request: Request; pending: number; orders: MiniOrder[]; statusNames: Record<string, string>;
   onOpenOrder: (id: number) => void; onAllOrders: () => void; onStats?: () => void;
+  today?: { orders: number; total: number } | null; stock?: { low?: number; out?: number } | null; awaiting?: number; onFocus?: (f: Focus) => void;
 }) {
   const [period, setPeriod] = useState('today');
   const [kpi, setKpi] = useState<Kpi | null>(null); const [state, setState] = useState<'loading' | 'ok' | 'denied' | 'error'>('loading');
@@ -44,7 +47,20 @@ export function DashboardOverview({ request, pending, orders, statusNames, onOpe
     {state === 'loading' ? <span className="skeleton" style={{ height: 28, width: 56 }} /> : state === 'ok' && value !== undefined ? <strong className="num">{value}</strong> : <span className="stat-none">{state === 'denied' ? 'Ruxsat yoʻq' : 'Maʼlumot yoʻq'}</span>}
     {extra && <span className="t-caption">{extra}</span>}
   </div>;
+  // Phase 04.1: what needs a person now, most urgent first; every item opens the filtered list.
+  const attention: [Focus, IconName, string, number, string][] = ([
+    ['new', 'receipt', 'Tasdiqlanmagan buyurtmalar', pending, 'Qabul qiling yoki bekor qiling'],
+    ['unpaid', 'wallet', 'Toʻlovi tasdiqlanmagan', awaiting, 'Yetkazilgan, pul hali qayd etilmagan'],
+    ['out', 'box', 'Tugagan mahsulotlar', stock?.out || 0, 'Faol, lekin sotib boʻlmaydi'],
+    ['low', 'alert', 'Kam qolgan mahsulotlar', stock?.low || 0, '1–5 dona qoldi'],
+  ] as [Focus, IconName, string, number, string][]).filter(a => a[3] > 0);
   return <>
+    {today && <section className="today-card" aria-label="Bugungi savdo"><span className="row-chip" aria-hidden="true"><Icon name="tag" size={22} /></span><div><span className="t-caption">Bugungi savdo</span><strong className="num">{money(today.total)}</strong><span className="t-caption"><span className="num">{today.orders}</span> ta buyurtma · bekor qilinganlarsiz, Toshkent vaqti</span></div></section>}
+    {onFocus && <section className="attention" aria-label="Diqqat talab qiladi">
+      <h2 className="t-h2">Diqqat talab qiladi</h2>
+      {attention.length ? <div className="row-list">{attention.map(([key, icon, title, count, hint]) => <NavRow key={key} icon={icon} title={title} caption={hint} onClick={() => onFocus(key)} end={<span className={`count-badge${key === 'new' || key === 'out' ? ' unread' : ''}`}>{count}</span>} />)}</div>
+        : <p className="t-caption stat-note">Hozir shoshilinch ish yoʻq: yangi buyurtma, toʻlovsiz yetkazma va tugagan mahsulot yoʻq.</p>}
+    </section>}
     <div className="seg-chips" role="radiogroup" aria-label="Davr">{PERIODS.map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={period === key} className={`chip${period === key ? ' active' : ''}`} onClick={() => setPeriod(key)}>{label}</button>)}</div>
     <div className="stat-grid">
       <div className="stat-card"><span className="stat-label">Yangi buyurtmalar</span><Icon name="receipt" size={20} className="stat-ico" /><strong className="num">{pending}</strong><span className="t-caption">tasdiqlanmagan, hozir</span></div>
@@ -92,15 +108,14 @@ export function SettingsIndex({ items }: { items: [string, IconName, string, str
 }
 
 /** Bildirishnomalar (mockups admin 19, delivery 09/10): the notices this app already has + device permission. */
-export function NotificationsModal({ notices, onOpenOrder, onClear, onClose, webPush, request }: { notices: Notice[]; onOpenOrder: (id: number) => void; onClear: () => void; onClose: () => void; webPush: boolean; request: Request }) {
-  return <Modal title="Bildirishnomalar" subtitle="Shu qurilmadagi xabarlar va ruxsat holati" onClose={onClose}>
+export function NotificationsModal({ notices, onOpenOrder, onClear, onClose, webPush, request, staffKey }: { notices: Notice[]; onOpenOrder: (id: number) => void; onClear: () => void; onClose: () => void; webPush: boolean; request: Request; staffKey: string }) {
+  return <Modal title="Bildirishnomalar" subtitle="Yangi xabarlar, tarix va shu qurilmadagi ruxsat" onClose={onClose}>
     <div className="form-stack">
+      {notices.length > 0 && <><h3 className="t-h2">Yangi xabarlar</h3><div className="row-list">{notices.map(n => <NavRow key={n.id} icon="receipt" title={n.title} caption={n.body} onClick={n.orderId ? () => { onClose(); onOpenOrder(n.orderId!); } : undefined} end={<span className="unseen-dot" aria-label="Yangi" />} />)}</div>
+        <button type="button" className="btn btn-quiet btn-block" onClick={onClear}>Hammasini oʻqildi deb belgilash</button></>}
+      <NotificationHistory request={request} staffKey={staffKey} onOpenOrder={onOpenOrder} onClose={onClose} />
       <NotificationSettings />
       {webPush && <WebPushSettings request={request} />}
-      <h3 className="t-h2">Yangi xabarlar</h3>
-      {notices.length ? <div className="row-list">{notices.map(n => <NavRow key={n.id} icon="receipt" title={n.title} caption={n.body} onClick={n.orderId ? () => { onClose(); onOpenOrder(n.orderId!); } : undefined} end={<span className="unseen-dot" aria-label="Yangi" />} />)}</div>
-        : <EmptyState icon="bell" title="Yangi xabar yoʻq" text="Yangi buyurtma tushganda shu yerda va qurilma bildirishnomasida koʻrinadi. Toʻliq tarix «Buyurtmalar» roʻyxatida." />}
-      {notices.length > 0 && <button type="button" className="btn btn-quiet btn-block" onClick={onClear}>Hammasini oʻqildi deb belgilash</button>}
     </div>
   </Modal>;
 }

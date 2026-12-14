@@ -670,3 +670,102 @@ div.nav-row-card { cursor: default; }
 }
 
 .count-badge.on-icon { font-size: 11px; min-width: 19px; height: 19px; }
+
+/* ---------- V2.0 Phase 04.1: daily-work tools ---------- */
+/* Icon actions: 40 × 40 on every screen (audit: no target below 40 px). */
+.act { height: 40px; }
+.act-icon { width: 40px; }
+.table .acts { gap: 6px; }
+/* Phone: analytics periods wrap instead of hiding «Shu yil» / «Oraliq» in a sideways rail. */
+@media (max-width: 759px) { .an-toolbar .chips-row { flex-wrap: wrap; overflow-x: visible; } }
+
+.list-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.list-tools > select.input { width: auto; min-width: 150px; flex: 0 1 auto; min-height: 44px; }
+.search-input { position: relative; flex: 1 1 240px; min-width: 0; display: flex; align-items: center; }
+.search-input > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.search-input .input { padding-left: 38px; min-height: 44px; width: 100%; }
+.tool-acts { display: flex; gap: 8px; margin-left: auto; }
+.tool-acts .btn { min-height: 44px; }
+.select-all { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.select-all input, .sel-col input, .card-check input { width: 20px; height: 20px; accent-color: var(--accent-strong, var(--accent)); cursor: pointer; }
+.sel-col { width: 44px; text-align: center; }
+.table tr.selected td { background: var(--accent-soft); }
+.m-card.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+.card-check { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 auto; flex: none; cursor: pointer; }
+.bulk-bar { position: sticky; top: 8px; z-index: 6; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0, 0, 0, .08); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.bulk-bar .btn { min-height: 40px; }
+.bulk-bar strong { margin-right: auto; }
+.acts-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.m-card .acts-grid .act { height: 44px; min-width: 0; justify-content: center; }
+.orders-table td .acts { justify-content: flex-end; align-items: center; }
+.orders-table td .acts .btn { white-space: nowrap; }
+
+.today-card { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.today-card > div { display: grid; gap: 2px; }
+.today-card strong { font-size: 26px; line-height: 1.15; }
+.attention { display: grid; gap: 10px; }
+.attention .count-badge { margin-left: auto; min-width: 28px; height: 28px; font-size: 13px; }
+.attention .count-badge:not(.unread) { background: var(--warning-soft, var(--accent-soft)); color: var(--text); }
+
+.gsearch { display: grid; gap: 12px; }
+.gsearch-field { position: relative; display: flex; align-items: center; }
+.gsearch-field > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.gsearch-field .input { padding-left: 40px; min-height: 48px; font-size: 16px; width: 100%; }
+.gsearch-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; max-height: min(56vh, 460px); overflow: auto; }
+.gsearch-list .nav-row-card { width: 100%; }
+.gsearch-list .nav-row-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.shortcut-list { display: grid; gap: 8px; margin: 0; }
+.shortcut-list > div { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.shortcut-list dd { margin: 0; color: var(--muted); text-align: right; }
+kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--line-strong, var(--line)); background: var(--surface-2); font: 600 13px/1.4 var(--font); white-space: nowrap; }
+.notice-center { display: grid; gap: 10px; }
+.notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.notice-list .nav-row-card { width: 100%; }
+.notice-list .nav-row-card.unread { border-color: var(--accent); }
+.notice-list .row-text { display: grid; gap: 2px; }
+.undo-toast { gap: 12px; }
+.undo-toast .btn { min-height: 40px; background: var(--surface); color: var(--text); border-color: transparent; }
+.inline-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.import-preview { max-height: 46vh; overflow: auto; }
+.row-error td { background: var(--danger-soft); }
+.plain-list { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 1023px) {
+  .list-tools > select.input { flex: 1 1 140px; }
+  .tool-acts { margin-left: 0; }
+  .toast { left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 420px) { .tool-acts .btn { padding: 0 12px; } }
+.orders-table td .stack .badge + .badge { margin-top: 4px; }
+@media (max-width: 1199px) {
+  .orders-table th, .orders-table td { padding-left: 10px; padding-right: 10px; }
+  .orders-table td .acts { flex-direction: column; align-items: flex-end; }
+}
+@media (max-width: 1023px) {
+  .tool-acts { flex: 1 1 100%; }
+  .tool-acts .btn { flex: 1 1 0; justify-content: center; }
+}
+/* Narrow phones: with four or more top-bar actions the logo stays and the name moves to «Barcha boʻlimlar». */
+@media (max-width: 420px) { .topbar:has(.topbar-actions > :nth-child(4)) .topbar-brand > div { display: none; } }
+/* Desktop rail: every section and «Hisobdan chiqish» stay reachable on short windows (≤ 900 px tall). */
+@media (min-width: 1024px) {
+  .sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
+@media (min-width: 1024px) and (max-height: 900px) {
+  .side-nav { gap: 6px; }
+  .side-nav button { width: 48px; height: 48px; border-radius: 14px; }
+  .sidebar { padding-top: 14px; padding-bottom: 14px; }
+}
+/* Phone: a focused or scrolled-to field never ends up under the floating top card or the bottom bar. */
+@media (max-width: 1023px) { html { scroll-padding-top: calc(96px + env(safe-area-inset-top)); scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom)); } }
+/* Selection boxes: a real checkbox stretched over a 40 px (44 px on phones) target; the visible box is 22 px. */
+.check { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; cursor: pointer; }
+.check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.check-box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line-strong, var(--muted)); background: var(--surface); display: grid; place-items: center; transition: background .12s; }
+.check input:checked + .check-box { background: var(--accent); border-color: var(--accent); }
+.check input:checked + .check-box::after { content: ''; width: 6px; height: 11px; border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+.check input:focus-visible + .check-box { outline: 3px solid var(--accent); outline-offset: 2px; }
+.check input:disabled + .check-box { opacity: .45; }
+.select-all .check, .sel-col .check { margin: -8px 0; }
+.card-check.check { width: 44px; height: 44px; }
+/* Product rows at 1024–1199 px: five actions wrap into two rows instead of widening the table. */
+@media (max-width: 1199px) { .products-table td .acts { flex-wrap: wrap; justify-content: flex-end; max-width: 138px; margin-left: auto; } }

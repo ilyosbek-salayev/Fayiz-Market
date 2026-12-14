@@ -3,6 +3,18 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-14 (later) — V2.0 Phase 04.1: Admin daily-work tools (local, not deployed)
+
+- Admin: dashboard «Bugungi savdo» and «Diqqat talab qiladi»; product search/filters (low/out of stock)/sort,
+  multi-select show/hide/featured with undo, quick price with undo, stock undo, duplicate as hidden draft, CSV
+  export/import (price, stock) with preview; order search/status/sort, quick next step from the list, cancel
+  confirmation; universal search (Ctrl/⌘ K), keyboard shortcuts, notification history (last 30, filters), per-person
+  workspace; confirmations for staff disable and key deletion; 40 px row actions, 1024 px order table, scrolling rail.
+- API (additive): `/admin/products?q&filter&sort`, `POST /admin/products/bulk`, `PATCH /admin/products/:id/price`,
+  `/admin/orders?q&sort=oldest`, summary `today` and `inventory.low/out`. No migration.
+- Customer: checkout pickup/courier segments show their explanations again (hidden by Phase 04 CSS).
+- CI: Gradle cache; `.DS_Store` untracked.
+
 ## 2026-12-14 — V2.0 Phase 04: Admin, customer and courier UI from the 62 mockups (local, not deployed)
 
 - Admin: glass top card, phone bottom bar Panel/Buyurtmalar/Kuryer/Xodimlar by role, «Barcha boʻlimlar» menu, desktop

@@ -49,3 +49,7 @@ apps/desktop/release-audit-*/
 
 # Technical build outputs (archives, metadata, reports) — never in dist/ (docs/PRODUCTION_RULES.md §10)
 /artifacts/
+
+# macOS Finder metadata
+.DS_Store
+**/.DS_Store

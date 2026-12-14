@@ -140,7 +140,7 @@ const api = async (p, init) => (await fetch(API + p, init)).json();
   prod = (await api('/products/regress-charm-kamar')).product;
   check(prod.stock === 7, 'stock adjustment saved', String(prod.stock));
   // hide product via confirmation dialog
-  await page.evaluate(() => { const row = [...document.querySelectorAll('.table tbody tr')].find(r => r.textContent.includes('Regress: Charm kamar')); row.querySelector('button[title=Oʻchirish]').click(); }); await pause(400);
+  await page.evaluate(() => { const row = [...document.querySelectorAll('.table tbody tr')].find(r => r.textContent.includes('Regress: Charm kamar')); row.querySelector('button[title=Yashirish]').click(); }); await pause(400);
   check((await text(page)).includes('katalogdan yashiriladi'), 'delete asks in-app confirmation (no native confirm)');
   await click(page, 'Yashirish', '.modal-foot button'); await pause(1200);
   const hidden = await fetch(API + '/products/regress-charm-kamar');

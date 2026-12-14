@@ -544,7 +544,11 @@ body { background: radial-gradient(120% 50% at 100% 0%, color-mix(in srgb, var(-
 /* Checkout: delivery / pickup as a two-option segmented choice when pickup exists (mockups customer 09–10). */
 .fulfil-choices:has(> .choice + .choice) { grid-template-columns: 1fr 1fr; gap: 8px; }
 .fulfil-choices:has(> .choice + .choice) .choice { grid-template-columns: 1fr; text-align: center; min-height: 52px; padding: 8px; border-radius: 14px; }
-.fulfil-choices:has(> .choice + .choice) .choice-icon, .fulfil-choices:has(> .choice + .choice) .choice-radio, .fulfil-choices:has(> .choice + .choice) .choice-body span { display: none; }
+/* Phase 04.1: the segments keep their meaning (pickup address + «no delivery fee», courier fee) as a small caption. */
+.fulfil-choices:has(> .choice + .choice) .choice-icon, .fulfil-choices:has(> .choice + .choice) .choice-radio { display: none; }
+.fulfil-choices:has(> .choice + .choice) .choice-body { display: grid; gap: 2px; justify-items: center; }
+.fulfil-choices:has(> .choice + .choice) .choice-body span { display: block; font-size: 12.5px; line-height: 1.3; opacity: .85; overflow-wrap: anywhere; }
+.fulfil-choices:has(> .choice + .choice) .choice { align-content: center; padding: 10px 8px; }
 .fulfil-choices:has(> .choice + .choice) .choice[aria-checked='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; }
 /* Bottom bar as a floating glass pill (same destinations as before). */
 .tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.12); padding-bottom: 0; }

@@ -130,7 +130,8 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
 async function typeInto(page, scope, label, value, { clear = false } = {}) {
   const handle = await page.evaluateHandle((s, l) => [...document.querySelectorAll(`${s} label.field`)].find(f => f.querySelector('.field-label')?.textContent.trim() === l)?.querySelector('input, textarea'), scope, label);
   const el = handle.asElement(); if (!el) return { value: null, focused: false };
-  await el.click(); await page.keyboard.press('End'); if (clear) { await page.keyboard.down('Meta'); await page.keyboard.press('KeyA'); await page.keyboard.up('Meta'); await page.keyboard.press('Backspace'); }
+  // Like a person: bring the field into the middle of the screen first (phone layouts have a floating bottom bar).
+  await el.evaluate(node => node.scrollIntoView({ block: 'center' })); await el.click(); await page.keyboard.press('End'); if (clear) { await page.keyboard.down('Meta'); await page.keyboard.press('KeyA'); await page.keyboard.up('Meta'); await page.keyboard.press('Backspace'); }
   await page.keyboard.type(value, { delay: 25 });
   return el.evaluate(node => ({ value: node.value, focused: document.activeElement === node }));
 }
@@ -148,7 +149,8 @@ try {
   {
     const { page, ctx } = await open('admin', { width: 390 });
     await adminLogin(page, OWNER.email, OWNER.password); await page.waitForSelector('.side-nav');
-    await nav(page, 'Sozlamalar'); await page.waitForSelector('.add-admin');
+    // V2.0 Phase 04: staff management moved from Sozlamalar to its own «Xodimlar» section.
+    await nav(page, 'Xodimlar'); await page.waitForSelector('.add-admin');
     for (const [label, value] of [['Ism', 'Bekzod Kuryer'], ['Telefon', '901234568'], ['Email (login)', 'bekzod.kuryer@example.invalid'], ['Parol', 'Kuryer-Yangi-2026']]) {
       const r = await typeInto(page, '.add-admin', label, value);
       const expected = label === 'Telefon' ? '+998901234568' : value;
@@ -394,7 +396,8 @@ try {
     check(t.includes('Operator aniqlaydi') && t.includes('+ yetkazish') && !/Yetkazib berish \(kuryer\)\s*Bepul/.test(t), 'cart: fee reads «Operator aniqlaydi», total marked «+ yetkazish» (no invented amount)');
     await click(page, 'Buyurtma berish', '.action-bar button'); await page.waitForSelector('.fulfil-choices'); await pause(300);
     t = await text(page);
-    check(t.includes('Taxminiy narx koʻrsatilmaydi') && t.includes('doʻkon tasdiqlaydi'), 'checkout explains who sets the fee');
+    // 1.2.4 shortened the note: who sets the fee («doʻkon tasdiqlaydi»), where it appears, and no amount in the fee row.
+    check(t.includes('Kuryer narxi: doʻkon tasdiqlaydi') && t.includes('Kuryer narxi tasdiqlangach buyurtmangizda alohida qatorda koʻrinadi') && t.includes('Operator aniqlaydi') && t.includes('+ yetkazish'), 'checkout explains who sets the fee', t.slice(t.indexOf('Qabul qilish usuli'), t.indexOf('Qabul qilish usuli') + 300));
     await shot(page, 'customer-checkout-fee-pending-390', true);
     await click(page, 'Buyurtmani yuborish', '.sheet button'); await pause(2500);
     t = await text(page);

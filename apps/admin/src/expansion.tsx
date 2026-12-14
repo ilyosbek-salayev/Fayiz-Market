@@ -6,7 +6,7 @@ import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
 import { MapView, formatCoords, mapsLink, type MapMarker } from '../../../packages/ui/src/maps';
 import { systemNotify } from '../../../packages/ui/src/native';
 import { agoText, deliveryNames } from '../../../packages/ui/src/stages';
-import { EmptyState, Field, Modal, Panel } from './components';
+import { ConfirmDialog, EmptyState, Field, Modal, Panel } from './components';
 
 export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 export type Delivery = { courierId: number; courierName: string; courierPhone: string; status: string; version: number; declineReason: string; assignedAt: string; acceptedAt: string | null; pickedUpAt: string | null; arrivedAt: string | null; handedOverAt: string | null; confirmedAt: string | null };
@@ -71,7 +71,7 @@ type StaffUser = { id: number; email: string; role: string; name: string; phone:
 export const roleNames: Record<string, string> = { owner: 'Super admin', manager: 'Admin', courier: 'Kuryer' };
 export function StaffPanel({ request, meId }: { request: Request; meId?: number }) {
   const [users, setUsers] = useState<StaffUser[]>([]); const [form, setForm] = useState({ email: '', password: '', role: 'courier', name: '', phone: '+998' });
-  const [reset, setReset] = useState<StaffUser | null>(null); const [newPassword, setNewPassword] = useState('');
+  const [reset, setReset] = useState<StaffUser | null>(null); const [newPassword, setNewPassword] = useState(''); const [disabling, setDisabling] = useState<StaffUser | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const load = useCallback(() => request<{ users: StaffUser[] }>('/admin/users').then(r => setUsers(r.users)).catch(e => setError(friendlyError(e))), []);
   useEffect(() => { void load(); }, [load]);
@@ -86,9 +86,10 @@ export function StaffPanel({ request, meId }: { request: Request; meId?: number 
       {!user.active && <span className="badge plain badge-cancelled">Oʻchirilgan</span>}
       {user.id !== meId && <div className="acts">
         <button type="button" className="act act-icon" title="Parolni tiklash" onClick={() => { setReset(user); setNewPassword(''); }} disabled={busy}><Icon name="key" size={17} /><span className="visually-hidden">Parolni tiklash</span></button>
-        <button type="button" className={`act act-icon${user.active ? ' act-danger' : ''}`} title={user.active ? 'Oʻchirish' : 'Faollashtirish'} onClick={() => run(() => request(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: !user.active }) }), user.active ? 'Xodim oʻchirildi, sessiyalari yopildi' : 'Xodim faollashtirildi')} disabled={busy}><Icon name={user.active ? 'lock' : 'check'} size={17} /><span className="visually-hidden">{user.active ? 'Oʻchirish' : 'Faollashtirish'}</span></button>
+        <button type="button" className={`act act-icon${user.active ? ' act-danger' : ''}`} title={user.active ? 'Oʻchirish' : 'Faollashtirish'} onClick={() => { if (user.active) setDisabling(user); else void run(() => request(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: !user.active }) }), user.active ? 'Xodim oʻchirildi, sessiyalari yopildi' : 'Xodim faollashtirildi'); }} disabled={busy}><Icon name={user.active ? 'lock' : 'check'} size={17} /><span className="visually-hidden">{user.active ? 'Oʻchirish' : 'Faollashtirish'}</span></button>
       </div>}
     </li>)}</ul>
+    {disabling && <ConfirmDialog title="Xodimni oʻchirish" text={`${disabling.name || disabling.email} endi tizimga kira olmaydi va barcha sessiyalari yopiladi. Keyin «Faollashtirish» bilan qaytarish mumkin.`} confirmLabel="Oʻchirish" busy={busy} onCancel={() => setDisabling(null)} onConfirm={() => { const user = disabling; setDisabling(null); void run(() => request(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: !user.active }) }), user.active ? 'Xodim oʻchirildi, sessiyalari yopildi' : 'Xodim faollashtirildi'); }} />}
     <form className="add-admin" onSubmit={e => { e.preventDefault(); void run(async () => { await request('/admin/users', { method: 'POST', body: JSON.stringify({ ...form, phone: form.phone === '+998' ? '' : form.phone }) }); setForm({ email: '', password: '', role: 'courier', name: '', phone: '+998' }); }, 'Xodim qoʻshildi'); }}>
       <h4>Xodim qoʻshish</h4>
       <div className="form-grid three">
@@ -168,7 +169,7 @@ export function IntegrationsView({ request }: { request: Request }) {
 }
 function IntegrationModal({ item, request, canStore, onSaved, onClose }: { item: Integration; request: Request; canStore: boolean; onSaved: () => void; onClose: () => void }) {
   const [values, setValues] = useState(Object.fromEntries(item.fields.map(f => [f.key, f.value])));
-  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [secrets, setSecrets] = useState<Record<string, string>>({}); const [removing, setRemoving] = useState('');
   const [busy, setBusy] = useState(false); const [result, setResult] = useState<{ ok: boolean; message: string; kind?: string } | null>(null);
   const st = displayStatus(item);
   const fieldsDirty = item.fields.some(f => (values[f.key] ?? '') !== f.value);
@@ -196,7 +197,7 @@ function IntegrationModal({ item, request, canStore, onSaved, onClose }: { item:
           {canStore && (sc.multiline
             ? <textarea className="input mono" rows={4} placeholder={sc.present ? 'Almashtirish uchun yangisini joylang' : sc.hint || 'Qiymatni joylang'} value={secrets[sc.name] || ''} onChange={e => setSecrets({ ...secrets, [sc.name]: e.target.value })} autoComplete="off" spellCheck={false} />
             : <input className="input mono" type="password" placeholder={sc.present ? 'Almashtirish uchun yangisini kiriting' : sc.hint || 'Qiymat'} value={secrets[sc.name] || ''} onChange={e => setSecrets({ ...secrets, [sc.name]: e.target.value })} autoComplete="new-password" spellCheck={false} />)}
-          {canStore && sc.stored && <button type="button" className="link-btn danger-text" disabled={busy} onClick={() => run(() => request(`/admin/integrations/${item.key}/secrets/${sc.name}`, { method: 'DELETE' }), 'Kalit oʻchirildi')}>Oʻchirish</button>}
+          {canStore && sc.stored && (removing === sc.name ? <span className="inline-confirm" role="group" aria-label="Kalitni oʻchirishni tasdiqlash"><span className="t-caption">Kalit oʻchirilsa, bu integratsiya ishlamay qoladi.</span><button type="button" className="btn btn-sm btn-danger-solid" disabled={busy} onClick={() => { setRemoving(''); void run(() => request(`/admin/integrations/${item.key}/secrets/${sc.name}`, { method: 'DELETE' }), 'Kalit oʻchirildi'); }}>Ha, oʻchirish</button><button type="button" className="btn btn-sm btn-quiet" onClick={() => setRemoving('')}>Yoʻq</button></span> : <button type="button" className="link-btn danger-text" disabled={busy} onClick={() => setRemoving(sc.name)}>Oʻchirish</button>)}
         </li>)}</ul>
         {canStore && <div className="form-actions"><button type="button" className="btn btn-primary" disabled={busy || !Object.keys(typed).length} onClick={() => run(async () => { await request(`/admin/integrations/${item.key}/secrets`, { method: 'PUT', body: JSON.stringify(typed) }); setSecrets({}); }, 'Kalitlar shifrlangan holda saqlandi')}><Icon name="lock" size={18} />Kalitlarni saqlash</button></div>}
       </section>}

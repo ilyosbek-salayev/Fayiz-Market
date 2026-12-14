@@ -25,8 +25,8 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md',
   </div>;
 }
 
-export function ConfirmDialog({ title, text, confirmLabel, onConfirm, onCancel, busy }: { title: string; text: string; confirmLabel: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
-  return <Modal title={title} onClose={onCancel} size="sm" footer={<><button type="button" className="btn btn-quiet" onClick={onCancel}>Bekor qilish</button><button type="button" className="btn btn-danger-solid" onClick={onConfirm} disabled={busy}>{confirmLabel}</button></>}><p className="t-body t-muted">{text}</p></Modal>;
+export function ConfirmDialog({ title, text, confirmLabel, onConfirm, onCancel, busy, cancelLabel = 'Bekor qilish' }: { title: string; text: string; confirmLabel: string; onConfirm: () => void; onCancel: () => void; busy?: boolean; cancelLabel?: string }) {
+  return <Modal title={title} onClose={onCancel} size="sm" footer={<><button type="button" className="btn btn-quiet" onClick={onCancel}>{cancelLabel}</button><button type="button" className="btn btn-danger-solid" onClick={onConfirm} disabled={busy}>{confirmLabel}</button></>}><p className="t-body t-muted">{text}</p></Modal>;
 }
 
 export function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {

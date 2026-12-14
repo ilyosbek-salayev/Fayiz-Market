@@ -3,17 +3,55 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { categorySchema, productExtrasSchema, productSchema } from '@fayz/shared';
-import { fail, idFrom, parse, type Env } from './lib';
-import { productSelect, rowProduct, saveVariants, withVariants } from './catalog';
+import { audit, fail, idFrom, parse, type Env } from './lib';
+import { availableStockSql, productSelect, rowProduct, saveVariants, withVariants } from './catalog';
 import { isOwnImageUrl } from './lib';
 import { limitFrom, pageFrom, ownerOnly } from './http';
 
+/** Active products with 1…LOW_STOCK units a customer can buy are «kam qolgan» (low-stock warning in Admin). */
+export const LOW_STOCK = 5;
+
 export function registerAdminCatalog(app: Hono<Env>) {
+  // V2.0 Phase 04.1 (additive): optional q / filter / sort. Without them the list is exactly as before (newest first).
   app.get('/admin/products', async c => {
     const page = pageFrom(c.req.query('page')), limit = limitFrom(c.req.query('limit'));
-    const rows = await c.env.DB.prepare(`${productSelect} ORDER BY p.id DESC LIMIT ? OFFSET ?`).bind(limit, (page - 1) * limit).all();
-    const count = await c.env.DB.prepare('SELECT COUNT(*) AS total FROM products').first<{ total: number }>();
+    const q = (c.req.query('q') || '').trim().slice(0, 100), filter = c.req.query('filter') || '', sort = c.req.query('sort') || 'newest';
+    const filters: Record<string, string> = { '': '', active: 'p.active=1', hidden: 'p.active=0', low: `p.active=1 AND ${availableStockSql} BETWEEN 1 AND ${LOW_STOCK}`, out: `p.active=1 AND ${availableStockSql}<=0` };
+    const orders: Record<string, string> = { newest: 'p.id DESC', name: 'p.name COLLATE NOCASE ASC, p.id DESC', price: 'p.price ASC, p.id DESC', stock: `${availableStockSql} ASC, p.id DESC` };
+    if (!(filter in filters)) fail(400, 'INVALID_FILTER', 'Filtr notoʻgʻri');
+    if (!(sort in orders)) fail(400, 'INVALID_SORT', 'Saralash notoʻgʻri');
+    const where: string[] = filters[filter] ? [filters[filter]] : [], binds: (string | number)[] = [];
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, ch => '\\' + ch)}%`;
+      where.push("(p.name LIKE ? ESCAPE '\\' OR p.slug LIKE ? ESCAPE '\\'" + (/^\d{1,9}$/.test(q) ? ' OR p.id=?' : '') + ')');
+      binds.push(like, like, ...(/^\d{1,9}$/.test(q) ? [Number(q)] : []));
+    }
+    const sqlWhere = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+    const rows = await c.env.DB.prepare(`${productSelect}${sqlWhere} ORDER BY ${orders[sort]} LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit).all();
+    const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM products p${sqlWhere}`).bind(...binds).first<{ total: number }>();
     return c.json({ products: rows.results.map(rowProduct), page, total: count?.total || 0 });
+  });
+  // Bulk show/hide and featured flag (max 50 ids); the same columns the product form and DELETE change. Audited.
+  app.post('/admin/products/bulk', async c => {
+    const input = await parse(c, z.object({ ids: z.array(z.number().int().positive()).min(1).max(50), action: z.enum(['activate', 'hide', 'feature', 'unfeature']) }));
+    const ids = [...new Set(input.ids)];
+    const [column, value] = ({ activate: ['active', 1], hide: ['active', 0], feature: ['featured', 1], unfeature: ['featured', 0] } as const)[input.action];
+    const result = await c.env.DB.prepare(`UPDATE products SET ${column}=?,updated_at=CURRENT_TIMESTAMP WHERE id IN (${ids.map(() => '?').join(',')})`).bind(value, ...ids).run();
+    await audit(c.env.DB, c.get('admin').id, 'product.bulk', `products:${ids.length}`, { action: input.action, ids });
+    return c.json({ ok: true, changed: result.meta.changes });
+  });
+  // Quick price edit of a product without variants (variant prices stay in the product form). Audited.
+  app.patch('/admin/products/:id/price', async c => {
+    const id = idFrom(c.req.param('id'));
+    const input = await parse(c, z.object({ price: productSchema.shape.price, comparePrice: z.number().int().nonnegative().optional() }));
+    const row = await c.env.DB.prepare('SELECT price,compare_price,(SELECT COUNT(*) FROM product_variants WHERE product_id=products.id) AS variants FROM products WHERE id=?').bind(id).first<{ price: number; compare_price: number | null; variants: number }>();
+    if (!row) fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
+    if (row!.variants > 0) fail(409, 'VARIANT_PRICE', 'Variantli mahsulot narxi mahsulot formasida, har bir variant uchun oʻzgaradi');
+    const compare = input.comparePrice ?? Number(row!.compare_price || 0);
+    if (compare && compare <= input.price) fail(400, 'COMPARE_PRICE', 'Chegirmagacha narx joriy narxdan katta boʻlishi kerak');
+    await c.env.DB.prepare('UPDATE products SET price=?,compare_price=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(input.price, compare, id).run();
+    await audit(c.env.DB, c.get('admin').id, 'product.price', `product:${id}`, { from: row!.price, to: input.price, compareFrom: Number(row!.compare_price || 0), compareTo: compare });
+    return c.json({ ok: true });
   });
   app.get('/admin/products/:id', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.id=?`).bind(idFrom(c.req.param('id'))).first();

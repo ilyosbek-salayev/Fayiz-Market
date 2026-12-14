@@ -176,9 +176,12 @@ try {
 
   // ---------- Customer: dark mode ----------
   {
-    const { page, ctx } = await open('customer', { theme: 'black' });
+    // A customer who picked «Qora» (the picker stores fayz_theme_chosen=1; since 1.2.4 an unchosen theme follows the
+    // store default from /storefront).
+    const { page, ctx } = await open('customer', { theme: 'black', storage: { fayz_theme_chosen: '1' } });
     await page.waitForSelector('.promo'); await pause(600);
-    check(/mark-dark/.test(await page.$eval('.app-header img.brand-mark', el => el.getAttribute('src'))), 'dark theme: header switches to the dark symbol automatically');
+    const markSrc = await page.$eval('.app-header img.brand-mark', el => el.getAttribute('src'));
+    check(/mark-dark/.test(markSrc), 'dark theme: header switches to the dark symbol automatically', String(markSrc).slice(0, 120));
     await shot(page, 'customer-home-dark-390');
     await ctx.close();
   }
@@ -358,8 +361,12 @@ try {
     await shot(page, 'admin-orders-payments');
     await page.evaluate(() => [...document.querySelectorAll('.table tbody tr')].find(r => r.textContent.includes('tekshirilmoqda'))?.click()); await page.waitForSelector('.modal'); await pause(800);
     t = await text(page);
-    check(t.includes('Bank oʻtkazmasi') && t.includes('Toʻlov tekshirilmoqda') && t.includes('Toʻlovni qayd etish'), 'admin order: payment method, status and record action');
+    // Since 2026-11-30 the full amount is confirmed with one primary button; a partial/other amount is recorded
+    // through «Qisman yoki boshqa summa qayd etish», which opens the record form (.pay-form).
+    check(t.includes('Bank oʻtkazmasi') && t.includes('Toʻlov tekshirilmoqda') && t.includes('Toʻlovni tasdiqlash') && t.includes('Qisman yoki boshqa summa qayd etish'), 'admin order: payment method, status and record action', t.slice(0, 600).replace(/\s+/g, ' '));
     await shot(page, 'admin-order-payment');
+    await click(page, 'Qisman yoki boshqa summa qayd etish', '.modal button'); await page.waitForSelector('.pay-form'); await pause(300);
+    check((await text(page)).includes('Toʻlovni qayd etish'), 'admin order: record form opens with «Toʻlovni qayd etish»');
     await page.evaluate(() => { const input = document.querySelector('.pay-form input[maxlength="120"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'PP-UI-1'); input.dispatchEvent(new Event('input', { bubbles: true })); });
     await click(page, 'Toʻlovni qayd etish', '.pay-form button'); await pause(1800);
     check((await text(page)).includes('Toʻlandi'), 'admin: recording the full amount marks the order paid');
