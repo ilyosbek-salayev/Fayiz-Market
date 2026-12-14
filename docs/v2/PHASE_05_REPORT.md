@@ -109,4 +109,12 @@ marshrut. Phase 06 boshlanmadi.
 
 ## Holat
 
-STATUS_PLACEHOLDER
+| Band | Natija |
+|---|---|
+| Git | `e1329d0` (kod) push qilingan `main` ga; tarix qayta yozilmagan |
+| Production deploy | Workers Builds → deployment `7cf298cc`, `/health` commit `e1329d0` |
+| Production tekshiruvi | `verify-production` 16/16 HEALTHY; Admin va mijoz PWA 200; `/storefront.maps.engine = legacy`; `/maps/v1/*` → 404 FEATURE_DISABLED (xarita oʻchiq) |
+| CI | «Verify V1» success (APK build bilan), production-verify success |
+| Production R2 | `maps/v1/` ga 30 obyekt yuklandi (15.56 MB); manifest va arxiv qayta oʻqildi, SHA-256 mos; boshqa obyektlarga tegilmadi |
+| Staging | deploy 5/5; R2 `maps/v1/` 30 obyekt; flaglar staging D1'da yoqilgan — egasi staging'da sinab koʻrishi mumkin |
+| Phase 06 | boshlanmadi |
