@@ -3,7 +3,7 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
-## 2026-12-14 (later) — V2.0 Phase 04.1 admin completion (local commit, not pushed)
+## 2026-12-14 (later) — V2.0 Phase 04.1 admin completion (live: `fb707c2`, deployment b12f40c5, verify 16/16, CI success)
 
 | Check | Result | How |
 |---|---|---|

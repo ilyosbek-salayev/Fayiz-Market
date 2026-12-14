@@ -1,7 +1,8 @@
 # FAYZ MARKET V2.0 — PHASE 04.1 HISOBOTI (Admin funksional yakunlash va UX sayqali)
 
-**Sana:** 2026-12-14 · **Holat:** lokal, tekshirilgan, push qilishga tayyor nuqta (lokal commit). **Push va deploy
-qilinmagan** — bu suhbatda production'ga chiqarish uchun aniq ruxsat yoʻq. Phase 04 **toʻliq yakunlangan deb
+**Sana:** 2026-12-14 · **Holat:** egasining ruxsati bilan `main` ga push qilingan va **production'da**: commit
+`fb707c2`, Worker deployment `b12f40c5` (03:17 UTC), `verify-production` 16/16 HEALTHY, CI «Verify V1» success
+(APK build ham oʻtdi). Phase 04 **toʻliq yakunlangan deb
 hisoblanmaydi**: 17 talabdan 11 tasi IMPLEMENTED, 6 tasi PARTIAL (pastdagi jadval).
 
 ## 1. Boshlangʻich holat (tekshirilgan)
@@ -111,7 +112,12 @@ oldin olingan — u eski bundle'da oʻlchangan boʻlishi mumkin. Joriy kodda U01
 ## 8. Git, deploy, Cloudflare
 
 - `.DS_Store` (2 ta) kuzatuvdan chiqarildi va `.gitignore` ga qoʻshildi; fayllar diskda qoldi.
-- Bitta `main`, tarix qayta yozilmagan, force-push yoʻq. Lokal commit — push qilinmagan.
+- Bitta `main`, tarix qayta yozilmagan, force-push yoʻq. `fb707c2` push qilingan (egasi tasdiqlagan).
+- Production tekshiruvi (faqat oʻqish): `/health` commit `fb707c2`; Admin PWA bundle'da yangi ekranlar bor; mijoz CSS'ida
+  checkout izohlari; `POST /admin/products/bulk` sessiyasiz → 401.
+- «Workers Builds: fayz-market-api» GitHub check'i Phase 03 dan beri har commitda «failure»: bu production build emas,
+  Cloudflare'dagi ikkinchi build sozlamasi (deploy buyrugʻi `npx wrangler preview`). Production deploy
+  (`npx wrangler deploy`) muvaffaqiyatli. Sozlamani oʻzgartirish — egasining qarori.
 - Push qilinsa: Workers Builds API + Admin PWA ni deploy qiladi (migratsiya yoʻq, gate D1 ruxsatisiz ham oʻtadi);
   mijoz PWA CSS (checkout izohlari) ham shu bilan chiqadi.
 - Cloudflare taʼsiri: yangi resurs yoʻq. Qoʻshimcha D1 yozuvlar faqat admin amallarida (`audit_log`), oʻqishlar
@@ -124,7 +130,7 @@ oldin olingan — u eski bundle'da oʻlchangan boʻlishi mumkin. Joriy kodda U01
   (UX-A05) va sozlamalar ichida qidiruv (UX-A06) — ochiq.
 - Mijoz mavzusi: 1.2.4 dan oldin «Qora»ni tanlagan, lekin `fayz_theme_chosen` belgisi yoʻq qurilmalar doʻkon
   standart mavzusiga qaytgan boʻlishi mumkin (kuzatuv, oʻzgartirilmadi).
-- Production'dagi `cae2ec8` checkout izohlarini yashiradi — tuzatish shu commitda, push'dan keyin chiqadi.
+- `cae2ec8` dagi checkout izohlari muammosi `fb707c2` bilan production'da tuzatildi.
 
 ## 10. Phase 05 ga tayyorgarlik
 
