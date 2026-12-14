@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-14 — V2.0 Phase 04: Admin, customer and courier UI from the 62 mockups (local, not deployed)
+
+- Admin: glass top card, phone bottom bar Panel/Buyurtmalar/Kuryer/Xodimlar by role, «Barcha boʻlimlar» menu, desktop
+  icon rail, dashboard stats from the existing analytics source with no-access/no-data states, quick «Qabul qilish»,
+  Kuryer and Xodimlar sections, settings index, notifications sheet.
+- Courier: mockup button order per state, «Mahsulotni oldim», navigation never changes state, text-address screen.
+- Customer: glass header, profile list with sheets, tracking states live/stale/waiting, polling stops when finished.
+- Shared `HintButton`: 2 s hover hint, long-press hint without a click, keyboard focus. No API, auth, payment, role
+  or migration change.
+
 ## 2026-12-13 (evening) — V2.0 Phase 03: Customer Experience 2.0 (customer APK 15)
 
 - Customer app in Uzbek and Russian; 48 px controls; sort/filter sheets, active filters, search history and

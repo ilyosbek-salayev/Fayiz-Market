@@ -1,6 +1,10 @@
 // Courier interface inside the admin app (role "courier"). Mobile-first; the API only returns the courier's
 // own deliveries, and contact/destination only while the delivery is active.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { IconName } from '../../../packages/ui/src/Icon';
+import { HintButton } from '../../../packages/ui/src/hint';
+import { NotificationSettings } from './notification-settings';
+import { Modal } from './components';
 import { money } from '@fayz/shared';
 import { BrandMark, Icon } from '../../../packages/ui/src/Icon';
 import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
@@ -21,14 +25,23 @@ type Detail = {
 const ACTIVE = ['assigned', 'accepted', 'picked_up', 'on_the_way', 'arrived'];
 const SHARE = ['accepted', 'picked_up', 'on_the_way', 'arrived'];
 const actions: Record<string, [string, string, 'navigation' | 'box' | 'pin' | 'check' | 'courier'][]> = {
-  assigned: [['accept', 'Qabul qilish', 'check']], accepted: [['pickup', 'Doʻkondan oldim', 'box']],
+  assigned: [['accept', 'Qabul qilish', 'check']], accepted: [['pickup', 'Mahsulotni oldim', 'box']],
   picked_up: [['depart', 'Yoʻlga chiqdim', 'courier']], on_the_way: [['arrive', 'Manzilga yetib keldim', 'pin']], arrived: [['handover', 'Mijozga topshirdim', 'check']],
+};
+/** Status card per step (mockups delivery 02–05). Text only describes the real state; it never promises a time. */
+const stepCards: Record<string, [string, string, IconName]> = {
+  assigned: ['Yangi yetkazma', 'Buyurtma sizga biriktirildi.', 'courier'],
+  accepted: ['Buyurtma qabul qilindi', 'Avval mahsulotni doʻkondan oling.', 'box'],
+  picked_up: ['Mahsulot olindi', 'Yoʻlga chiqqaningizda «Yoʻlga chiqdim» ni bosing.', 'courier'],
+  on_the_way: ['Yoʻldaman', 'Mijoz manzili sari.', 'courier'],
+  arrived: ['Manzilga yetib keldingiz', 'Buyurtmani mijozga topshiring.', 'pin'],
+  handed_over: ['Topshirildi', 'Mijoz ilovada tasdiqlashi kutilmoqda — yetkazma hali yakunlanmagan.', 'clock'],
 };
 
 export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; syncVersion?: number; latestNotice?: number }) {
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
-  const [banner, setBanner] = useState('');
+  const [banner, setBanner] = useState(''); const [bellOpen, setBellOpen] = useState(false);
   const load = useCallback(async () => { try { const r = await request<{ deliveries: Row[] }>('/courier/deliveries'); setRows(r.deliveries); setError(''); } catch (e) { setError(friendlyError(e)); } }, []);
   useEffect(() => { void load(); const t = setInterval(() => document.visibilityState === 'visible' && load(), 30000); return () => clearInterval(t); }, [load]);
   useNotifications(request, 'courier', latestNotice, fresh => { setBanner(fresh[0].title); void load(); });
@@ -41,11 +54,16 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
   useBackClose(!!openId, () => { setOpenId(0); void load(); });
   if (openId) return <CourierDetail id={openId} request={request} mapsKey={mapsKey} tracker={tracker} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
   return <div className="courier-shell">
-    <header className="courier-top"><BrandMark size={34} /><div><strong>Kuryer paneli</strong><span className="t-caption">{me.name || me.email}</span></div><button className="icon-btn filled" onClick={load} aria-label="Yangilash"><Icon name="refresh" size={20} /></button></header>
+    <header className="courier-top glass"><BrandMark size={40} /><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli · {me.name || me.email}</span></div>
+      <HintButton hint="Yangilash" hintText="Yetkazmalar roʻyxatini qayta oladi" className="icon-btn" onClick={load}><Icon name="refresh" size={20} /></HintButton>
+      <HintButton hint="Bildirishnomalar" hintText="Biriktirilgan yetkazma xabarlari va qurilma ruxsati" className="icon-btn bell-btn" onClick={() => setBellOpen(true)}><Icon name="bell" size={22} />{banner && <span className="count-badge on-icon unread" aria-hidden="true">1</span>}</HintButton></header>
+    <div className="page-head courier-head"><div className="topbar-title"><h1>{tab === 'active' ? 'Faol yetkazmalar' : tab === 'history' ? 'Tarix' : 'Profil'}</h1><p>{tab === 'profile' ? 'Hisob va xavfsizlik' : 'Faqat sizga biriktirilgan yetkazmalar'}</p></div></div>
     {sharing.length > 0 && <TrackerStrip tracker={tracker} />}
     {banner && <div className="banner banner-info" role="status"><Icon name="bell" size={20} /><div>{banner}<div className="banner-actions"><button className="btn btn-sm btn-secondary" onClick={() => setBanner('')}>Yopish</button></div></div></div>}
+    {bellOpen && <Modal title="Bildirishnomalar" subtitle="Kuryer · shu qurilma" onClose={() => setBellOpen(false)}><div className="form-stack"><NotificationSettings />{banner ? <button type="button" className="nav-row-card" onClick={() => { setBellOpen(false); setBanner(''); setTab('active'); }}><span className="row-chip"><Icon name="courier" size={20} /></span><span className="row-text"><strong>{banner}</strong><span className="t-caption">Faol yetkazmalarni ochish</span></span><span className="unseen-dot" aria-label="Yangi" /></button> : <EmptyState icon="bell" title="Yangi xabar yoʻq" text="Sizga yetkazma biriktirilganda shu yerda va qurilma bildirishnomasida koʻrinadi." />}</div></Modal>}
     {error && <div className="banner banner-error" role="alert"><Icon name="wifiOff" size={20} /><div>{error}</div></div>}
-    <div className="segmented courier-tabs" role="tablist">{([['active', 'Faol'], ['history', 'Tarix'], ['profile', 'Profil']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}{key === 'active' && rows ? ` (${rows.filter(r => ACTIVE.includes(r.status) || r.status === 'handed_over').length})` : ''}</button>)}</div>
+    {/* Bottom bar (mockups delivery 02–08): Faol / Tarix / Profil — no owner menu for couriers. */}
+    <nav className="adm-tabs courier-tabs glass" role="tablist" aria-label="Kuryer boʻlimlari">{([['active', 'Faol', 'courier'], ['history', 'Tarix', 'clock'], ['profile', 'Profil', 'user']] as const).map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active current' : ''} onClick={() => setTab(key)}><span className="tab-ico"><Icon name={icon} size={22} /></span><span className="tab-label">{label}{key === 'active' && rows ? ` (${rows.filter(r => ACTIVE.includes(r.status) || r.status === 'handed_over').length})` : ''}</span></button>)}</nav>
     {tab === 'profile' ? <div className="courier-list">
       <div className="panel"><div className="courier-me"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><strong>{me.name || 'Kuryer'}</strong><span className="t-caption">{me.email}</span></div></div></div>
       {securityPanel}
@@ -89,18 +107,35 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
   if (o.location) markers.push({ ...o.location, kind: 'destination', title: 'Mijoz' });
   if (store) markers.push({ ...store, kind: 'store', title: 'Doʻkon' });
   if (tracker.last) markers.push({ lat: tracker.last.lat, lng: tracker.last.lng, kind: 'courier', title: 'Siz' });
+  const card = !o.location && ACTIVE.includes(d.status) && !beforePickup
+    ? (['Xaritada manzil belgilanmagan', 'Matnli manzilni tekshiring yoki mijozga qoʻngʻiroq qiling.', 'pin'] as [string, string, IconName])
+    : stepCards[d.status] || [deliveryNames[d.status] || d.status, '', 'courier' as IconName];
+  const call = o.phone ? () => openExternal(`tel:${o.phone}`) : null;
+  // Primary action per step (mockups delivery 02–06). Navigation only opens a directions link; it never changes the
+  // delivery state. Without a map pin there is no route — the call button takes its place.
+  const state = actions[d.status]?.[0];
+  const stateBtn = (primary: boolean) => state && <button key={state[0]} className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-lg btn-block`} disabled={busy} onClick={() => act(state[0])}>{busy ? <span className="spinner" /> : <Icon name={state[2]} size={20} />}{state[1]}</button>;
+  const navBtn = target ? <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
+    : !beforePickup && call ? <button key="call" className="btn btn-primary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Mijozga qoʻngʻiroq qilish</button> : null;
+  const buttons = d.status === 'assigned' ? (declining ? [] : [<button key="decline" className="btn btn-secondary btn-lg btn-block" onClick={() => setDeclining(true)}>Rad etish</button>, stateBtn(true)])
+    : d.status === 'arrived' ? [call && <button key="call2" className="btn btn-secondary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Qoʻngʻiroq</button>, stateBtn(true)]
+    : ['accepted', 'picked_up', 'on_the_way'].includes(d.status) ? (navBtn ? [stateBtn(false), navBtn] : [stateBtn(true)]) : [];
   return <div className="courier-shell">
-    <header className="courier-detail-top"><button className="icon-btn filled" onClick={onBack} aria-label="Orqaga"><Icon name="back" /></button><div><strong className="num">{o.orderNumber}</strong><span className="t-caption">{deliveryNames[d.status] || d.status}</span></div></header>
+    <header className="courier-top glass"><HintButton hint="Orqaga" hintText="Yetkazmalar roʻyxatiga qaytish" className="icon-btn" onClick={onBack}><Icon name="back" /></HintButton><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli</span></div></header>
+    <div className="page-head courier-head"><div className="topbar-title"><h1>Kuryer · <span className="num">{o.orderNumber}</span></h1><p>Yetkazma tafsiloti · {deliveryNames[d.status] || d.status}</p></div></div>
     {SHARE.includes(d.status) && <TrackerStrip tracker={tracker} />}
     {error && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
-    {markers.length > 0 && <MapView apiKey={mapsKey} markers={markers} fit={markers.length > 1} className="tall" />}
-    {markers.length > 0 && <div className="legend"><span><i className="dot-destination" />Mijoz</span>{store && <span><i className="dot-store" />Doʻkon</span>}{tracker.last && <span><i className="dot-courier" />Siz</span>}</div>}
-    {target && <div className="nav-row">
-      <button className="btn btn-primary" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={18} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
-      {!beforePickup && <button className="btn btn-secondary" onClick={loadRoute}><Icon name="map" size={18} />Masofa va vaqt</button>}
+    {markers.length > 0 && (o.location || beforePickup) ? <div className="map-card"><MapView apiKey={mapsKey} markers={markers} fit={markers.length > 1} className="tall" /></div>
+      : ACTIVE.includes(d.status) && <div className="text-address-card"><span className="row-chip"><Icon name="pin" size={20} /></span><h3>Matnli manzil</h3><p>{o.address || 'Manzil kiritilmagan'}</p>{o.details && <p className="t-caption">{o.details}</p>}</div>}
+    {markers.length > 0 && (o.location || beforePickup) && <div className="legend"><span><i className="dot-destination" />Mijoz</span>{store && <span><i className="dot-store" />Doʻkon</span>}{tracker.last && <span><i className="dot-courier" />Siz</span>}</div>}
+    <div className="status-card"><span className="row-chip"><Icon name={card[2]} size={20} /></span><div><strong>{card[0]}</strong>{card[1] && <span className="t-caption">{card[1]}{d.status === 'on_the_way' && tracker.sentAt ? ` GPS: oxirgi yuborish ${agoText(Math.round((Date.now() - tracker.sentAt) / 1000))}.` : ''}</span>}</div></div>
+    {(buttons.filter(Boolean).length > 0 || declining) && <div className="courier-actions">
+      {buttons}
+      {d.status === 'assigned' && declining && <div className="form-stack"><Field label="Rad etish sababi"><textarea className="input" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Masalan: mashina buzildi" /></Field><div className="form-actions"><button className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => act('decline', { reason: reason.trim() })}>Rad etish</button><button className="btn btn-quiet" onClick={() => setDeclining(false)}>Orqaga</button></div></div>}
     </div>}
+    {target && d.status === 'assigned' && <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={18} />Doʻkonga navigatsiya</button></div>}
+    {target && !beforePickup && <div className="nav-row"><button className="btn btn-quiet" onClick={loadRoute}><Icon name="map" size={18} />Masofa va vaqt</button></div>}
     {route && <p className={`t-caption route-line ${route.ok ? '' : 'bad'}`}>{route.text}</p>}
-    {!o.location && ACTIVE.includes(d.status) && <div className="banner banner-warning"><Icon name="alert" size={20} /><div>Mijoz xaritada nuqta belgilamagan. Matnli manzil va telefon orqali aniqlang.</div></div>}
     <section className="panel courier-facts">
       {o.address && <div className="info-line"><Icon name="pin" size={18} /><div><strong>{o.address}</strong>{o.details && <span className="t-caption">{o.details}</span>}{o.location && <span className="t-caption num">{formatCoords(o.location)}</span>}</div></div>}
       <div className="info-line"><Icon name="user" size={18} /><div><strong>{o.customerName}</strong>{o.note && <span className="t-caption">Izoh: {o.note}</span>}</div>{o.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${o.phone}`)}><Icon name="phone" size={16} />Qoʻngʻiroq</button>}</div>
@@ -108,12 +143,6 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
       <ul className="line-items">{o.items.map((item, i) => <li key={i}><span className="li-name">{item.name}<span className="t-caption num"> × {item.quantity}</span></span><span className="num">{money(item.price * item.quantity)}</span></li>)}</ul>
       <div className="li-total"><span>Buyurtma summasi</span><strong className="num">{money(o.total)}</strong></div>
     </section>
-    {d.status === 'handed_over' && <div className="banner banner-info"><Icon name="clock" size={20} /><div>Topshirildi. Mijoz ilovada tasdiqlashi kutilmoqda.</div></div>}
-    {(actions[d.status] || []).length > 0 && <div className="courier-actions">
-      {!declining && actions[d.status].map(([action, label, icon]) => <button key={action} className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={() => act(action)}>{busy ? <span className="spinner" /> : <Icon name={icon} size={20} />}{label}</button>)}
-      {d.status === 'assigned' && (declining ? <div className="form-stack"><Field label="Rad etish sababi"><textarea className="input" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Masalan: mashina buzildi" /></Field><div className="form-actions"><button className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => act('decline', { reason: reason.trim() })}>Rad etish</button><button className="btn btn-quiet" onClick={() => setDeclining(false)}>Orqaga</button></div></div>
-        : <button className="btn btn-quiet btn-block" onClick={() => setDeclining(true)}>Qabul qila olmayman</button>)}
-    </div>}
   </div>;
 }
 

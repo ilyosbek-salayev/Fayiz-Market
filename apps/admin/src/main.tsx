@@ -22,6 +22,8 @@ import { CharacteristicsEditor, VariantsEditor, emptyExtras, syncVariants, type 
 import { ImagePicker, IntegrationsView, OrderDelivery, PasswordPanel, ReviewsView, StaffPanel, roleNames as staffRoles, useNotifications, type Notice, type OrderExtras } from './expansion';
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, desktopSession } from '../../../packages/ui/src/native';
 import { deliveryNames } from '../../../packages/ui/src/stages';
+import { HintButton } from '../../../packages/ui/src/hint';
+import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex } from './admin-v2';
 import '../../../packages/ui/src/tokens.css';
 import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
@@ -31,7 +33,7 @@ declare global { interface Window { fayzDesktop?: { request: (input: { path: str
 
 const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
 registerServiceWorker();
-type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'banners' | 'reviews' | 'settings' | 'integrations';
+type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
@@ -42,16 +44,22 @@ const paymentFilters: [string, string][] = [['', 'Hammasi'], ['pending', 'Kutilm
 const roleNames: Record<string, string> = staffRoles;
 const emptyProduct = { name: '', slug: '', description: '', categoryId: 0, price: 0, stock: 0, active: true, featured: false, images: [] as string[], ...emptyExtras };
 const views: [View, string, IconName, string][] = [
-  ['dashboard', 'Boshqaruv', 'chart', 'Savdo va ombor holati'],
-  ['analytics', 'Analitika', 'users', 'Tashriflar, konversiya va mahsulotlar'],
+  ['dashboard', 'Boshqaruv', 'grid', 'Bugungi holat va soʻnggi buyurtmalar'],
+  ['analytics', 'Statistika', 'chart', 'Kirish, koʻrish va bosishlar'],
   ['products', 'Mahsulotlar', 'box', 'Katalog, narx va qoldiq'],
   ['categories', 'Kategoriyalar', 'layers', 'Katalog boʻlimlari'],
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
+  ['couriers', 'Kuryer', 'courier', 'Kuryerlar va faol yetkazmalar'],
+  ['staff', 'Xodimlar', 'users', 'Rollar va ruxsatlar'],
   ['banners', 'Bannerlar', 'image', 'Bosh sahifadagi reklama va eʼlonlar'],
   ['reviews', 'Sharhlar', 'star', 'Mijoz baholari va moderatsiya'],
   ['settings', 'Sozlamalar', 'settings', 'Brend, biz haqimizda, doʻkon, toʻlov, xodimlar'],
   ['integrations', 'Integratsiyalar', 'plug', 'Toʻlov, xarita, SMS, Telegram, push'],
 ];
+/** Which views a role may open (server checks stay authoritative; this only hides what would answer 403). */
+const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers'].includes(key) || role === 'owner' || role === 'manager');
+/** Phone bottom bar (mockup admin 02): the rest lives in «Barcha boʻlimlar». */
+const TABS: [View, string, IconName][] = [['dashboard', 'Panel', 'grid'], ['orders', 'Buyurtmalar', 'receipt'], ['couriers', 'Kuryer', 'courier'], ['staff', 'Xodimlar', 'users']];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
 type Confirmation = { title: string; text: string; label: string; run: () => void };
 
@@ -69,7 +77,7 @@ function App() {
   const [newUser, setNewUser] = useState({ email: '', password: '', role: 'manager' });
   const [page, setPage] = useState(1); const [total, setTotal] = useState(0);
   // UI-only state
-  const [menuOpen, setMenuOpen] = useState(false); const [confirmBox, setConfirmBox] = useState<Confirmation | null>(null); const [loaded, setLoaded] = useState<View | ''>('');
+  const [menuOpen, setMenuOpen] = useState(false); const [bellOpen, setBellOpen] = useState(false); const [confirmBox, setConfirmBox] = useState<Confirmation | null>(null); const [loaded, setLoaded] = useState<View | ''>('');
   const debug = useMemo(nativeDebug, []);
   // V1 expansion: role-aware shell, delivery data, notifications, persistent/biometric sessions.
   const [me, setMe] = useState<Me | null>(null); const [extras, setExtras] = useState<OrderExtras | null>(null);
@@ -118,7 +126,7 @@ function App() {
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (window.fayzDesktop) {
       const result = await window.fayzDesktop.request({ path, method: init?.method || 'GET', authorization: token ? `Bearer ${token}` : undefined, contentType: 'application/json', body: typeof init?.body === 'string' ? init.body : undefined });
-      if (result.status < 200 || result.status >= 300) throw new Error(result.data.error?.message || 'Server xatosi');
+      if (result.status < 200 || result.status >= 300) throw Object.assign(new Error(result.data.error?.message || 'Server xatosi'), { status: result.status });
       return result.data as T;
     }
     let response: Response;
@@ -126,13 +134,15 @@ function App() {
     catch { throw new Error(NETWORK_MESSAGE); }
     let data: any;
     try { data = await response.json(); } catch { throw new Error(`Server javobi oʻqilmadi (${response.status})`); }
-    if (!response.ok) throw new Error(data.error?.message || 'Server xatosi');
+    if (!response.ok) throw Object.assign(new Error(data.error?.message || 'Server xatosi'), { status: response.status });
     return data;
   }
   async function execute(task: () => Promise<unknown>, success = 'Saqlandi') { setBusy(true); setError(''); setMessage(''); try { await task(); setMessage(success); } catch (e) { setError(friendlyError(e)); } finally { setBusy(false); } }
   async function load(target: View = view, p = page) {
     const [cats, me] = await Promise.all([request<{ categories: Category[] }>('/categories'), request<{ admin: { role: string } }>('/admin/me')]); setCategories(cats.categories); setRole(me.admin.role);
-    if (target === 'dashboard') setReport(await request<Report>('/admin/reports/summary'));
+    // Panel: the summary + the first page of orders for «Soʻnggi buyurtmalar»; Kuryer: the same list (delivery fields).
+    if (target === 'dashboard') { const [summary, recent] = await Promise.all([request<Report>('/admin/reports/summary'), request<{ orders: Order[]; total: number }>('/admin/orders?page=1')]); setReport(summary); setOrders(recent.orders); }
+    if (target === 'couriers') { const recent = await request<{ orders: Order[]; total: number }>('/admin/orders?page=1'); setOrders(recent.orders); }
     if (target === 'products') { const data = await request<{ products: Product[]; total: number }>(`/admin/products?page=${p}`); setProducts(data.products); setTotal(data.total); }
     if (target === 'orders') { const data = await request<{ orders: Order[]; total: number }>(`/admin/orders?page=${p}${paymentFilter ? `&payment=${paymentFilter}` : ''}`); setOrders(data.orders); setTotal(data.total); }
     if (target === 'settings') { const data = await request<{ settings: typeof settings }>('/settings'); setSettings(data.settings); if (me.admin.role === 'owner') { const userData = await request<{ users: typeof users }>('/admin/users'); setUsers(userData.users); } }
@@ -196,6 +206,7 @@ function App() {
     if (!me || me.role === 'courier') return;
     try { if (view === 'dashboard' || view === 'orders') await load(view, page); if (selectedOrder) await fetchOrder(selectedOrder.id); } catch { /* next signal retries */ }
   }
+  const quickConfirm = (order: Order) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) }); await load('orders'); }, 'Buyurtma tasdiqlandi');
   const status = (next: string) => { if (!selectedOrder) return; execute(async () => { await request(`/admin/orders/${selectedOrder.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await openOrder(selectedOrder.id); await load('orders'); }); };
   const removeProduct = (p: Product) => setConfirmBox({ title: 'Mahsulotni yashirish', text: `«${p.name}» katalogdan yashiriladi. Mavjud buyurtmalar oʻzgarmaydi.`, label: 'Yashirish', run: () => execute(async () => { await request(`/admin/products/${p.id}`, { method: 'DELETE' }); await load('products'); }) });
   const removeCategory = (cat: Category) => setConfirmBox({ title: 'Kategoriyani oʻchirish', text: `«${cat.name}» kategoriyasi oʻchiriladi.`, label: 'Oʻchirish', run: () => execute(async () => { await request(`/admin/categories/${cat.id}`, { method: 'DELETE' }); await load('categories'); }) });
@@ -237,26 +248,31 @@ function App() {
   return <div className="shell">
     {busy && <div className="progress" aria-hidden="true" />}
     <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Boʻlimlar">
-      <div className="side-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong>{brand.name}</strong><span>Boshqaruv paneli</span></div><button className="icon-btn side-close" onClick={closeMenu} aria-label="Menyuni yopish"><Icon name="close" /></button></div>
-      <nav className="side-nav">{views.filter(([key]) => (key !== 'integrations' || role === 'owner') && (key !== 'analytics' || role === 'owner' || role === 'manager')).map(([key, label, icon]) => <button key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : undefined}><Icon name={icon} size={20} /><span>{label}</span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</button>)}</nav>
-      <div className="side-foot"><div className="side-user"><span className="avatar-sm"><Icon name="user" size={18} /></span><div><span className="t-caption">{me?.name || me?.email || 'Rol'}</span><strong>{roleNames[role] || role}</strong></div></div>{canLock && <button className="btn btn-secondary btn-block" onClick={lockApp} disabled={busy}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={logout} disabled={busy} title="Sessiya yopiladi, barmoq izi bilan kirish oʻchadi"><Icon name="logout" size={18} />Hisobdan chiqish</button></div>
+      <div className="side-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong className="side-title-phone">Barcha boʻlimlar</strong><strong className="side-title-desk">{brand.name}</strong><span>Boshqaruv paneli</span></div><button className="icon-btn side-close" onClick={closeMenu} aria-label="Menyuni yopish"><Icon name="close" /></button></div>
+      {/* Phone: «Barcha boʻlimlar» sheet (mockup admin 24). Desktop: icon rail with 2 s hints (mockup admin 23). */}
+      <nav className="side-nav">{views.filter(([key]) => allowedView(key, role)).map(([key, label, icon, hint]) => <HintButton key={key} hint={label} hintText={hint} hintIcon={<Icon name={icon} size={20} />} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : label}><span className="nav-ico"><Icon name={icon} size={20} /></span><span className="nav-text"><span>{label}</span><span className="nav-sub">{hint}</span></span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}<Icon name="chevron" size={18} className="nav-chev" /></HintButton>)}</nav>
+      <div className="side-foot"><div className="side-user"><span className="avatar-sm"><Icon name="user" size={18} /></span><div><span className="t-caption">{me?.name || me?.email || 'Rol'}</span><strong>{roleNames[role] || role}</strong></div></div>{canLock && <HintButton className="btn btn-secondary btn-block" onClick={lockApp} disabled={busy} hint="Ilovani qulflash"><Icon name="lock" size={18} /><span className="nav-text">Ilovani qulflash</span></HintButton>}<HintButton className="btn btn-quiet btn-block" onClick={logout} hint="Hisobdan chiqish" disabled={busy} title="Sessiya yopiladi, barmoq izi bilan kirish oʻchadi"><Icon name="logout" size={18} /><span className="nav-text">Hisobdan chiqish</span></HintButton></div>
     </aside>
     <div className={`drawer-backdrop${menuOpen ? ' show' : ''}`} data-open={menuOpen} onClick={closeMenu} aria-hidden="true" />
     <div className="content">
-      <header className="topbar">
-        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label={pending ? `Menyu: ${pending} ta tasdiqlanmagan buyurtma` : 'Menyu'} aria-expanded={menuOpen}><Icon name="menu" />{pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</button>
-        <div className="topbar-title"><h1>{current[1]}</h1><p>{current[3]}</p></div>
+      <header className="topbar glass">
+        <div className="topbar-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong>{brand.name}</strong><span>Boshqaruv paneli</span></div></div>
         <div className="topbar-actions">
           {view === 'products' && <button className="btn btn-primary" onClick={() => openProduct()} disabled={busy}><Icon name="plus" size={18} /><span className="hide-xs">Mahsulot qoʻshish</span><span className="visually-hidden show-xs-sr">Mahsulot qoʻshish</span></button>}
-          {(view === 'dashboard' || view === 'orders') && <button className="icon-btn filled" onClick={() => execute(() => load(view, page), '')} disabled={busy} aria-label="Yangilash"><Icon name="refresh" size={20} /></button>}
+          {(view === 'dashboard' || view === 'orders') && <HintButton hint="Yangilash" hintText="Roʻyxatni serverdan qayta oladi" className="icon-btn" onClick={() => execute(() => load(view, page), '')} disabled={busy}><Icon name="refresh" size={20} /></HintButton>}
+          <HintButton hint="Bildirishnomalar" hintText="Yangi buyurtma xabarlari va qurilma ruxsati" className="icon-btn bell-btn" onClick={() => setBellOpen(true)}><Icon name="bell" size={22} />{notices.length > 0 && <span className="count-badge on-icon unread" aria-hidden="true">{badgeText(notices.length)}</span>}</HintButton>
+          <HintButton hint="Barcha boʻlimlar" hintText="Statistika, mahsulotlar, sozlamalar va boshqalar" className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label={pending ? `Menyu: ${pending} ta tasdiqlanmagan buyurtma` : 'Menyu'} aria-expanded={menuOpen}><Icon name="menu" />{pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</HintButton>
         </div>
       </header>
       {error && !(view === 'settings' && loaded !== 'settings') && <div className="banner banner-error page-banner" role="alert"><Icon name={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} size={20} /><div><strong>{error === NETWORK_MESSAGE ? 'Aloqa yoʻq' : 'Amal bajarilmadi'}</strong>{error}<div className="banner-actions">{retry}</div></div></div>}
       {notices.length > 0 && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{n.orderId && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
       <UpdateBanner request={request} />
+      <div className="page-head"><div className="topbar-title"><h1>{current[1]}</h1><p>{current[3]}</p></div><span className="page-icon" aria-hidden="true"><Icon name={current[2]} size={22} /></span></div>
       <main className="view" key={view}>
 
         {view === 'dashboard' && <>
+          <DashboardOverview request={request} pending={pending} orders={orders} statusNames={statusNames} onOpenOrder={openOrder} onAllOrders={() => changeView('orders')} onStats={allowedView('analytics', role) ? () => changeView('analytics') : undefined} />
+          <h2 className="t-h2 section-title">Savdo va ombor</h2>
           <div className="metrics">
             <MetricCard icon="receipt" label="Buyurtmalar" loading={!report} value={report?.orders.orders ?? '—'} caption="Barcha holatlar" />
             <MetricCard icon="tag" label="Buyurtma summasi" loading={!report} value={report ? money(report.orders.ordered_total) : '—'} caption={report ? <>Yetkazilgan: <span className="num">{money(report.orders.delivered_total)}</span></> : 'Bekor qilinganlarsiz'} />
@@ -328,7 +344,8 @@ function App() {
                 <div className="m-card-row"><div className="stack"><strong className="num">{order.status === 'new' && order.seen === false && <span className="unseen-dot" title="Koʻrilmagan" aria-label="Koʻrilmagan" />}{order.orderNumber}</strong><span className="t-caption">{formatDateTime(order.createdAt)}</span></div><span className={`badge badge-${order.status}`}>{statusNames[order.status] || order.status}</span></div>
                 <dl className="m-card-facts"><div><dt>Xaridor</dt><dd>{order.customerName}<span className="t-caption num">{order.phone}</span></dd></div><div><dt>Jami</dt><dd className="num">{money(order.total)}</dd></div><div><dt>Toʻlov</dt><dd><span className={`badge plain badge-${paymentStatusBadge[order.paymentStatus || 'pending']}`}>{paymentStatusNames[order.paymentStatus || 'pending']}</span><span className="t-caption">{paymentMethodNames[order.paymentMethod || 'cash']}{order.fulfillment === 'pickup' ? ' · olib ketish' : ''}</span></dd></div></dl>
                 {order.courierName && <span className="t-caption"><Icon name="courier" size={14} /> {order.courierName} · {deliveryNames[order.deliveryStatus || ''] || ''}</span>}
-                <button className="btn btn-secondary btn-block" onClick={() => openOrder(order.id)} disabled={busy}>Koʻrish</button>
+                {/* Next action at a glance (mockup admin 03): a new order is confirmed with the same server rule as in the detail. */}
+                <div className="card-acts">{order.status === 'new' && <button className="btn btn-primary" onClick={() => quickConfirm(order)} disabled={busy}><Icon name="check" size={18} />Qabul qilish</button>}<button className="btn btn-secondary" onClick={() => openOrder(order.id)} disabled={busy}>Koʻrish</button></div>
               </article>)}
             </div>
             <Pagination page={page} total={total} setPage={setPage} />
@@ -337,14 +354,17 @@ function App() {
 
         {view === 'banners' && <BannersView request={request} upload={upload} categories={categories} settings={publicSettings} onDefaultSaved={() => void loadPublic()} />}
         {view === 'reviews' && <ReviewsView request={request} />}
+        {view === 'couriers' && (allowedView('couriers', role) ? <CouriersView request={request} orders={orders} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Kuryerlar boʻlimi doʻkon egasi va admin uchun." /></Panel>)}
+        {view === 'staff' && (role === 'owner' ? <StaffPanel request={request} meId={me?.id} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Xodimlarni faqat doʻkon egasi boshqaradi." /></Panel>)}
         {view === 'integrations' && (role === 'owner' ? <IntegrationsView request={request} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Integratsiyalarni faqat super admin boshqaradi." /></Panel>)}
 
         {view === 'settings' && (error && loaded !== 'settings' ? <Panel><EmptyState icon={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} title="Sozlamalar yuklanmadi" text={error} action={retry} /></Panel> : <div className="settings">
           {role !== 'owner' && <div className="banner banner-info"><Icon name="alert" size={20} /><div>Sozlamalarni faqat doʻkon egasi (super admin) oʻzgartira oladi.</div></div>}
-          <BrandPanel request={request} upload={upload} canEdit={role === 'owner'} onSaved={() => void loadPublic()} />
-          <AboutPanel request={request} upload={upload} canEdit={role === 'owner'} />
+          <SettingsIndex items={[['set-brand', 'palette', 'Brend va koʻrinish', 'Logo va rang mavzusi'], ['set-store', 'pin', 'Doʻkon maʼlumotlari', 'Manzil, aloqa va biz haqimizda'], ['set-pay', 'wallet', 'Toʻlov sozlamalari', 'Mavjud toʻlov usullari'], ...(role === 'owner' ? [['set-staff', 'users', 'Xodimlar', 'Rollar va ruxsatlar'] as [string, IconName, string, string]] : []), ['set-notify', 'bell', 'Bildirishnomalar', 'Qurilma sozlamalari'], ['set-security', 'lock', 'Xavfsizlik', 'Parol va kirish'], ...(role === 'owner' ? [['set-release', 'chart', 'Ilova yangilanishi', 'Versiya va xizmat rejimi'] as [string, IconName, string, string]] : [])]} />
+          <div id="set-brand" className="anchor" /><BrandPanel request={request} upload={upload} canEdit={role === 'owner'} onSaved={() => void loadPublic()} />
+          <div id="set-store" className="anchor" /><AboutPanel request={request} upload={upload} canEdit={role === 'owner'} />
           <StorePanel request={request} canEdit={role === 'owner'} mapsKey={mapsKey || undefined} settings={publicSettings} onSaved={() => void loadPublic()} />
-          <PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
+          <div id="set-pay" className="anchor" /><PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
           <form className="settings-form" onSubmit={e => { e.preventDefault(); execute(() => request('/admin/settings', { method: 'PUT', body: JSON.stringify({ contact_phone: settings.contact_phone, delivery_info: settings.delivery_info }) })); }}>
             <Panel title="Doʻkon bilan aloqa" subtitle="Mijoz ilovasining Profil, Savat va doʻkon xaritasida koʻrinadi">
               <div className="form-grid">
@@ -355,10 +375,10 @@ function App() {
             </Panel>
           </form>
           <ThemePanel mode={themeMode} setMode={setThemeMode} />
-          {role === 'owner' && <StaffPanel request={request} meId={me?.id} />}
-          <PasswordPanel request={request} />
-          {securityPanel}
-          {role === 'owner' && <MaintenancePanel request={request} />}
+          {role === 'owner' && <div id="set-staff" className="anchor"><Panel title="Xodimlar" subtitle="Rollar, kuryerlar va kirish huquqlari alohida boʻlimda"><button type="button" className="btn btn-secondary" onClick={() => changeView('staff')}><Icon name="users" size={18} />Xodimlar boʻlimini ochish</button></Panel></div>}
+          <div id="set-security" className="anchor" /><PasswordPanel request={request} />
+          <div id="set-notify" className="anchor" />{securityPanel}
+          {role === 'owner' && <div id="set-release" className="anchor" />}{role === 'owner' && <MaintenancePanel request={request} />}
           {role === 'owner' && <AppReleasePanel request={request} />}
           {/* Developer-only: exists only in debug builds and only for the super admin. Release builds are locked to production. */}
           {debug && role === 'owner' && <Panel title="Texnik sozlamalar" subtitle="Faqat ishlab chiquvchi (debug) build’ida va faqat super admin uchun. Doʻkonga beriladigan ilovada boʻlmaydi."><button className="btn btn-secondary" onClick={openApiSettings}><Icon name="server" size={18} />Server (API) manzili</button></Panel>}
@@ -419,6 +439,9 @@ function App() {
       </div>
     </Modal>}
 
+    {/* Phone bottom bar (mockup admin 02–15): only the sections this role may open. */}
+    <nav className="adm-tabs glass" aria-label="Asosiy boʻlimlar">{TABS.filter(([key]) => allowedView(key, role)).map(([key, label, icon]) => <button key={key} type="button" className={view === key ? 'current' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)}><span className="tab-ico"><Icon name={icon} size={22} />{key === 'orders' && pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</span><span className="tab-label">{label}</span></button>)}</nav>
+    {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} />}
     {confirmBox && <ConfirmDialog title={confirmBox.title} text={confirmBox.text} confirmLabel={confirmBox.label} busy={busy} onCancel={closeConfirm} onConfirm={() => { const run = confirmBox.run; setConfirmBox(null); run(); }} />}
     {message && <div className="toast" role="status"><Icon name="check" size={18} stroke={2.2} />{message}</div>}
   </div>;

@@ -88,11 +88,14 @@ const api = async (p, init) => (await fetch(API + p, init)).json();
   await click(page, 'Profil', '.tabbar button');
   const prof = await page.evaluate(() => JSON.parse(localStorage.getItem('fayz_profile')));
   check(prof.customerName === 'Regress Xaridor' && prof.phone === '+998901112233', 'profile persisted from checkout');
+  // V2.0 Phase 04: themes live in Profil → «Til va koʻrinish».
+  await click(page, 'Til va koʻrinish', '.info-row'); await pause(400);
   for (const [label, key, bg] of [['Qora', 'black', 'rgb(21, 21, 19)'], ['Yashil', 'green', 'rgb(247, 250, 248)'], ['Koʻk', 'blue', 'rgb(247, 249, 252)'], ['Sariq', 'yellow', 'rgb(250, 250, 247)']]) {
     await click(page, label, '.theme-opt');
     const state = await page.evaluate(() => ({ t: document.documentElement.dataset.theme, ls: localStorage.getItem('fayz_theme'), bg: getComputedStyle(document.body).backgroundColor }));
     check(state.t === key && state.ls === key && state.bg === bg, `theme ${key} applied & saved`, state.bg);
   }
+  await page.keyboard.press('Escape'); await pause(300);
   await ctx.close();
 }
 
@@ -163,7 +166,8 @@ const api = async (p, init) => (await fetch(API + p, init)).json();
   await setValue(page, '[data-q=phone]', '+998 71 200 00 00');
   await click(page, 'Saqlash', '.settings-form .form-actions button'); await pause(1000);
   check((await api('/settings')).settings.contact_phone === '+998 71 200 00 00', 'store settings saved');
-  // add admin
+  // add admin — V2.0 Phase 04: staff management moved from Sozlamalar to its own «Xodimlar» section
+  await click(page, 'Xodimlar', '.side-nav button'); await pause(900);
   await page.evaluate(() => { const f = document.querySelector('.add-admin'); f.querySelector('select').setAttribute('data-q', 'nr'); f.querySelector('input[type=email]').setAttribute('data-q', 'ne'); f.querySelector('input[type=password]').setAttribute('data-q', 'np'); });
   await setValue(page, '[data-q=nr]', 'manager');
   await setValue(page, '[data-q=ne]', `regress-${Date.now()}@example.invalid`); await setValue(page, '[data-q=np]', 'RegressManager123!');

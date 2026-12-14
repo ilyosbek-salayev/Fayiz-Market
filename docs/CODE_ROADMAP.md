@@ -93,7 +93,8 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 |---|---|---|
 | Customer | `apps/customer/src/main.tsx` | `storefront.tsx`, `product.tsx`, `address.tsx` (map picker), `order-history.ts`, `analytics.ts` (events, opt-out); account deletion + Maxfiylik in Profil. Phase 03: `ux.tsx` (sort/filter sheets, active filters, search panel, favourites, photo viewer, quantity picker, order sheet + timeline, notices, offline bar, language picker, promo slot), `prefs.ts` (favourites, search history, catalogue cache, notice log, filter params) |
 | Localisation | `packages/ui/src/i18n.ts` (`t()`, uz source keys, ru plurals, Tashkent time, `formatMoney`), `packages/ui/src/i18n-ru.ts` | customer app fully uz/ru (`fayz_lang`, reload on switch); admin still Uzbek; server messages translated by text |
-| Admin | `apps/admin/src/main.tsx` | `analytics.tsx` («Analitika»), `app-update.tsx` (update banner, release + maintenance panels), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
+| Icon hints | `packages/ui/src/hint.tsx` (`HintButton`, `useHint`; 2 s hover, long-press without click, focus/Escape), `.hint-bubble` + `.glass` in `tokens.css` | Phase 04 |
+| Admin | `apps/admin/src/main.tsx` (Phase 04: glass top card, phone bottom bar Panel/Buyurtmalar/Kuryer/Xodimlar by role, «Barcha boʻlimlar» sheet = former sidebar, desktop icon rail; views `couriers`, `staff`), `admin-v2.tsx` (DashboardOverview, CouriersView, SettingsIndex, NotificationsModal) | `analytics.tsx` («Analitika»), `app-update.tsx` (update banner, release + maintenance panels), `live.ts` (realtime + sync), `courier.tsx`, `expansion.tsx`, `storefront-admin.tsx`, `variants.tsx`, `notification-settings.tsx`, `push-register.ts` |
 | Android | `apps/android/shared/java/uz/fayzmarket/app/MainActivity.java` | WebView, `OriginPolicy`, `Notifier`, `Biometrics`, `CaptureProvider`; flavors push/nopush in `admin`/`customer` |
 | Customer PWA (iPhone) | `apps/customer/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}`; `main.tsx` (`/app/` → API = origin, SW registration) | built by `scripts/build-pwa.mjs` → `build/pwa/app` → `/app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
 | Admin PWA (iPhone) | `apps/admin/src/pwa.ts` (token persistence, SW registration, Web Push, badge, `?order=` deep link), `apps/admin/public/{sw.js,manifest.webmanifest,offline.html,pwa/*}` | built by `scripts/build-pwa.mjs` → `build/pwa` (+ `_headers` CSP) → Workers Static Assets `/admin-app/`; guide [IPHONE_PWA_GUIDE.md](IPHONE_PWA_GUIDE.md) |
@@ -130,6 +131,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer performance before/after | `node scripts/ui-qa/customer-perf.mjs <build/pwa> <label>` |
 | Android customer update 14 → 15 (emulator) | `node scripts/android-qa/upgrade15-check.mjs <dir with build-14 customer-debug.apk>` |
 | Customer-only APK build | `FAYZ_APPS=customer npm run build:apks` |
+| Phase 04 admin/courier/customer UI (roles, hints, courier states, tracking states) | `node scripts/build-pwa.mjs && node scripts/ui-qa/phase04-ui.mjs` (`PHASE04_FAST=1` skips the 2-min stale-signal wait) |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |

@@ -336,7 +336,7 @@ try {
   adb('emu', 'geo', 'fix', '69.2286', '41.3264'); // at the store
   await w.waitFor(n => document.body.innerText.includes(n), 15000, orderNo);
   await w.evaluate(n => { [...document.querySelectorAll('.delivery-card')].find(x => x.textContent.includes(n))?.click(); return true; }, orderNo); await pause(1500);
-  const stages = [['Qabul qilish', 'accepted'], ['Doʻkondan oldim', 'picked_up'], ['Yoʻlga chiqdim', 'on_the_way'], ['Manzilga yetib keldim', 'arrived'], ['Mijozga topshirdim', 'handed_over']];
+  const stages = [['Qabul qilish', 'accepted'], ['Mahsulotni oldim', 'picked_up'], ['Yoʻlga chiqdim', 'on_the_way'], ['Manzilga yetib keldim', 'arrived'], ['Mijozga topshirdim', 'handed_over']];
   for (const [label, want] of stages) {
     let tapped = true; try { await tapEl(w, A, '.courier-actions button', label); } catch { tapped = false; }
     await allowPermission(2500); await pause(1500);

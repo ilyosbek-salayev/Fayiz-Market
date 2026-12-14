@@ -61,6 +61,17 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 04 regression (2026-12-14, local working tree on `b9bec0e`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 129/129 |
+| `phase04-ui` (incl. 2-min stale-signal wait) | 51/51 |
+| customer-v2 40, customer-pwa 11, admin-pwa 16, pickup 5, analytics 14, v124 22, about 14, regress 43 | all PASS |
+| real-device-fixes-ui 99/100 · v1-storefront-ui 72/75 | same pre-existing FAILs as Phase 03 |
+| expansion-ui (Android bundles) | 54/54 |
+| API suites, integration, android-qa | not run (API unchanged; label-only test edits) |
+
 ## Phase 03 regression (2026-12-13, commit `8712894`)
 
 Logs: `artifacts/reports/phase03/final/`; evidence: [evidence/phase03/](evidence/phase03/).

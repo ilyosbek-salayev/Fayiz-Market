@@ -23,6 +23,8 @@ import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
 import './style.css';
 import { activeFilterCount, clearHistory, filterParams, loadCatalog, loadFavorites, loadHistory, loadNotices, logNotice, NO_FILTERS, rememberSearch, saveCatalog, suggest, toggleFavorite, type Filters, type Notice, type FavItem } from './prefs';
+import { LANGS, lang } from '../../../packages/ui/src/i18n';
+import { HintButton } from '../../../packages/ui/src/hint';
 import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
 import { t } from '../../../packages/ui/src/i18n';
 
@@ -105,6 +107,7 @@ function App() {
   const [favorites,setFavorites] = useState<FavItem[]>(() => loadFavorites(localStorage)); const [favOpen,setFavOpen] = useState(false);
   const [notices,setNotices] = useState<Notice[]>(() => loadNotices(localStorage)); const [orderOpen,setOrderOpen] = useState(0);
   const [cachedAt,setCachedAt] = useState(0);
+  const [lookOpen,setLookOpen] = useState(false); const [noticeOpen,setNoticeOpen] = useState(false); const [privacyOpen,setPrivacyOpen] = useState(false);
   const listScroll = useRef(0);
   const [cart,setCart] = useState<Record<string,number>>(() => read('fayz_cart',{}));
   const [cartProducts,setCartProducts] = useState<Record<string,Product>>(() => read('fayz_cart_products',{}));
@@ -421,6 +424,7 @@ function App() {
       {(offline && cachedAt) || !online ? <OfflineBar cachedAt={cachedAt || undefined} /> : null}
       {activeOrders.slice(0,2).map(order => <button key={'a'+order.id} type="button" className="active-order" onClick={() => { go('orders'); setOrderOpen(order.id); }}><Icon name="truck" size={22} /><span><span className="t-caption">{t('Faol buyurtma')} · <span className="num">{order.orderNumber}</span></span><strong>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[order.stage]||order.status}</strong></span><Icon name="chevron" size={18} /></button>)}
       {awaiting.map(order => <ConfirmDelivery key={order.id} compact busy={orderBusy===order.id} onConfirm={() => confirmOrder(order)} onDispute={reason => disputeOrder(order,reason)} />)}
+      <h1 className="t-h1 home-title">{t('Xush kelibsiz!')}</h1>
       <div className="home-top">
         <button className="search-trigger" onClick={openSearch}><Icon name="search" size={20} /><span>{t('Mahsulot qidirish')}</span></button>
         <LocationStrip storefront={storefront} user={userLocation} address={hasPoint(addresses.current) || addresses.current?.confirmed ? addresses.current.text : undefined} locating={locating} onStore={() => setStoreOpen(true)} onUser={locateUser} />
@@ -433,7 +437,7 @@ function App() {
   } else if (tab==='catalog') {
     screen = <div className="screen">
       <div className="catalog-tools">
-        <h1 className="t-h1">{t('Katalog')}</h1>
+        <div className="page-title"><h1 className="t-h1">{t('Katalog')}</h1><p className="t-caption">{t('Doʻkonda mavjud mahsulotlar')}</p></div>
         <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">{t('Mahsulot qidirish')}</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false),150)} onKeyDown={e => { if(e.key==='Enter') pickSearch(search); }} placeholder={t('Mahsulot qidirish')} enterKeyHint="search" autoComplete="off" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('Qidiruvni tozalash')}><Icon name="close" size={18} /></button>}</label>
         <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
         {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(localStorage))} />}
@@ -444,7 +448,7 @@ function App() {
     </div>;
   } else if (tab==='cart') {
     screen = <div className="screen">
-      <header className="page-head"><h1 className="t-h1">{t('Savat')}</h1>{cartItems.length>0 && <span className="t-caption num">{t('{0} dona mahsulot', cartCount)}</span>}</header>
+      <header className="page-head"><div className="page-title"><h1 className="t-h1">{t('Savat')}</h1><p className="t-caption num">{cartItems.length>0 ? t('{0} dona mahsulot', cartCount) : t('Savat boʻsh')}</p></div><span className="page-icon" aria-hidden="true"><Icon name="bag" size={22} /></span></header>
       {cartNotice && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{cartNotice}</div></div>}
       {cartItems.length ? <>
         <div className="cart-list">{cartItems.map(({key,product,variant,quantity:count,price,compare,stock,image}) => <div className="cart-row" key={key}>
@@ -459,7 +463,7 @@ function App() {
     </div>;
   } else if (tab==='orders') {
     screen = <div className="screen">
-      <header className="page-head row"><h1 className="t-h1">{t('Buyurtmalarim')}</h1><button className="icon-btn filled" onClick={() => refreshOrders()} disabled={ordersLoading} aria-label={t('Yangilash')}><span className={ordersLoading?'spin-icon':''}><Icon name="refresh" size={20} /></span></button></header>
+      <header className="page-head row"><div className="page-title"><h1 className="t-h1">{t('Buyurtmalarim')}</h1><p className="t-caption">{t('Faol · Tarix')}</p></div><button className="icon-btn filled" onClick={() => refreshOrders()} disabled={ordersLoading} aria-label={t('Yangilash')}><span className={ordersLoading?'spin-icon':''}><Icon name="refresh" size={20} /></span></button></header>
       {confirmation && <div className="banner banner-success" role="status"><Icon name="check" size={20} stroke={2.2} /><div><strong>{t('Buyurtma qabul qilindi')}</strong>{t('Raqami:')}{" "}<span className="num">{confirmation}</span>{t('. Holati va toʻlovini shu yerda kuzatishingiz mumkin.')}</div></div>}
       {orderError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{orderError}<br /><button className="btn btn-sm btn-secondary" onClick={() => refreshOrders()}>{t('Qayta urinish')}</button></div></div>}
       {!orderList.length && <EmptyState icon="receipt" title={t('Hali buyurtma yoʻq')} text={t('Birinchi buyurtmangizni bering — holati shu yerda koʻrinadi.')} action={<button className="btn btn-primary" onClick={() => go('catalog')}>{t('Katalogga oʻtish')}</button>} />}
@@ -491,7 +495,17 @@ function App() {
     </div>;
   } else {
     screen = <div className="screen">
-      <header className="page-head"><h1 className="t-h1">{t('Profil')}</h1></header>
+      <header className="page-head"><div className="page-title"><h1 className="t-h1">{t('Profil')}</h1><p className="t-caption">{t('Hisob va sozlamalar')}</p></div><span className="page-icon" aria-hidden="true"><Icon name="user" size={22} /></span></header>
+      {/* Profil (mockup customer 17): one list; each row opens its screen. Nothing from the former panels is removed. */}
+      <section className="row-cards">
+        <Row icon="heart" title={t('Sevimlilar')} caption={favorites.length ? t('{0} ta mahsulot', favorites.length) : t('Saqlangan mahsulotlar')} onClick={() => setFavOpen(true)} />
+        <Row icon="pin" title={t('Manzillarim')} caption={addresses.list.length ? t('Saqlangan manzillar: {0} ta', addresses.list.length) : t('Saqlangan manzillar')} onClick={() => setAddressSheet({for:'profile'})} />
+        <Row icon="palette" title={t('Til va koʻrinish')} caption={`${LANGS.find(l => l.code===lang())?.label} · ${themes[theme]?.label || ''}`} onClick={() => setLookOpen(true)} />
+        <Row icon="bell" title={t('Bildirishnomalar')} caption={t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
+        {hasAbout(storefront?.about) && <Row icon="store" title={t('Biz haqimizda')} caption={t('Kompaniya, ijtimoiy tarmoqlar, aloqa')} onClick={() => setAboutOpen(true)} />}
+        {storefront?.store.configured && <Row icon="directions" title={t('Doʻkon')} caption={storefront.store.address||storefront.store.name} onClick={() => setStoreOpen(true)} />}
+        <Row icon="lock" title={t('Maxfiylik')} caption={t('Maxfiylik siyosati, statistika va hisob')} onClick={() => setPrivacyOpen(true)} />
+      </section>
       {accountError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{accountError}</div></div>}
       {customer ? <section className="panel account-panel">
         <div className="account-row"><span className="avatar" aria-hidden="true">{(customer.name||'?').slice(0,1).toUpperCase()}</span><div><strong>{customer.name||t('Mijoz')}</strong><span className="t-caption num">{customer.phone ? <>{customer.phone}{customer.phoneVerified && <span className="verified"><Icon name="shield" size={13} />{t('tasdiqlangan')}</span>}</> : t('Telefon tasdiqlanmagan')}</span>{customer.telegram && <span className="t-caption">{t('Telegram')}{customer.telegram.username ? ` · @${customer.telegram.username}` : ''}</span>}{customer.email && <span className="t-caption">{customer.email}</span>}</div></div>
@@ -517,24 +531,16 @@ function App() {
           : <div className="loc-choice"><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'profile',locate:true})}><Icon name="target" size={20} />{t('Joylashuvimni aniqlash (GPS)')}</button><button className="btn btn-quiet btn-block loc-btn" onClick={() => setAddressSheet({for:'profile'})}><Icon name="map" size={20} />{t('Xaritada tanlash yoki yozish')}</button></div>}
           {addresses.list.length>1 && <span className="field-hint">{t('Saqlangan manzillar: {0} ta — «Oʻzgartirish» orqali tanlang', addresses.list.length)}</span>}</div>
       </div></section>
-      <section className="panel"><SectionHeader title={t('Til')} /><LanguagePicker /></section>
-      <section className="panel"><div className="info-rows"><Row icon="heart" title={t('Sevimlilar')} caption={favorites.length ? t('{0} ta mahsulot', favorites.length) : t('Hali sevimli mahsulot yoʻq')} onClick={() => setFavOpen(true)} /><Row icon="pin" title={t('Saqlangan manzillar')} caption={addresses.list.length ? t('{0} ta manzil', addresses.list.length) : t('Manzil hali kiritilmagan')} onClick={() => setAddressSheet({for:'profile'})} /></div></section>
-      <section className="panel"><SectionHeader title={t('Koʻrinish')} /><div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div></section>
-      {hasAbout(storefront?.about) && <section className="panel"><div className="info-rows"><button className="info-row as-btn" onClick={() => setAboutOpen(true)}><Icon name="store" size={20} /><div><span>{t('Biz haqimizda')}</span><span className="t-caption">{t('Kompaniya, ijtimoiy tarmoqlar, aloqa')}</span></div><Icon name="chevron" size={18} /></button></div></section>}
       <section className="panel"><SectionHeader title={t('Doʻkon bilan aloqa')} /><div className="info-rows">{settings.contact_phone && <Row icon="phone" title={t('Yordam: doʻkonga qoʻngʻiroq')} caption={settings.contact_phone} onClick={() => openExternal(`tel:${settings.contact_phone.replace(/[^+\d]/g,'')}`)} />}{storefront?.store.configured && <button className="info-row as-btn" onClick={() => setStoreOpen(true)}><Icon name="store" size={20} /><div><span className="t-caption">{t('Doʻkon manzili')}</span><span>{storefront.store.address||storefront.store.name}</span></div><Icon name="chevron" size={18} /></button>}<div className="info-row"><Icon name="phone" size={20} /><div><span className="t-caption">{t('Telefon')}</span><span className="num">{settings.contact_phone||t('Aloqa raqami kiritilmagan')}</span></div></div>{settings.delivery_info && <div className="info-row"><Icon name="truck" size={20} /><div><span className="t-caption">{t('Yetkazib berish')}</span><span>{settings.delivery_info}</span></div></div>}</div></section>
       {debug && <section className="panel"><SectionHeader title={t('Texnik sozlamalar')} /><p className="t-caption panel-note">{t('Faqat sinov (debug) ilovasida koʻrinadi.')}</p><div className="info-rows"><button className="info-row as-btn" onClick={openApiSettings}><Icon name="server" size={20} /><div><span>{t('Server (API) manzili')}</span><span className="t-caption">{t('Server manzilini oʻzgartirish')}</span></div><Icon name="chevron" size={18} /></button><button className="info-row as-btn" onClick={nativeReload}><Icon name="refresh" size={20} /><div><span>{t('Ilovani qayta yuklash')}</span><span className="t-caption">{t('Serverdan maʼlumotlarni qaytadan olish')}</span></div><Icon name="chevron" size={18} /></button></div></section>}
-      <section className="panel"><SectionHeader title={t('Maxfiylik')} /><div className="info-rows">
-        <label className="info-row as-btn toggle-row"><Icon name="chart" size={20} /><div><span>{t('Anonim statistika')}</span><span className="t-caption">{t('Ilovani yaxshilash uchun umumiy foydalanish statistikasi')}</span></div><input type="checkbox" checked={!statsOff} onChange={e => { setAnalyticsOptOut(!e.target.checked); setStatsOff(!e.target.checked); }} /></label>
-        <button className="info-row as-btn" onClick={() => openExternal(`${API}/privacy`)}><Icon name="shield" size={20} /><div><span>{t('Maxfiylik siyosati')}</span></div><Icon name="chevron" size={18} /></button>
-      </div></section>
       <p className="t-caption app-version">{t('Fayz Market V1 · versiya')}{" "}{import.meta.env.VITE_APP_VERSION}</p>
     </div>;
   }
 
   const navItems: [Tab,string,'home'|'grid'|'bag'|'receipt'|'user'][] = [['home',t('Bosh sahifa'),'home'],['catalog',t('Katalog'),'grid'],['cart',t('Savat'),'bag'],['orders',t('Buyurtmalar'),'receipt'],['profile',t('Profil'),'user']];
-  const showHeader = !selected && tab==='home';
+  const showHeader = !selected; // glass header card on every main screen (mockups customer 01–25)
   return <div className={`app${selected||(tab==='cart'&&cartItems.length)?' has-action':''}`}>
-    {showHeader && <header className="app-header"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><button className="icon-btn header-go" onClick={() => setStoreOpen(true)} aria-label={t('Doʻkonga yoʻl — xaritada')}><Icon name="directions" size={24} /></button></header>}
+    {showHeader && <header className="app-header glass"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><span className="header-acts"><HintButton hint={t('Doʻkonga yoʻl — xaritada')} hintText={t('Doʻkon manzili va yoʻnalish')} className="icon-btn header-go" onClick={() => setStoreOpen(true)}><Icon name="directions" size={22} /></HintButton><HintButton hint={t('Mahsulot qidirish')} hintText={t('Katalogdan nom boʻyicha qidirish')} className="icon-btn header-search" onClick={openSearch}><Icon name="search" size={22} /></HintButton></span></header>}
     <main key={selected ? 'p'+selected.id : tab} className="main">{screen}</main>
     <nav className="tabbar" aria-label={t('Asosiy menyu')}><div className="tabbar-inner">{navItems.map(([key,label,icon]) => { const current = tab===key && !selected; return <button key={key} className={current?'current':''} aria-current={current?'page':undefined} aria-label={key==='cart' ? t('Savat, {0} ta mahsulot', cartCount) : undefined} onClick={() => go(key)}><span className="tab-icon"><Icon name={icon} size={22} stroke={current?2:1.8} />{key==='cart' && cartCount>0 && <span className="tab-badge num">{cartCount>99?'99+':cartCount}</span>}</span><span className="tab-label">{label}</span></button>; })}</div></nav>
     {checkout && <Sheet title={t('Buyurtmani rasmiylashtirish')} onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting}>{submitting ? <><span className="spinner" />{t('Yuborilmoqda...')}</> : <>{t('Buyurtmani yuborish')}<span className="btn-total num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? ' +' : ''}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>{t('Bekor qilish')}</button></>}>
@@ -570,7 +576,7 @@ function App() {
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}
     {authSheet && <AuthSheet api={api} config={authConfig} initialMode={authSheet} onDone={signIn} onClose={() => setAuthSheet(null)} />}
     {linkPhone && <LinkPhoneSheet api={api} config={authConfig} onClose={() => setLinkPhone(false)} onDone={who => { setCustomer(who); setLinkPhone(false); setToast({message:t('Telefon tasdiqlandi')}); }} />}
-    {tracking && <TrackingSheet api={api} order={tracking} headers={orderHeaders(tracking.id)} apiKey={mapsKey} onClose={() => setTracking(null)} onChanged={() => refreshOrders(true)} />}
+    {tracking && <TrackingSheet api={api} order={tracking} headers={orderHeaders(tracking.id)} apiKey={mapsKey} onClose={() => setTracking(null)} onChanged={() => refreshOrders(true)} onDetails={() => { const id = tracking.id; setTracking(null); setOrderOpen(id); }} onConfirm={() => { const o = tracking; setTracking(null); void confirmOrder(o); }} />}
     {reviewing && <ReviewSheet api={api} order={reviewing} headers={orderHeaders(reviewing.id)} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); setToast({message:t('Rahmat! Bahoyingiz saqlandi')}); void refreshOrders(true); }} />}
     {locked && <div className="lock-screen" role="dialog" aria-modal="true" aria-label={t('Ilova qulflangan')}>
       <BrandMark size={72} brand={brand} dark={dark} /><h1 className="t-h1">{brand.name}</h1><p className="t-body t-muted">{t('Hisobingiz barmoq izi bilan himoyalangan')}</p>
@@ -586,6 +592,20 @@ function App() {
     {filterOpen && <FilterSheet filters={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} />}
     {favOpen && <Sheet title={t('Sevimlilar')} onClose={() => setFavOpen(false)}>{favorites.length ? <div className="fav-list">{favorites.map(f => <div key={f.id} className="fav-row"><button type="button" className="fav-open" onClick={() => { setFavOpen(false); void openSlug(f.slug); }}><span className="cart-thumb"><ProductImage src={f.image} /></span><span className="fav-text"><span className="cart-name">{f.name}</span><span className="t-caption num">{money(f.price)}</span></span></button><button type="button" className="icon-btn" aria-label={t('{0} — olib tashlash', f.name)} onClick={() => setFavorites(toggleFavorite(localStorage,{id:f.id} as Product).list)}><Icon name="trash" size={18} /></button></div>)}</div> : <EmptyState icon="star" title={t('Hali sevimli mahsulot yoʻq')} text={t('Mahsulot kartasidagi yurakchani bosing — u shu yerda saqlanadi.')} />}</Sheet>}
     {orderOpen>0 && orders[orderOpen] && <OrderSheet order={orders[orderOpen]} onClose={() => setOrderOpen(0)} onRepeat={repeatOrder} />}
+    {lookOpen && <Sheet title={t('Til va koʻrinish')} onClose={() => setLookOpen(false)}><div className="form-stack">
+      <h3 className="t-h2">{t('Ilova tili')}</h3><LanguagePicker />
+      <h3 className="t-h2">{t('Koʻrinish')}</h3>
+      <div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div>
+    </div></Sheet>}
+    {noticeOpen && <Sheet title={t('Bildirishnomalar')} onClose={() => setNoticeOpen(false)}><div className="form-stack">
+      <p className="t-caption">{t('Shu telefonda koʻrilgan buyurtma holatlari. Bu push xizmati tarixi emas.')}</p>
+      {notices.length ? <NoticeList notices={notices} onOpen={id => { setNoticeOpen(false); go('orders'); setOrderOpen(id); }} /> : <EmptyState icon="bell" title={t('Hali bildirishnoma yoʻq')} text={t('Mavjud yangiliklar shu yerda koʻrinadi.')} />}
+    </div></Sheet>}
+    {privacyOpen && <Sheet title={t('Maxfiylik')} onClose={() => setPrivacyOpen(false)}><div className="info-rows">
+      <Row icon="shield" title={t('Maxfiylik siyosati')} caption={t('Maʼlumotlardan foydalanish')} onClick={() => openExternal(`${API}/privacy`)} />
+      <label className="info-row as-btn toggle-row"><Icon name="chart" size={20} /><div><span>{t('Anonim statistika')}</span><span className="t-caption">{t('Ilovani yaxshilash uchun umumiy foydalanish statistikasi')}</span></div><input type="checkbox" checked={!statsOff} onChange={e => { setAnalyticsOptOut(!e.target.checked); setStatsOff(!e.target.checked); }} /></label>
+      {customer && <Row icon="trash" title={t('Hisobni oʻchirish')} caption={t('Tasdiqlash talab qilinadi')} onClick={() => { setPrivacyOpen(false); setDeleteAsk(true); window.scrollTo({top:0}); }} />}
+    </div></Sheet>}
     {toast && <Toast message={toast.message} action={toast.action} onAction={toast.onAction} onDone={hideToast} />}
   </div>;
 }

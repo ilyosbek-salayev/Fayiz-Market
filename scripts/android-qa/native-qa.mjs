@@ -170,7 +170,7 @@ try {
   await a.click('Kirish'); await a.waitFor(() => document.body.innerText.includes('Kuryer paneli'), 20000);
   geo(41.3300, 69.2500);
   await a.evaluate(n => [...document.querySelectorAll('.delivery-card')].find(x => x.textContent.includes(n)).click(), placed); await pause(1500);
-  for (const label of ['Qabul qilish', 'Doʻkondan oldim', 'Yoʻlga chiqdim']) { await a.click(label, '.courier-actions button'); await pause(1500); if (label === 'Qabul qilish') await allowPermission(); }
+  for (const label of ['Qabul qilish', 'Mahsulotni oldim', 'Yoʻlga chiqdim']) { await a.click(label, '.courier-actions button'); await pause(1500); if (label === 'Qabul qilish') await allowPermission(); }
   await allowPermission();
   let t = null; for (let i = 0; i < 30; i++) { t = (await call(`/orders/${order.id}/tracking`, { auth: 'Customer ' + customerToken })).data; if (t?.courier) break; await pause(1000); }
   check(Math.abs((t?.courier?.lat ?? 0) - 41.33) < 0.0005 && Math.abs((t?.courier?.lng ?? 0) - 69.25) < 0.0005 && t.courier.live, 'courier: real WebView watchPosition shares the emulator GPS fix', JSON.stringify(t?.courier));

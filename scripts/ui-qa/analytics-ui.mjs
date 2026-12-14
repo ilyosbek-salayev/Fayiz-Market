@@ -68,6 +68,8 @@ try {
   // Opt-out: Profil → Maxfiylik → Anonim statistika off → no more requests.
   await shop.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
   await click(shop, 'Profil', '.tabbar button'); await pause(500);
+  // V2.0 Phase 04: Maxfiylik is a row in Profil that opens its own sheet.
+  await click(shop, 'Maxfiylik', '.info-row'); await pause(500);
   check(/Maxfiylik/.test(await text(shop)) && /Anonim statistika/.test(await text(shop)) && /Maxfiylik siyosati/.test(await text(shop)), 'Profil shows Maxfiylik: statistics switch + privacy policy');
   await shop.screenshot({ path: path.join(out, 'customer-profile-privacy.png'), fullPage: true });
   await shop.evaluate(() => { const l = [...document.querySelectorAll('label')].find(x => x.textContent.includes('Anonim statistika')); l.querySelector('input').click(); });
@@ -81,7 +83,7 @@ try {
   await admin.goto(UI + '/admin-app/', { waitUntil: 'networkidle0' });
   await admin.type('input[type=email]', OWNER.email); await admin.type('input[type=password]', OWNER.password);
   await click(admin, 'Kirish'); await admin.waitForSelector('.side-nav', { timeout: 15000 }); await pause(500);
-  await click(admin, 'Analitika', '.side-nav button'); await admin.waitForSelector('.an-view', { timeout: 10000 }); await pause(1500);
+  await click(admin, 'Statistika', '.side-nav button'); await admin.waitForSelector('.an-view', { timeout: 10000 }); await pause(1500);
   const t = await text(admin);
   check(/Tashrifchilar/.test(t) && /Konversiya voronkasi/.test(t) && /hozir ilovada/.test(t), 'Analitika page: KPI cards, funnel, live strip');
   check(/Reklama \(UTM\)|Instagram/.test(t) && /qish_aksiya/.test(t), 'traffic source shows Instagram campaign');
@@ -94,7 +96,7 @@ try {
   check(/Kunlar boʻyicha/.test(await text(admin)), '30-day period switches the chart to days');
   await admin.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await pause(1500); // isMobile reloads the page
   await admin.evaluate(() => document.querySelector('.menu-btn')?.click()); await pause(400);
-  await click(admin, 'Analitika', '.side-nav button'); await admin.waitForSelector('.an-view', { timeout: 10000 }); await pause(1500);
+  await click(admin, 'Statistika', '.side-nav button'); await admin.waitForSelector('.an-view', { timeout: 10000 }); await pause(1500);
   await admin.evaluate(() => { document.documentElement.dataset.theme = 'black'; }); await pause(300);
   check((await overflow(admin)) <= 0, 'phone 390: no horizontal overflow', await overflow(admin));
   await admin.screenshot({ path: path.join(out, 'admin-analytics-phone-dark.png'), fullPage: true });

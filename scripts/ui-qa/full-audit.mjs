@@ -183,7 +183,7 @@ try {
     const nav = async label => { if (w < 1024) { await page.evaluate(() => document.querySelector('.menu-btn')?.click()); await pause(350); } await clickText(page, label, '.side-nav button'); await pause(1200); await theme(page, dark); };
     await shot(page, g, '02-dashboard');
     if (w < 1024) { await page.evaluate(() => document.querySelector('.menu-btn')?.click()); await pause(400); await shot(page, g, '02b-menu'); await page.evaluate(() => document.querySelector('.side-close')?.click()); await pause(300); }
-    await nav('Analitika'); await shot(page, g, '03-analytics');
+    await nav('Statistika'); await shot(page, g, '03-analytics');
     await nav('Buyurtmalar'); await shot(page, g, '04-orders');
     await page.evaluate(() => document.querySelector('.order-card, tbody tr, .order-row')?.click()); await pause(1000); await shot(page, g, '05-order-detail'); await page.keyboard.press('Escape'); await pause(300); await page.evaluate(() => document.querySelector('.modal [aria-label="Yopish"], .modal-close')?.click()); await pause(300);
     await nav('Mahsulotlar'); await shot(page, g, '06-products');

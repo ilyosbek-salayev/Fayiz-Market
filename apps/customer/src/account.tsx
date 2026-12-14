@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatMoney as money } from '../../../packages/ui/src/i18n';
 import { Icon } from '../../../packages/ui/src/Icon';
-import { friendlyError } from '../../../packages/ui/src/format';
+import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
 import { MapView, currentPosition, directionsLink, formatCoords, mapsLink, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
 import { openExternal } from '../../../packages/ui/src/native';
-import { agoText, stageIndex, stageNames, stageSteps } from '../../../packages/ui/src/stages';
+import { stageIndex, stageNames, stageSteps } from '../../../packages/ui/src/stages';
 import { Field, Sheet, revealOnFocus } from './components';
 import { t } from '../../../packages/ui/src/i18n';
 
@@ -247,30 +247,45 @@ export function LocationSheet({ apiKey, initial, onConfirm, onClose, title = t('
 
 // ---------------------------------------------------------------- Tracking
 type Tracking = { stage: string; destination: (LatLng & { details: string; address: string }) | null; store: (LatLng & { address: string }) | null; courier: (LatLng & { accuracy: number | null; ageSeconds: number; live: boolean }) | null };
-export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged }: { api: Api; order: OrderView; headers: Record<string, string>; apiKey?: string; onClose: () => void; onChanged: () => void }) {
+/**
+ * Kuryerni kuzatish (mockups delivery 01 jonli / eski signal / signal kutilmoqda, customer 15). Uses the existing
+ * /orders/:id/tracking answer and its freshness rule (`live`, `ageSeconds`). No ETA, no animated or guessed position.
+ * Polling stops once the delivery is no longer active; the existing confirmation appears when the courier handed over.
+ */
+export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged, onDetails, onConfirm }: { api: Api; order: OrderView; headers: Record<string, string>; apiKey?: string; onClose: () => void; onChanged: () => void; onDetails?: () => void; onConfirm?: () => void }) {
   const [data, setData] = useState<Tracking | null>(null); const [error, setError] = useState('');
   const stageRef = useRef(order.stage);
+  const stage = data?.stage || order.stage;
+  const finished = ['delivered', 'cancelled', 'disputed', 'delivered_pending_confirmation'].includes(stage);
   const load = useCallback(async () => {
-    try { const t = await api<Tracking>(`/orders/${order.id}/tracking`, { headers }); setData(t); setError(''); if (t.stage !== stageRef.current) { stageRef.current = t.stage; onChanged(); } }
+    try { const tr = await api<Tracking>(`/orders/${order.id}/tracking`, { headers }); setData(tr); setError(''); if (tr.stage !== stageRef.current) { stageRef.current = tr.stage; onChanged(); } }
     catch (e) { setError(friendlyError(e)); }
   }, [order.id]);
-  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 10000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (finished) return; const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 10000); return () => clearInterval(timer); }, [load, finished]);
   const markers: MapMarker[] = [];
   if (data?.destination) markers.push({ ...data.destination, kind: 'destination', title: t('Yetkazish manzili') });
   if (data?.courier) markers.push({ lat: data.courier.lat, lng: data.courier.lng, kind: 'courier', title: t('Kuryer') });
   if (data?.store && !data.courier) markers.push({ ...data.store, kind: 'store', title: t('Doʻkon') });
-  const stage = data?.stage || order.stage, at = stageIndex(stage);
+  const at = stageIndex(stage);
   const courier = order.delivery?.courier;
-  return <Sheet title={order.orderNumber} onClose={onClose}>
+  const live = !!data?.courier?.live, stale = !!data?.courier && !live;
+  const card: [string, string, 'courier' | 'clock' | 'alert' | 'check'] = finished
+    ? [stageNames[stage] || stage, stage === 'delivered_pending_confirmation' ? t('Kuryer topshirganini qayd etdi. Mahsulotni olgan boʻlsangiz, tasdiqlang.') : t('Yetkazma faol emas — kuzatuv toʻxtatildi.'), stage === 'delivered' ? 'check' : 'alert']
+    : live ? [t('Kuryer yoʻlda'), t('Oxirgi yangilanish: {0}', formatDateTime(new Date(Date.now() - data!.courier!.ageSeconds * 1000).toISOString())), 'courier']
+    : stale ? [t('Signal vaqtincha yoʻq'), t('Oxirgi maʼlum joy: {0}. Kuryer hozir boshqa joyda boʻlishi mumkin.', formatDateTime(new Date(Date.now() - data!.courier!.ageSeconds * 1000).toISOString())), 'clock']
+    : [t('Joylashuv hali kelmagan'), t('Buyurtma holati yangilanadi. Xarita kuryerdan signal kelganda koʻrinadi.'), 'alert'];
+  return <Sheet title={t('Kuryerni kuzatish')} onClose={onClose} footer={<>
+    {stage === 'delivered_pending_confirmation' && onConfirm ? <button className="btn btn-primary btn-lg btn-block" onClick={onConfirm}>{t('Qabul qilishni tasdiqlash')}</button>
+      : live && courier?.phone ? <button className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(`tel:${courier.phone}`)}><Icon name="phone" size={20} />{t('Kuryer bilan bogʻlanish')}</button>
+      : onDetails ? <button className="btn btn-primary btn-lg btn-block" onClick={onDetails}>{t('Buyurtma tafsiloti')}</button> : null}
+  </>}>
     <div className="form-stack">
-      <div className="track-head"><span className={`badge badge-${stage === 'delivered' ? 'delivered' : 'shipped'}`}>{stageNames[stage] || stage}</span>
-        {data?.courier ? <span className="t-caption track-age"><span className={`live-dot${data.courier.live ? '' : ' stale'}`} />{data.courier.live ? t('Kuryer joylashuvi · {0}', agoText(data.courier.ageSeconds)) : t('Oxirgi maʼlum joy · {0}', agoText(data.courier.ageSeconds))}</span>
-          : <span className="t-caption">{['picked_up', 'on_the_way', 'arrived'].includes(stage) ? t('Kuryer joylashuvi hali kelmadi') : t('Kuryer yoʻlga chiqqach joylashuvi koʻrinadi')}</span>}
-      </div>
+      <p className="t-caption num track-sub">{order.orderNumber} · {stageNames[stage] || stage}</p>
       {error && <div className="banner banner-warning"><Icon name="wifiOff" size={20} /><div>{error}</div></div>}
-      {data?.courier && !data.courier.live && <div className="banner banner-warning"><Icon name="clock" size={20} /><div>{t('Joylashuv')}{" "}{agoText(data.courier.ageSeconds)} {" "}{t('yangilangan — kuryer internetsiz boʻlishi mumkin. Bu jonli holat emas.')}</div></div>}
-      {markers.length > 0 && <MapView apiKey={apiKey} markers={markers} fit className="tall" />}
-      {markers.length > 0 && <div className="legend"><span><i className="dot-destination" />{t('Siz')}</span>{data?.courier && <span><i className="dot-courier" />{t('Kuryer')}</span>}{data?.store && !data.courier && <span><i className="dot-store" />{t('Doʻkon')}</span>}</div>}
+      {markers.length > 0 && <div className="map-card"><MapView apiKey={apiKey} markers={markers} fit className="tall" /></div>}
+      <div className={`status-card${stale ? ' warn' : ''}`}><span className="row-chip"><Icon name={card[2]} size={20} /></span><div><strong>{card[0]}</strong><span className="t-caption">{card[1]}</span></div></div>
+      {markers.length > 0 && <div className="legend"><span><i className="dot-destination" />{t('Manzil belgisi')}</span>{data?.courier && <span><i className="dot-courier" />{live ? t('Kuryer joylashuvi') : t('Oxirgi maʼlum joy')}</span>}{data?.store && !data.courier && <span><i className="dot-store" />{t('Doʻkon')}</span>}</div>}
       {courier && <div className="courier-card"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><span className="t-caption">{t('Kuryer')}</span><strong>{courier.name}</strong></div>{courier.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${courier.phone}`)}><Icon name="phone" size={16} />{t('Qoʻngʻiroq')}</button>}</div>}
       <ol className="timeline">{stageSteps.map(([key, label], i) => <li key={key} className={i < at || stage === 'delivered' ? 'done' : i === at ? 'current' : ''}>{label}</li>)}</ol>
     </div>

@@ -290,7 +290,7 @@ try {
     check(await a.waitFor(() => document.body.innerText.includes('Kuryer paneli'), 20000), 'courier: signed in to the courier panel on the phone');
     await a.evaluate(n => [...document.querySelectorAll('.delivery-card')].find(x => x.textContent.includes(n)).click(), order.number); await pause(1500);
     await a.click('Qabul qilish', '.courier-actions button'); await pause(1200); await allowPermission(6000);
-    for (const label of ['Doʻkondan oldim', 'Yoʻlga chiqdim']) { await a.click(label, '.courier-actions button'); await pause(1500); }
+    for (const label of ['Mahsulotni oldim', 'Yoʻlga chiqdim']) { await a.click(label, '.courier-actions button'); await pause(1500); }
     await allowPermission(3000);
     let t = null; for (let i = 0; i < 60; i++) { t = (await call(`/orders/${order.id}/tracking`, { auth: 'Customer ' + customerToken })).data; if (t?.courier?.live) break; await pause(1000); }
     check(!!t?.courier?.live && Number.isFinite(t.courier.lat), 'courier: phone GPS shared live through watchPosition (customer tracking sees it)', t?.courier ? `≈ ${t.courier.lat.toFixed(2)}, ${t.courier.lng.toFixed(2)}` : 'no fix');

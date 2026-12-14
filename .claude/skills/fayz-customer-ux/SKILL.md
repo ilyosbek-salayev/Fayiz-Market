@@ -17,3 +17,7 @@ description: Customer app usability work (catalog, search, cart, checkout, order
 - Tests: `node scripts/build-pwa.mjs && node scripts/ui-qa/customer-v2-ui.mjs` (functional + 152-screen matrix),
   `AUDIT_ONLY=customer AUDIT_TAP=48 AUDIT_RAILS_OK=1 node scripts/ui-qa/full-audit.mjs`, perf
   `scripts/ui-qa/customer-perf.mjs`. Native changes ship only in a new APK (customer versionCode ≥ 15).
+- Phase 04 (mockups mijoz 01–25, yetkazish 01/07/10/11): glass header card on every tab, page heads, Profil = one
+  `.row-cards` list whose rows open sheets (Til va koʻrinish, Bildirishnomalar, Maxfiylik). `TrackingSheet` shows
+  three honest states from `/orders/:id/tracking` (live ≤ 120 s, stale = last known place + time, waiting = no
+  location) and stops polling at a final stage. Icon-only buttons use `HintButton`. Test: `scripts/ui-qa/phase04-ui.mjs`.

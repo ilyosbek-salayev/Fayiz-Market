@@ -143,7 +143,7 @@ try {
   kt = await text(k);
   check(kt.includes('Toshkent, Yunusobod 4-mavze') && kt.includes('Qoʻngʻiroq') && kt.includes('Doʻkonga navigatsiya'), 'delivery detail: address, call, navigation to pickup');
   await shot(k, 'k-detail-assigned-390', true);
-  for (const [label, expect] of [['Qabul qilish', 'Qabul qildi'], ['Doʻkondan oldim', 'Olib ketdi'], ['Yoʻlga chiqdim', 'Yoʻlda']]) { await click(k, label, '.courier-actions button'); await pause(1500); check((await text(k)).includes(expect), `courier: ${label}`); }
+  for (const [label, expect] of [['Qabul qilish', 'Qabul qildi'], ['Mahsulotni oldim', 'Olib ketdi'], ['Yoʻlga chiqdim', 'Yoʻlda']]) { await click(k, label, '.courier-actions button'); await pause(1500); check((await text(k)).includes(expect), `courier: ${label}`); }
   await pause(2500);
   check((await text(k)).includes('Joylashuv ulashilmoqda'), 'location sharing indicator on during the trip');
   await shot(k, 'k-detail-on-the-way-390', true);

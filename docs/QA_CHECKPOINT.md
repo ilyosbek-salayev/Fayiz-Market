@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-14 — V2.0 Phase 04 UI (local only, not committed, not deployed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit · builds | PASS · 129/129 · PASS | npm run typecheck, vitest, build-pwa |
+| Phase 04 UI (admin roles, hints, courier 02–06, tracking live/stale/waiting, customer uz/ru light/dark 360/390) | PASS 51/51 | `scripts/ui-qa/phase04-ui.mjs` |
+| Other UI suites | 340/344 — 4 FAIL pre-existing (same as Phase 03) | customer-v2, customer-pwa, admin-pwa, pickup, analytics, v124, about, regress, expansion 54/54, real-device-fixes, v1-storefront |
+| Admin full-audit before → after | text < 11 px 48 → 0, cut right 40 → 18, tap < 40 px 9 → 6 | `full-audit.mjs` on `b9bec0e` vs working tree |
+| NOT run | — | API suites/integration (API unchanged), android-qa (emulator; label-only change) |
+| NOT verified | — | Android notifications open/background/closed, iPhone PWA push, real GPS, real devices |
+
 ## 2026-12-13 (evening) — V2.0 Phase 03 Customer Experience 2.0
 
 | Check | Result | How |
