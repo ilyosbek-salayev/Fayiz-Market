@@ -3,7 +3,7 @@
 **Sana:** 2026-12-14 · **Holat:** egasining ruxsati bilan `main` ga push qilingan va **production'da**: commit
 `fb707c2`, Worker deployment `b12f40c5` (03:17 UTC), `verify-production` 16/16 HEALTHY, CI «Verify V1» success
 (APK build ham oʻtdi). Phase 04 **toʻliq yakunlangan deb
-hisoblanmaydi**: 17 talabdan 11 tasi IMPLEMENTED, 6 tasi PARTIAL (pastdagi jadval).
+hisoblanmaydi**: 17 talabdan **12 tasi IMPLEMENTED** (1, 2, 4, 6, 7, 8, 10, 11, 12, 13, 15, 16), **5 tasi PARTIAL** (3, 5, 9, 14, 17) — pastdagi jadval. (2026-12-14 tuzatish: avvalgi «11 + 6» sanoq xato edi.)
 
 ## 1. Boshlangʻich holat (tekshirilgan)
 
