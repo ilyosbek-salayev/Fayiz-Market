@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { friendlyError } from '../../../packages/ui/src/format';
 import { MapView, currentPosition, distanceMeters, formatCoords, type LatLng } from '../../../packages/ui/src/maps';
+import { MapSearchBox, precisionLabel } from '../../../packages/ui/src/map-ui';
+import type { Precision } from '../../../packages/ui/src/map-search';
 import { Field, Sheet, revealOnFocus } from './components';
 import { t } from '../../../packages/ui/src/i18n';
 
@@ -46,7 +48,9 @@ export function addressLine(a: SavedAddress) { return a.details ? `${addressTitl
  * The picker sheet. `autoLocate` starts GPS on open (the customer tapped "Joylashuvimni aniqlash").
  * If permission is refused, the map and the written address still work.
  */
-export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, autoLocate, onConfirm, onRemove, onClose, requireText = false }: { apiKey?: string; title?: string; saved: SavedAddress[]; initial: SavedAddress | null; autoLocate?: boolean; onConfirm: (a: SavedAddress) => void; onRemove?: (id: string) => void; onClose: () => void; requireText?: boolean }) {
+export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, autoLocate, onConfirm, onRemove, onClose, requireText = false, area = null }: { apiKey?: string; title?: string; saved: SavedAddress[]; initial: SavedAddress | null; autoLocate?: boolean; onConfirm: (a: SavedAddress) => void; onRemove?: (id: string) => void; onClose: () => void; requireText?: boolean; area?: { center: LatLng; km: number } | null }) {
+  // Independent map (Phase 05): how sure the address text is — from search or the on-device reverse lookup.
+  const [precision, setPrecision] = useState<Precision | undefined>();
   const [center, setCenter] = useState<LatLng | null>(hasPoint(initial) ? { lat: initial.lat, lng: initial.lng } : null);
   const [point, setPoint] = useState<(LatLng & { accuracy?: number }) | null>(hasPoint(initial) ? { lat: initial.lat, lng: initial.lng, accuracy: initial.accuracy } : null);
   const [source, setSource] = useState<SavedAddress['source']>(initial?.source ?? 'map');
@@ -68,9 +72,10 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, auto
   const onPick = useCallback((p: LatLng) => {
     const fix = gpsFix.current;
     if (fix && distanceMeters(fix, p) < 3) { setPoint(fix); setSource('gps'); return; }
-    setPoint({ lat: p.lat, lng: p.lng }); setSource('map');
+    setPoint({ lat: p.lat, lng: p.lng }); setSource('map'); setPrecision(undefined);
   }, []);
-  const onAddress = useCallback((guess: string) => { if (guess && !typed.current) setText(guess); }, []);
+  const onAddress = useCallback((guess: string, how?: Precision) => { if (!typed.current) { if (guess) setText(guess); setPrecision(guess ? how : undefined); } }, []);
+  const outside = !!(area && point && distanceMeters(area.center, point) > area.km * 1000);
   const lowAccuracy = source === 'gps' && (point?.accuracy ?? 0) > MAX_GPS_ERROR;
   const textOk = !requireText || text.trim().length >= 5;
   const canConfirm = textOk && !lowAccuracy && (point != null || text.trim().length >= 5);
@@ -94,9 +99,11 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, auto
       </section>}
       <button type="button" className="btn btn-secondary btn-block" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />{t('Aniqlanmoqda...')}</> : <><Icon name="target" size={18} />{t('Joylashuvimni aniqlash (GPS)')}</>}</button>
       {error && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
+      <MapSearchBox near={point || center} onSelect={r => { setCenter({ lat: r.lat, lng: r.lng }); if (!typed.current) setText(r.kind === 'locality' ? r.label : [r.label, r.detail].filter(Boolean).join(', ')); setPrecision(r.kind); }} />
       <p className="t-caption">{t('Xaritani suring — pin yetkazish nuqtasini koʻrsatadi.')}</p>
       <MapView apiKey={apiKey} center={center} picker onPick={onPick} onAddress={onAddress} className="tall" />
-      {point && <div className={`loc-summary${lowAccuracy ? ' warn' : ''}`}><Icon name={lowAccuracy ? 'alert' : 'pin'} size={20} /><div><strong>{source === 'gps' ? t('Joriy joylashuv (GPS)') : t('Xaritada belgilangan nuqta')}</strong><span className="t-caption num">{formatCoords(point)}{source === 'gps' && point.accuracy ? ` · ±${point.accuracy} m` : ''}</span></div></div>}
+      {outside && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{t('Bu nuqta yetkazib berish hududidan tashqarida (doʻkondan {0} km radius). Doʻkondan olib ketishni tanlang yoki doʻkon bilan bogʻlaning.', area!.km)}</div></div>}
+      {point && <div className={`loc-summary${lowAccuracy ? ' warn' : ''}`}><Icon name={lowAccuracy ? 'alert' : 'pin'} size={20} /><div><strong>{source === 'gps' ? t('Joriy joylashuv (GPS)') : t('Xaritada belgilangan nuqta')}</strong><span className="t-caption num">{formatCoords(point)}{source === 'gps' && point.accuracy ? ` · ±${point.accuracy} m` : ''}</span>{text && !typed.current && <span className="t-caption">{precisionLabel(precision)}</span>}</div></div>}
       <Field label={t('Manzil')} hint={t('Koʻcha, uy raqami — kuryer va doʻkon shu matnni koʻradi')}><textarea className="input" rows={2} value={text} maxLength={300} onChange={e => { typed.current = true; setText(e.target.value); }} onFocus={revealOnFocus} placeholder={t('Masalan: Chilonzor 9-kvartal, 12-uy')} /></Field>
       <Field label={t('Podyezd, qavat, moʻljal')} hint={t('Ixtiyoriy')}><input className="input" value={details} maxLength={200} onChange={e => setDetails(e.target.value)} onFocus={revealOnFocus} placeholder={t('Masalan: 3-podyezd, 5-qavat, doʻkon yonida')} /></Field>
     </div>

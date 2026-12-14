@@ -16,7 +16,9 @@ export type FeatureDef = { default: boolean; ready: boolean; phase: string; desc
 
 export const FEATURES = {
   analytics: { default: true, ready: true, phase: '1.2.4', description: 'Biznes analitika (ilovalardan anonim statistika)' },
-  map_engine: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil xarita (oʻz tile manbai, offline)' },
+  map_engine: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil xarita (Fayz Map Engine: oʻz plitkalar, shrift va uslub)' },
+  map_offline: { default: false, ready: false, phase: 'V2 05', description: 'Hudud xaritasini qurilmaga yuklab olish (oflayn koʻrish)' },
+  map_search: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil manzil qidiruvi (OSM indeks, qurilmada)' },
   navigation: { default: false, ready: false, phase: 'V2 06', description: 'Mustaqil marshrut va navigatsiya' },
   live_delivery: { default: false, ready: false, phase: 'V2 07', description: 'Jonli yetkazish kuzatuvi va ETA' },
   courier_management: { default: false, ready: false, phase: 'V2 07', description: 'Kengaytirilgan kuryer boshqaruvi' },
@@ -35,22 +37,29 @@ export type FeatureKey = keyof typeof FEATURES;
 export const FEATURE_KEYS = Object.keys(FEATURES) as FeatureKey[];
 export const isFeatureKey = (key: string): key is FeatureKey => Object.hasOwn(FEATURES, key);
 
+/**
+ * Not-ready modules a non-production deployment may switch on for QA: `FEATURE_PREVIEW` (comma list) is set only in
+ * the staging config and the isolated local QA Worker — never in /wrangler.toml — so production keeps them dark.
+ */
+export const previewKeys = (env?: { FEATURE_PREVIEW?: string }) => new Set((env?.FEATURE_PREVIEW || '').split(',').map(s => s.trim()).filter(Boolean));
+const allowed = (key: FeatureKey, env?: { FEATURE_PREVIEW?: string }) => FEATURES[key].ready || previewKeys(env).has(key);
+
 /** Stored value wins when it is a clear on/off; otherwise the registry default. Unfinished modules are always off. */
-export function isFeatureEnabled(settings: Record<string, string>, key: FeatureKey): boolean {
+export function isFeatureEnabled(settings: Record<string, string>, key: FeatureKey, env?: { FEATURE_PREVIEW?: string }): boolean {
   const def: FeatureDef = FEATURES[key];
-  if (!def.ready) return false;
+  if (!allowed(key, env)) return false;
   const raw = settings[`feature_${key}`];
   if (raw === '1' || raw === 'true') return true;
   if (raw === '0' || raw === 'false') return false;
   return def.default;
 }
 
-export const featureState = (settings: Record<string, string>) =>
-  Object.fromEntries(FEATURE_KEYS.map(key => [key, isFeatureEnabled(settings, key)])) as Record<FeatureKey, boolean>;
+export const featureState = (settings: Record<string, string>, env?: { FEATURE_PREVIEW?: string }) =>
+  Object.fromEntries(FEATURE_KEYS.map(key => [key, isFeatureEnabled(settings, key, env)])) as Record<FeatureKey, boolean>;
 
 /** Route guard for future modules: 404 FEATURE_DISABLED while the module is off. Register after the auth middleware. */
 export const requireFeature = (key: FeatureKey): MiddlewareHandler<Env> => async (c, next) => {
-  if (!isFeatureEnabled(await settingsMap(c.env.DB), key)) fail(404, 'FEATURE_DISABLED', 'Bu boʻlim hozircha yoqilmagan');
+  if (!isFeatureEnabled(await settingsMap(c.env.DB), key, c.env)) fail(404, 'FEATURE_DISABLED', 'Bu boʻlim hozircha yoqilmagan');
   await next();
 };
 
@@ -58,17 +67,17 @@ export function registerFeatures(app: Hono<Env>) {
   // Staff (owner, manager) can read the registry; couriers are confined by confineCourier.
   app.get('/admin/features', async c => {
     const s = await settingsMap(c.env.DB);
-    return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], enabled: isFeatureEnabled(s, key), stored: s[`feature_${key}`] ?? null })) });
+    return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], ready: allowed(key, c.env), enabled: isFeatureEnabled(s, key, c.env), stored: s[`feature_${key}`] ?? null })) });
   });
   app.put('/admin/features/:key', async c => {
     ownerOnly(c);
     const key = c.req.param('key');
     if (!isFeatureKey(key)) fail(404, 'NOT_FOUND', 'Bunday funksiya yoʻq');
     const { enabled } = await parse(c, z.object({ enabled: z.boolean() }));
-    if (enabled && !FEATURES[key as FeatureKey].ready) fail(409, 'FEATURE_NOT_READY', 'Bu funksiya hali tayyor emas va yoqib boʻlmaydi');
+    if (enabled && !allowed(key as FeatureKey, c.env)) fail(409, 'FEATURE_NOT_READY', 'Bu funksiya hali tayyor emas va yoqib boʻlmaydi');
     // Same storage as before (analytics.ts reads feature_analytics with a 30 s per-isolate cache).
     await c.env.DB.batch(putSettings(c.env.DB, [[`feature_${key}`, enabled ? '1' : '0']]));
     await audit(c.env.DB, c.get('admin').id, 'feature.set', `feature:${key}`, { enabled });
-    return c.json({ key, enabled: isFeatureEnabled(await settingsMap(c.env.DB), key as FeatureKey) });
+    return c.json({ key, enabled: isFeatureEnabled(await settingsMap(c.env.DB), key as FeatureKey, c.env) });
   });
 }

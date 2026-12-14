@@ -23,6 +23,8 @@ import { ImagePicker, IntegrationsView, OrderDelivery, PasswordPanel, ReviewsVie
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, desktopSession } from '../../../packages/ui/src/native';
 import { deliveryNames } from '../../../packages/ui/src/stages';
 import { HintButton } from '../../../packages/ui/src/hint';
+import { configureMaps, type MapsConfig } from '../../../packages/ui/src/maps';
+import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
 import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
@@ -101,6 +103,10 @@ function App() {
   const [themeMode, setThemeMode, darkTheme] = useAdminTheme();
   const brand = useBrand(publicSettings.store_name !== undefined ? { name: publicSettings.store_name || 'Fayz Market', tagline: publicSettings.brand_tagline ?? '', logoLight: publicSettings.brand_logo_light || '', logoDark: publicSettings.brand_logo_dark || '' } : null);
   const loadPublic = () => request<{ settings: Record<string, string> }>('/settings').then(r => setPublicSettings(r.settings)).catch(() => undefined);
+  // V2.0 Phase 05: map engine settings come from /storefront (public, same for every role).
+  const [mapsInfo, setMapsInfo] = useState<MapsConfig | null>(null);
+  const loadMaps = () => request<{ maps?: MapsConfig }>('/storefront').then(r => { setMapsInfo(r.maps ?? null); configureMaps(API, r.maps); }).catch(() => undefined);
+  useEffect(() => { void loadMaps(); }, [token]);
   const [locked, setLocked] = useState(() => !adminToken.get() && localStorage.getItem(BIO_FLAG) === '1' && biometricStored());
   const [bioOn, setBioOn] = useState(() => localStorage.getItem(BIO_FLAG) === '1');
   const bio = useMemo(biometricStatus, []);
@@ -460,10 +466,16 @@ function App() {
 
         {view === 'settings' && (error && loaded !== 'settings' ? <Panel><EmptyState icon={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} title="Sozlamalar yuklanmadi" text={error} action={retry} /></Panel> : <div className="settings">
           {role !== 'owner' && <div className="banner banner-info"><Icon name="alert" size={20} /><div>Sozlamalarni faqat doʻkon egasi (super admin) oʻzgartira oladi.</div></div>}
-          <SettingsIndex items={[['set-brand', 'palette', 'Brend va koʻrinish', 'Logo va rang mavzusi'], ['set-store', 'pin', 'Doʻkon maʼlumotlari', 'Manzil, aloqa va biz haqimizda'], ['set-pay', 'wallet', 'Toʻlov sozlamalari', 'Mavjud toʻlov usullari'], ...(role === 'owner' ? [['set-staff', 'users', 'Xodimlar', 'Rollar va ruxsatlar'] as [string, IconName, string, string]] : []), ['set-notify', 'bell', 'Bildirishnomalar', 'Qurilma sozlamalari'], ['set-security', 'lock', 'Xavfsizlik', 'Parol va kirish'], ...(role === 'owner' ? [['set-release', 'chart', 'Ilova yangilanishi', 'Versiya va xizmat rejimi'] as [string, IconName, string, string]] : [])]} />
+          <SettingsIndex items={[['set-brand', 'palette', 'Brend va koʻrinish', 'Logo va rang mavzusi'], ['set-store', 'pin', 'Doʻkon maʼlumotlari', 'Manzil, aloqa va biz haqimizda'], ['set-map', 'map', 'Xarita', 'Xarita turi, yetkazish hududi, oflayn'], ['set-pay', 'wallet', 'Toʻlov sozlamalari', 'Mavjud toʻlov usullari'], ...(role === 'owner' ? [['set-staff', 'users', 'Xodimlar', 'Rollar va ruxsatlar'] as [string, IconName, string, string]] : []), ['set-notify', 'bell', 'Bildirishnomalar', 'Qurilma sozlamalari'], ['set-security', 'lock', 'Xavfsizlik', 'Parol va kirish'], ...(role === 'owner' ? [['set-release', 'chart', 'Ilova yangilanishi', 'Versiya va xizmat rejimi'] as [string, IconName, string, string]] : [])]} />
           <div id="set-brand" className="anchor" /><BrandPanel request={request} upload={upload} canEdit={role === 'owner'} onSaved={() => void loadPublic()} />
           <div id="set-store" className="anchor" /><AboutPanel request={request} upload={upload} canEdit={role === 'owner'} />
-          <StorePanel request={request} canEdit={role === 'owner'} mapsKey={mapsKey || undefined} settings={publicSettings} onSaved={() => void loadPublic()} />
+          <StorePanel request={request} canEdit={role === 'owner'} mapsKey={mapsKey || undefined} settings={publicSettings} areaKm={mapsInfo?.deliveryAreaKm ?? null} onSaved={() => { void loadPublic(); void loadMaps(); }} />
+          <div id="set-map" className="anchor" /><Panel title="Xarita" subtitle="Qaysi xarita ishlatilmoqda va shu qurilmadagi oflayn paketlar">
+            <div className="facts map-status"><div><Icon name="map" size={18} /><span>{mapsInfo?.engine === 'fayz' ? 'Fayz Map Engine — oʻz xarita fayllari (OpenStreetMap maʼlumoti)' : 'Mavjud xarita (OpenFreeMap / Google kaliti boʻlsa Google). Mustaqil xarita hali yoqilmagan.'}</span></div>
+              {mapsInfo?.engine === 'fayz' && <div><Icon name="search" size={18} /><span>{mapsInfo.search ? 'Manzil qidiruvi: qurilmada, OSM indeksi' : 'Manzil qidiruvi oʻchiq'}</span></div>}
+              <div><Icon name="pin" size={18} /><span>{mapsInfo?.deliveryAreaKm ? `Yetkazish hududi: doʻkondan ${mapsInfo.deliveryAreaKm} km` : 'Yetkazish hududi cheklanmagan'}</span></div></div>
+            <OfflineMapsPanel compact />
+          </Panel>
           <div id="set-pay" className="anchor" /><PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
           <form className="settings-form" onSubmit={e => { e.preventDefault(); execute(() => request('/admin/settings', { method: 'PUT', body: JSON.stringify({ contact_phone: settings.contact_phone, delivery_info: settings.delivery_info }) })); }}>
             <Panel title="Doʻkon bilan aloqa" subtitle="Mijoz ilovasining Profil, Savat va doʻkon xaritasida koʻrinadi">

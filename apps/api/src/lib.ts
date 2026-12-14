@@ -9,6 +9,8 @@ export type Bindings = {
   ENVIRONMENT?: string;
   /** Development only: return OTP codes in the API response instead of sending them. Ignored outside local development. */
   OTP_DEV_ECHO?: string;
+  /** Staging / local QA only: comma list of not-ready feature keys that may be switched on (features.ts). */
+  FEATURE_PREVIEW?: string;
   /** Development only: origin of a local mock (http://127.0.0.1:<port>) that stands in for every external provider. */
   DEV_MOCK_PROVIDERS?: string;
   // Optional integration secrets — set with `wrangler secret put <NAME> --env production`, never in Git.
@@ -142,3 +144,10 @@ export function imageInfo(bytes: Uint8Array): { type: 'png' | 'jpg' | 'webp'; wi
 
 /** D1 is temporarily overloaded or unreachable (nothing committed): the caller may retry; answered as 503 BUSY. */
 export const isDbBusy = (error: unknown) => /overloaded|Too many requests queued|exceeded timeout|Network connection lost|D1_ERROR: .*reset/i.test(String(error));
+
+/** Straight-line (great-circle) distance in km — for the delivery-area boundary only, never a road distance. */
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}

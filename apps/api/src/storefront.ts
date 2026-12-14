@@ -1,5 +1,6 @@
 // Storefront configuration the owner manages without a new APK: brand (name, tagline, light/dark logo), store
 // location, home-screen banners, and the customer's route to the store. Logos and banner images live in R2.
+import { mapsView } from './maps';
 import { z } from 'zod';
 import type { App, Bindings } from './lib';
 import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, sha256, staffOnly, storeLocation } from './lib';
@@ -41,6 +42,8 @@ async function storefrontPayload(env: Bindings) {
     routing: { available: !!routingProvider(env) },
     // Added in 1.2.4 (older apps ignore unknown fields). Data only — never executable code.
     features: featureFlags(s),
+    // V2.0 Phase 05 (additive): independent map engine settings, computed with the readiness rules (features.ts).
+    maps: mapsView(env, s),
     maintenance: { enabled: s.maintenance_mode === '1' || s.maintenance_mode === 'true', message: s.maintenance_message || '' },
     // Default colour theme for customers who never picked one (a theme name the apps know; anything else is ignored).
     theme: { default: ['yellow', 'green', 'blue', 'black'].includes(s.theme_default) ? s.theme_default : 'yellow' },
@@ -129,9 +132,11 @@ export function registerStorefront(app: App) {
   // ---------- Store location (owner) ----------
   app.put('/admin/store', async c => {
     ownerOnly(c);
-    const input = await parse(c, z.object({ placeName: z.string().trim().max(80), address: z.string().trim().min(5, 'Toʻliq manzilni kiriting').max(300), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).strict());
+    const input = await parse(c, z.object({ placeName: z.string().trim().max(80), address: z.string().trim().min(5, 'Toʻliq manzilni kiriting').max(300), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), deliveryAreaKm: z.number().min(0).max(300).optional() }).strict());
     if (input.lat === 0 && input.lng === 0) fail(400, 'INVALID_COORDINATE', 'Koordinata notoʻgʻri');
-    await c.env.DB.batch(putSettings(c.env.DB, [['store_place_name', input.placeName], ['store_address', input.address], ['store_lat', input.lat.toFixed(6)], ['store_lng', input.lng.toFixed(6)]]));
+    await c.env.DB.batch(putSettings(c.env.DB, [['store_place_name', input.placeName], ['store_address', input.address], ['store_lat', input.lat.toFixed(6)], ['store_lng', input.lng.toFixed(6)],
+      // Optional (V2.0 Phase 05): older admin apps do not send it, so the stored radius is kept as it is.
+      ...(input.deliveryAreaKm !== undefined ? [['delivery_area_km', String(Math.round(input.deliveryAreaKm * 10) / 10)] as [string, string]] : [])]));
     await audit(c.env.DB, c.get('admin').id, 'store.location', 'store', { ...input });
     return c.json({ ok: true, store: await storeLocation(c.env.DB) });
   });

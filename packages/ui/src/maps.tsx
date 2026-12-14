@@ -1,5 +1,8 @@
 // Interactive maps for the WebView/desktop apps.
-//  • Default: MapLibre GL + OpenFreeMap vector tiles — free, no API key, no billing (© OpenStreetMap contributors).
+//  • Fayz Map Engine V1 (V2.0 Phase 05, flag `map_engine`): MapLibre GL + our own regional vector tiles, fonts,
+//    sprite and styles served from /maps/v1 (or the offline package on the device). In this mode nothing is fetched
+//    from a third-party map service and there is no silent fallback to one — a failure is shown honestly.
+//  • Legacy default: MapLibre GL + OpenFreeMap vector tiles — free, no API key, no billing (© OpenStreetMap contributors).
 //  • Optional: Google Maps JavaScript API when the owner enters a restricted browser key (adds reverse geocoding).
 //  • If neither can draw (no WebGL, offline, provider error) the component degrades to an honest, clearly labelled
 //    list of coordinates with links — no fake map is ever drawn.
@@ -7,17 +10,92 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { cachedBrand, isDarkTheme, markSource } from './brand';
-import { t } from './i18n';
+import { lang, t } from './i18n';
+import { Archive, decompress } from '../../shared/src/pmtiles';
+import { buildMapStyle } from './map-style';
+import { anyOfflineFile, offlineFile, packageState, type Manifest, type RegionInfo } from './map-offline';
+import { reverseLookup, type Precision } from './map-search';
 
 declare global { interface Window { google?: any; __fayzMapsReady?: () => void } }
 export type LatLng = { lat: number; lng: number };
 export type MapMarker = LatLng & { kind: 'destination' | 'courier' | 'store' | 'user'; title: string };
 /** Road geometry from the routing API, as [lng, lat] pairs. */
 export type RouteLine = [number, number][];
-export type MapProvider = 'google' | 'openfreemap';
+export type MapProvider = 'google' | 'openfreemap' | 'fayz';
 /** Tashkent centre — only the initial view when nothing better is known. */
 export const DEFAULT_CENTER: LatLng = { lat: 41.3111, lng: 69.2797 };
 export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+
+// ---------- Fayz Map Engine configuration (from /storefront.maps) ----------
+export type MapsConfig = { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null };
+let mapsConfig: MapsConfig & { origin: string } = { engine: 'legacy', base: null, offline: false, search: false, deliveryAreaKm: null, origin: '' };
+const mapListeners = new Set<() => void>();
+/** Called by the apps once /storefront arrives. `origin` is the API origin (the apps may run from a file/asset URL). */
+export function configureMaps(origin: string, config?: Partial<MapsConfig> | null) {
+  const next = { ...mapsConfig, engine: 'legacy' as const, base: null, offline: false, search: false, deliveryAreaKm: null, ...(config || {}), origin };
+  if (JSON.stringify(next) === JSON.stringify(mapsConfig)) return;
+  mapsConfig = next; manifestPromise = null; mapListeners.forEach(l => l());
+}
+export function useMapsConfig() {
+  const [, force] = useState(0);
+  useEffect(() => { const l = () => force(n => n + 1); mapListeners.add(l); return () => { mapListeners.delete(l); }; }, []);
+  return mapsConfig;
+}
+export const mapsBaseUrl = () => mapsConfig.engine === 'fayz' && mapsConfig.base ? `${mapsConfig.origin}${mapsConfig.base}` : null;
+let manifestPromise: Promise<Manifest> | null = null;
+const MANIFEST_KEY = 'fayz_map_manifest_v1';
+/** The map manifest; the last good copy is kept so a downloaded region opens without internet. */
+export function loadManifest(): Promise<Manifest> {
+  const base = mapsBaseUrl();
+  if (!base) return Promise.reject(new Error(t('Mustaqil xarita yoqilmagan')));
+  if (!manifestPromise) manifestPromise = fetch(`${base}/manifest.json`).then(r => { if (!r.ok) throw new Error(t('Xarita maʼlumoti olinmadi ({0})', r.status)); return r.json() as Promise<Manifest>; })
+    .then(m => { try { localStorage.setItem(MANIFEST_KEY, JSON.stringify(m)); } catch { /* full */ } return m; })
+    .catch(e => { manifestPromise = null; const saved = localStorage.getItem(MANIFEST_KEY); if (saved) return JSON.parse(saved) as Manifest; throw e; });
+  return manifestPromise;
+}
+export function regionFor(m: Manifest, p?: LatLng | null): RegionInfo {
+  return (p && m.regions.find(r => p.lng >= r.bounds[0] && p.lng <= r.bounds[2] && p.lat >= r.bounds[1] && p.lat <= r.bounds[3])) || m.regions[0];
+}
+/** True when the point lies inside a region the map package covers (outside it the map is empty, not broken). */
+export const insideRegion = (m: Manifest, p: LatLng) => m.regions.some(r => p.lng >= r.bounds[0] && p.lng <= r.bounds[2] && p.lat >= r.bounds[1] && p.lat <= r.bounds[3]);
+
+// One protocol for every map file: the offline package on the device first, then our own server. Nothing else.
+const archives = new Map<string, Promise<Archive | null>>();
+function offlineArchive(region: string, version: string, path: string) {
+  const key = `${region}@${version}`;
+  let hit = archives.get(key);
+  if (!hit) {
+    hit = (async () => {
+      const st = await packageState(region);
+      if (!st || st.status !== 'ready' || st.version !== version) return null;
+      const blob = await offlineFile(region, version, path);
+      return blob ? Archive.open((o, l) => blob.slice(o, o + l).arrayBuffer()) : null;
+    })();
+    archives.set(key, hit);
+  }
+  return hit;
+}
+/** Forget opened offline archives (after a package was downloaded or removed). */
+export const resetOfflineMaps = () => archives.clear();
+let protocolReady = false;
+function registerFayzProtocol(ml: any) {
+  if (protocolReady) return; protocolReady = true;
+  ml.addProtocol('fayzmap', async (params: { url: string }, abort: AbortController) => {
+    const base = mapsBaseUrl(); const rest = decodeURIComponent(params.url.slice('fayzmap://'.length));
+    const net = async (path: string) => { if (!base) throw new Error('map disabled'); const r = await fetch(`${base}/${path.split('/').map(encodeURIComponent).join('/')}`, { signal: abort.signal }); if (r.status === 204) return null; if (!r.ok) throw new Error(`${r.status}`); return r; };
+    if (rest.startsWith('tile/')) {
+      const [, region, version, z, x, y] = rest.split('/');
+      const m = await loadManifest().catch(() => null); const info = m?.regions.find(r => r.id === region && r.version === version);
+      const local = info ? await offlineArchive(region, version, info.tiles.archive) : null;
+      if (local) { const raw = await local.tile(+z, +x, +y); return { data: raw ? await decompress(raw, local.header.tileCompression) : new ArrayBuffer(0) }; }
+      const r = await net(`tiles/${region}/${version}/${z}/${x}/${y}.mvt`);
+      return { data: r ? await r.arrayBuffer() : new ArrayBuffer(0) };
+    }
+    const local = await anyOfflineFile(rest);
+    if (rest.endsWith('.json')) return { data: JSON.parse(local ? await local.text() : await (await net(rest))!.text()) };
+    return { data: local ? await local.arrayBuffer() : await (await net(rest))!.arrayBuffer() };
+  });
+}
 
 let loading: Promise<any> | null = null;
 export function loadGoogleMaps(key: string): Promise<any> {
@@ -87,11 +165,17 @@ async function googleEngine(el: HTMLElement, key: string, center: LatLng | null 
   };
 }
 
-async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean): Promise<Engine> {
+async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean, independent = false): Promise<Engine> {
   if (!webglAvailable()) throw new Error(t('Bu qurilmada WebGL yoʻq — xarita chizilmaydi'));
   const ml = await loadMapLibre();
-  const start = center || DEFAULT_CENTER;
-  const map = new ml.Map({ container: el, style: OPENFREEMAP_STYLE, center: [start.lng, start.lat], zoom: center ? 16 : 12, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: false, fadeDuration: 0 });
+  let style: unknown = OPENFREEMAP_STYLE, start = center || DEFAULT_CENTER;
+  if (independent) {
+    registerFayzProtocol(ml);
+    const manifest = await loadManifest(), region = regionFor(manifest, center);
+    if (!center) start = { lat: region.center[1], lng: region.center[0] };
+    style = buildMapStyle(isDarkTheme() ? 'dark' : 'light', { tiles: `fayzmap://tile/${region.id}/${region.version}/{z}/{x}/{y}`, glyphs: 'fayzmap://fonts/{fontstack}/{range}.pbf', sprite: 'fayzmap://sprite/sprite', bounds: region.bounds, minzoom: region.minzoom, maxzoom: region.maxzoom }, lang());
+  }
+  const map = new ml.Map({ container: el, style, center: [start.lng, start.lat], zoom: center ? 16 : independent ? 12 : 12, maxZoom: 19, attributionControl: { compact: !independent }, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: false, fadeDuration: 0 });
   map.touchZoomRotate.disableRotation();
   map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
   await new Promise<void>((resolve, reject) => {
@@ -99,8 +183,9 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
     map.once('load', () => { window.clearTimeout(timeout); resolve(); });
     map.on('error', (e: any) => { if (!map.loaded() && !map.isStyleLoaded()) { window.clearTimeout(timeout); reject(new Error(e?.error?.message || t('Xarita yuklanmadi'))); } });
   }).catch(e => { map.remove(); throw e; });
-  // Prefer Uzbek, then Latin-script names; OSM local names are often Russian/Cyrillic in Tashkent.
-  for (const layer of map.getStyle().layers || []) {
+  // Prefer Uzbek, then Latin-script names; OSM local names are often Russian/Cyrillic in Tashkent. (The Fayz styles
+  // already choose the label language.)
+  if (!independent) for (const layer of map.getStyle().layers || []) {
     if (layer.type !== 'symbol') continue;
     const field = map.getLayoutProperty(layer.id, 'text-field');
     if (field && JSON.stringify(field).includes('"name')) map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:uz'], ['get', 'name:latin'], ['get', 'name']]);
@@ -142,13 +227,14 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
  * moved it (GPS, a saved point). A map that merely resized — the Android keyboard opening shrinks the WebView —
  * or Google's first «idle» used to report the untouched default centre as if the customer had chosen it.
  */
-export function MapView({ apiKey, center, markers = [], route = null, picker, onPick, onAddress, fit, className = '' }: { apiKey?: string; center?: LatLng | null; markers?: MapMarker[]; route?: RouteLine | null; picker?: boolean; onPick?: (p: LatLng) => void; onAddress?: (address: string) => void; fit?: boolean; className?: string }) {
+export function MapView({ apiKey, center, markers = [], route = null, picker, onPick, onAddress, fit, className = '' }: { apiKey?: string; center?: LatLng | null; markers?: MapMarker[]; route?: RouteLine | null; picker?: boolean; onPick?: (p: LatLng) => void; onAddress?: (address: string, precision?: Precision) => void; fit?: boolean; className?: string }) {
+  const maps = useMapsConfig(); const independent = maps.engine === 'fayz' && !!maps.base;
   const box = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const callbacks = useRef({ onPick, onAddress }); callbacks.current = { onPick, onAddress };
   const touched = useRef(false), panned = useRef(false);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [provider, setProvider] = useState<MapProvider>(apiKey ? 'google' : 'openfreemap');
+  const [provider, setProvider] = useState<MapProvider>(independent ? 'fayz' : apiKey ? 'google' : 'openfreemap');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -158,11 +244,19 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
     const opts = { capture: true, passive: true };
     const kinds = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
     kinds.forEach(k => el.addEventListener(k, touch, opts));
+    let lookup: number | undefined;
     const idle = (p: LatLng) => {
       if (!touched.current && !panned.current) return false;
-      panned.current = false; callbacks.current.onPick?.(p); return true;
+      panned.current = false; callbacks.current.onPick?.(p);
+      // Independent mode: the address guess comes from the on-device OSM index (no geocoding API), with its precision.
+      if (independent && maps.search && callbacks.current.onAddress) {
+        window.clearTimeout(lookup);
+        lookup = window.setTimeout(() => { void loadManifest().then(m => reverseLookup(mapsBaseUrl()!, regionFor(m, p), p.lat, p.lng)).then(r => { if (!cancelled) callbacks.current.onAddress?.(r?.text || '', r?.precision); }).catch(() => undefined); }, 450);
+      }
+      return true;
     };
     const start = async () => {
+      if (independent) { const e = await openFreeMapEngine(el, center, !!picker, idle, true); if (!cancelled) setProvider('fayz'); return e; }
       if (apiKey) {
         try { const e = await googleEngine(el, apiKey, center, !!picker, idle, a => callbacks.current.onAddress?.(a)); if (!cancelled) setProvider('google'); return e; }
         catch { el.replaceChildren(); /* a broken/restricted key falls back to the free map */ }
@@ -171,8 +265,8 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
     };
     start().then(e => { if (cancelled) { e.destroy(); return; } engine.current = e; setState('ready'); })
       .catch(e => { if (!cancelled) { setState('failed'); setError(e?.message || t('Xarita yuklanmadi')); } });
-    return () => { cancelled = true; kinds.forEach(k => el.removeEventListener(k, touch, opts)); engine.current?.destroy(); engine.current = null; };
-  }, [apiKey]);
+    return () => { cancelled = true; window.clearTimeout(lookup); kinds.forEach(k => el.removeEventListener(k, touch, opts)); engine.current?.destroy(); engine.current = null; };
+  }, [apiKey, independent, maps.base]);
 
   // The move the app starts counts as a pick for ~2 s only: if the map was already there and reports no move, the flag
   // must not survive until a later resize (keyboard) and turn that into a pick.
@@ -190,7 +284,8 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
     return <div className={`map-fallback ${className}`} role="note">
       <Icon name="map" size={26} stroke={1.6} />
       <strong>{t('Xarita yuklanmadi')}</strong>
-      <span className="t-caption">{error}{t('. Internet aloqasini tekshiring — manzil koordinatalari pastda.')}</span>
+      <span className="t-caption">{error}{independent && !navigator.onLine ? t('. Internet yoʻq va bu hudud xaritasi qurilmaga yuklanmagan (Profil → Oflayn xarita).') : t('. Internet aloqasini tekshiring — manzil koordinatalari pastda.')}</span>
+      {picker && <span className="t-caption">{t('Manzilni pastdagi maydonga yozib davom etishingiz mumkin.')}</span>}
       {points.length === 1 && <><span className="num map-coords">{formatCoords(points[0].p)}</span><a className="btn btn-sm btn-secondary" href={mapsLink(points[0].p)} target="_blank" rel="noopener"><Icon name="navigation" size={16} />{t('Google Maps’da ochish')}</a></>}
       {points.length > 1 && <ul className="map-points">{points.map((x, i) => <li key={i}><span>{x.title}</span><a className="num" href={mapsLink(x.p)} target="_blank" rel="noopener">{formatCoords(x.p)}</a></li>)}</ul>}
     </div>;

@@ -6,6 +6,7 @@ import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, type Brand } from '../../../packages/ui/src/brand';
 import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
 import { MapView, currentPosition, formatCoords, type LatLng } from '../../../packages/ui/src/maps';
+import { MapSearchBox } from '../../../packages/ui/src/map-ui';
 import { BannerCard, paymentMethodNames, paymentStatusBadge, paymentStatusNames, type Banner } from '../../../packages/ui/src/storefront';
 import { ConfirmDialog, EmptyState, Field, Modal, Panel, Toggle } from './components';
 import { ImagePicker, type Request } from './expansion';
@@ -99,16 +100,18 @@ export function BrandPanel({ request, upload, canEdit, onSaved }: { request: Req
 }
 
 // ---------------------------------------------------------------- Store location
-export function StorePanel({ request, canEdit, mapsKey, settings, onSaved }: { request: Request; canEdit: boolean; mapsKey?: string; settings: Record<string, string>; onSaved: () => void }) {
-  const initial = useMemo(() => ({ placeName: settings.store_place_name || '', address: settings.store_address || '', lat: settings.store_lat || '', lng: settings.store_lng || '' }), [settings.store_place_name, settings.store_address, settings.store_lat, settings.store_lng]);
+export function StorePanel({ request, canEdit, mapsKey, settings, onSaved, areaKm }: { request: Request; canEdit: boolean; mapsKey?: string; settings: Record<string, string>; onSaved: () => void; areaKm?: number | null }) {
+  const initial = useMemo(() => ({ placeName: settings.store_place_name || '', address: settings.store_address || '', lat: settings.store_lat || '', lng: settings.store_lng || '', areaKm: areaKm ? String(areaKm) : '' }), [settings.store_place_name, settings.store_address, settings.store_lat, settings.store_lng, areaKm]);
   const [form, setForm] = useState(initial); const [busy, setBusy] = useState(false); const [result, setResult] = useState<Result>(null);
   const parsed = (v: string) => { const n = Number(v); return v.trim() && Number.isFinite(n) ? n : null; };
   const [center, setCenter] = useState<LatLng | null>(() => parsed(initial.lat) != null && parsed(initial.lng) != null ? { lat: parsed(initial.lat)!, lng: parsed(initial.lng)! } : null);
   useEffect(() => { setForm(initial); }, [initial]);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const lat = parsed(form.lat), lng = parsed(form.lng);
-  const valid = form.address.trim().length >= 5 && lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-  const save = async () => { setBusy(true); setResult(null); try { await request('/admin/store', { method: 'PUT', body: JSON.stringify({ placeName: form.placeName.trim(), address: form.address.trim(), lat, lng }) }); setResult({ ok: true, text: 'Doʻkon joylashuvi saqlandi. Mijozlar bosh sahifada va xaritada koʻradi.' }); onSaved(); } catch (e) { setResult({ ok: false, text: friendlyError(e) }); } finally { setBusy(false); } };
+  const area = form.areaKm.trim() === '' ? 0 : Number(form.areaKm.replace(',', '.'));
+  const areaOk = Number.isFinite(area) && area >= 0 && area <= 300;
+  const valid = form.address.trim().length >= 5 && lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0) && areaOk;
+  const save = async () => { setBusy(true); setResult(null); try { await request('/admin/store', { method: 'PUT', body: JSON.stringify({ placeName: form.placeName.trim(), address: form.address.trim(), lat, lng, deliveryAreaKm: area }) }); setResult({ ok: true, text: 'Doʻkon joylashuvi saqlandi. Mijozlar bosh sahifada va xaritada koʻradi.' }); onSaved(); } catch (e) { setResult({ ok: false, text: friendlyError(e) }); } finally { setBusy(false); } };
   const here = async () => { setResult(null); try { const p = await currentPosition(); setCenter({ lat: p.lat, lng: p.lng }); setForm(f => ({ ...f, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) })); } catch (e) { setResult({ ok: false, text: friendlyError(e) }); } };
   return <Panel className="stack-panel" title="Doʻkon joylashuvi" subtitle="Mijoz bosh sahifasi, «Doʻkonga yoʻl» xaritasi, olib ketish va kuryer marshruti shu nuqtadan foydalanadi">
     <Notice result={result} />
@@ -117,7 +120,10 @@ export function StorePanel({ request, canEdit, mapsKey, settings, onSaved }: { r
       <Field label="Toʻliq manzil" wide><input className="input" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} readOnly={!canEdit} maxLength={300} placeholder="Shahar, tuman, koʻcha, uy, moʻljal" /></Field>
       <Field label="Kenglik (latitude)"><input className="input num" inputMode="decimal" value={form.lat} onChange={e => { setForm({ ...form, lat: e.target.value }); const n = parsed(e.target.value); if (n != null && lng != null) setCenter({ lat: n, lng }); }} readOnly={!canEdit} placeholder="41.311081" /></Field>
       <Field label="Uzunlik (longitude)"><input className="input num" inputMode="decimal" value={form.lng} onChange={e => { setForm({ ...form, lng: e.target.value }); const n = parsed(e.target.value); if (n != null && lat != null) setCenter({ lat, lng: n }); }} readOnly={!canEdit} placeholder="69.240562" /></Field>
+      <Field label="Yetkazish hududi (km)" hint={areaOk ? 'Doʻkondan toʻgʻri chiziq radiusi. 0 yoki boʻsh — cheklanmagan. Mijoz xaritada shu radiusdan tashqarini tanlasa, buyurtma qabul qilinmaydi. Yoʻl masofasi emas.' : '0 dan 300 gacha son kiriting'}><input className="input num" inputMode="decimal" value={form.areaKm} onChange={e => setForm({ ...form, areaKm: e.target.value })} readOnly={!canEdit} placeholder="0" aria-invalid={!areaOk} /></Field>
     </div>
+    {lat != null && lng != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) && <p className="t-caption danger-text" role="alert">Koordinata notoʻgʻri: kenglik −90…90, uzunlik −180…180 boʻlishi kerak.</p>}
+    {canEdit && <MapSearchBox near={center} onSelect={r => { setCenter({ lat: r.lat, lng: r.lng }); setForm(f => ({ ...f, lat: r.lat.toFixed(6), lng: r.lng.toFixed(6), address: f.address.trim() ? f.address : [r.label, r.detail].filter(Boolean).join(', ') })); }} />}
     {canEdit ? <><p className="t-caption">Xaritani suring — qizil pin doʻkon nuqtasini belgilaydi. Koordinatalar avtomatik yoziladi.</p>
       <MapView apiKey={mapsKey} center={center} picker onPick={p => setForm(f => ({ ...f, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) }))} className="tall" /></>
       : lat != null && lng != null && <MapView apiKey={mapsKey} markers={[{ lat, lng, kind: 'store', title: form.placeName || 'Doʻkon' }]} />}

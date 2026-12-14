@@ -5,6 +5,8 @@ import type { Category, Product, ProductVariant } from '@fayz/shared';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
 import { BannerCarousel, paymentMethodNames, paymentStatusBadge, paymentStatusNames, type PaymentOption } from '../../../packages/ui/src/storefront';
+import { configureMaps } from '../../../packages/ui/src/maps';
+import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { LocationStrip, StoreScreen, useStorefront, useUserLocation, type UserLocation } from './storefront';
 import { analyticsOptedOut, analyticsSessionId, initAnalytics, setAnalyticsOptOut, setAnalyticsRemote, track } from './analytics';
 import { AboutScreen, hasAbout } from './about';
@@ -137,6 +139,9 @@ function App() {
   const bio = useMemo(biometricStatus,[]);
   // V1 storefront: brand, store location, banners, checkout options (cached for offline start).
   const { storefront } = useStorefront(api);
+  // V2.0 Phase 05: the map engine (independent or the existing one) follows the server setting.
+  useEffect(() => { configureMaps(API, storefront?.maps); },[JSON.stringify(storefront?.maps)]);
+  const [offlineMapsOpen,setOfflineMapsOpen] = useState(false);
   const brand = useBrand(storefront?.brand);
   const [userLocation,setUserLocation] = useUserLocation();
   const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false); const [deleteAsk,setDeleteAsk] = useState(false); const [deleting,setDeleting] = useState(false); const [statsOff,setStatsOff] = useState(analyticsOptedOut());
@@ -502,6 +507,7 @@ function App() {
         <Row icon="pin" title={t('Manzillarim')} caption={addresses.list.length ? t('Saqlangan manzillar: {0} ta', addresses.list.length) : t('Saqlangan manzillar')} onClick={() => setAddressSheet({for:'profile'})} />
         <Row icon="palette" title={t('Til va koʻrinish')} caption={`${LANGS.find(l => l.code===lang())?.label} · ${themes[theme]?.label || ''}`} onClick={() => setLookOpen(true)} />
         <Row icon="bell" title={t('Bildirishnomalar')} caption={t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
+        {storefront?.maps?.engine==='fayz' && storefront.maps.offline && <Row icon="map" title={t('Oflayn xarita')} caption={t('Hudud xaritasini qurilmaga yuklash')} onClick={() => setOfflineMapsOpen(true)} />}
         {hasAbout(storefront?.about) && <Row icon="store" title={t('Biz haqimizda')} caption={t('Kompaniya, ijtimoiy tarmoqlar, aloqa')} onClick={() => setAboutOpen(true)} />}
         {storefront?.store.configured && <Row icon="directions" title={t('Doʻkon')} caption={storefront.store.address||storefront.store.name} onClick={() => setStoreOpen(true)} />}
         <Row icon="lock" title={t('Maxfiylik')} caption={t('Maxfiylik siyosati, statistika va hisob')} onClick={() => setPrivacyOpen(true)} />
@@ -572,7 +578,7 @@ function App() {
     </Sheet>}
     {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
-    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} />}
+    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} area={storefront?.maps?.deliveryAreaKm && storefront.store.lat!=null && storefront.store.lng!=null ? { center: { lat: storefront.store.lat, lng: storefront.store.lng }, km: storefront.maps.deliveryAreaKm } : null} />}
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}
     {authSheet && <AuthSheet api={api} config={authConfig} initialMode={authSheet} onDone={signIn} onClose={() => setAuthSheet(null)} />}
     {linkPhone && <LinkPhoneSheet api={api} config={authConfig} onClose={() => setLinkPhone(false)} onDone={who => { setCustomer(who); setLinkPhone(false); setToast({message:t('Telefon tasdiqlandi')}); }} />}
@@ -597,6 +603,7 @@ function App() {
       <h3 className="t-h2">{t('Koʻrinish')}</h3>
       <div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div>
     </div></Sheet>}
+    {offlineMapsOpen && <Sheet title={t('Oflayn xarita')} onClose={() => setOfflineMapsOpen(false)}><OfflineMapsPanel /></Sheet>}
     {noticeOpen && <Sheet title={t('Bildirishnomalar')} onClose={() => setNoticeOpen(false)}><div className="form-stack">
       <p className="t-caption">{t('Shu telefonda koʻrilgan buyurtma holatlari. Bu push xizmati tarixi emas.')}</p>
       {notices.length ? <NoticeList notices={notices} onOpen={id => { setNoticeOpen(false); go('orders'); setOrderOpen(id); }} /> : <EmptyState icon="bell" title={t('Hali bildirishnoma yoʻq')} text={t('Mavjud yangiliklar shu yerda koʻrinadi.')} />}

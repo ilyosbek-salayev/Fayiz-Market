@@ -8,7 +8,8 @@ import { Modal } from './components';
 import { money } from '@fayz/shared';
 import { BrandMark, Icon } from '../../../packages/ui/src/Icon';
 import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
-import { MapView, directionsLink, formatCoords, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
+import { MapView, directionsLink, formatCoords, useMapsConfig, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
+import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { keepScreenOn, openExternal } from '../../../packages/ui/src/native';
 import { agoText, deliveryNames } from '../../../packages/ui/src/stages';
 import { pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
@@ -39,6 +40,7 @@ const stepCards: Record<string, [string, string, IconName]> = {
 };
 
 export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; syncVersion?: number; latestNotice?: number }) {
+  const mapsCfg = useMapsConfig();
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
   const [banner, setBanner] = useState(''); const [bellOpen, setBellOpen] = useState(false);
@@ -67,6 +69,7 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
     {tab === 'profile' ? <div className="courier-list">
       <div className="panel"><div className="courier-me"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><strong>{me.name || 'Kuryer'}</strong><span className="t-caption">{me.email}</span></div></div></div>
       {securityPanel}
+      {mapsCfg.engine === 'fayz' && mapsCfg.offline && <div className="panel courier-offline-maps"><h3 className="t-h2">Oflayn xarita</h3><OfflineMapsPanel /></div>}
       <PasswordPanel request={request} />
       {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={onLogout}><Icon name="logout" size={18} />Hisobdan chiqish</button>
     </div> : <div className="courier-list">

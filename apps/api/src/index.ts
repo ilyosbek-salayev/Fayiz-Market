@@ -16,6 +16,7 @@ import { registerWebPush } from './webpush';
 import { registerAnalytics } from './analytics';
 import { registerLegal } from './legal';
 import { registerReleases } from './releases';
+import { registerMaps } from './maps';
 import { clearMicroCache, microCache } from './microcache';
 import { ctxOf } from './http';
 import { registerErrorHandler } from './errors';
@@ -78,5 +79,6 @@ registerAnalytics(app);
 registerLegal(app);
 registerReleases(app);
 registerPayments(app);
+registerMaps(app);
 
 export default app;

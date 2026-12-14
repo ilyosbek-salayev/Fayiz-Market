@@ -22,4 +22,5 @@ exec npx wrangler dev --local --ip 127.0.0.1 --port "$PORT" --inspector-port 0 -
   --var ENVIRONMENT:${QA_ENVIRONMENT:-development} --var OTP_DEV_ECHO:${QA_OTP_ECHO:-1} --var BOOTSTRAP_SECRET:${QA_BOOTSTRAP:-qa-bootstrap} \
   --var TELEGRAM_BOT_TOKEN:123456789:AAH-local-qa-token \
   --var INTEGRATIONS_MASTER_KEY:${QA_MASTER_KEY:-$(openssl rand -base64 32)} \
-  --var PUBLIC_BASE_URL:http://127.0.0.1:$PORT --var APP_ORIGIN:http://127.0.0.1:$PORT
+  --var PUBLIC_BASE_URL:http://127.0.0.1:$PORT --var APP_ORIGIN:http://127.0.0.1:$PORT \
+  --var FEATURE_PREVIEW:${QA_FEATURE_PREVIEW:-map_engine,map_offline,map_search}

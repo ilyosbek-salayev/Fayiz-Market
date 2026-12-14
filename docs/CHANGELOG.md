@@ -3,6 +3,15 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-14 (evening) — V2.0 Phase 05: Fayz Map Engine V1 (built, staging-tested; dark in production)
+
+- Own map: OSM → Planetiler `fayz-v1` → PMTiles in R2 `maps/v1/` → Worker `/maps/v1` (tiles, Range/206, ETag, checksums);
+  own light/dark styles, Noto Sans glyphs, sprite from app icons; own PMTiles v3 reader. Region: Xorazm (OSM 2026-12-13).
+- Apps: `MapView` engine `fayz` (no third-party fallback), on-device address search and reverse lookup with precision
+  labels, offline regional packages (IndexedDB, resumable, SHA-256), delivery-area foundation (owner radius, server check).
+- Flags `map_engine`, `map_offline`, `map_search` not ready in production; `FEATURE_PREVIEW` for staging/QA only.
+- Phase 04.1 closed: report count corrected (12 + 5), remaining requirements in the backlog.
+
 ## 2026-12-14 (later) — V2.0 Phase 04.1: Admin daily-work tools (local, not deployed)
 
 - Admin: dashboard «Bugungi savdo» and «Diqqat talab qiladi»; product search/filters (low/out of stock)/sort,

@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-14 (evening) — V2.0 Phase 05 Fayz Map Engine V1 (flags off in production)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 141/141 | vitest (+ PMTiles reader 7) |
+| API suites (10) + integration | 517/517 + 38/38 | scripts/v1/* (phase05 41), integration.mjs |
+| Phase 05 map UI (own tiles, search, GPS, area, offline download/cut/resume/offline render/corruption, courier, tracking, admin, 320–1280, uz/ru, light/dark, network = own origin only) | PASS 42/42 | `scripts/ui-qa/phase05-ui.mjs` |
+| All other UI suites + audit (176 screens) | all PASS; audit unchanged | ui-qa suites |
+| Staging (real R2) | manifest, tile 200/204, Range 206/416, traversal 404, sha256; PWA map 1.6 s, 0 external requests | curl + puppeteer through a local proxy |
+| NOT verified | — | real Android/iPhone, real GPS, Android APK with the new bundle (SDK missing), Electron offline |
+
 ## 2026-12-14 (later) — V2.0 Phase 04.1 admin completion (live: `fb707c2`, deployment b12f40c5, verify 16/16, CI success)
 
 | Check | Result | How |

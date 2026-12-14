@@ -10,7 +10,8 @@ Secrets are listed by **name only**; values live in Cloudflare secrets or encryp
 | Firebase Cloud Messaging (HTTP v1) | Android push when app closed | `push.ts`, secret `FCM_SERVICE_ACCOUNT` | server PASS, device NOT TESTED | free | no (OS requirement on Android) |
 | Web Push (Apple/Google/Mozilla push services) | Admin PWA push | `webpush.ts`, `WEB_PUSH_VAPID_JWK` | server ready, device NOT TESTED | free | no (browser standard) |
 | APNs | iOS native push | — | NOT IMPLEMENTED (BLOCKED: Apple Developer Program) | paid program | no |
-| OpenFreeMap tiles | interactive maps | `packages/ui/src/maps.tsx`, `tiles.openfreemap.org` | live | free, no key | yes — Phase 05 (self-hosted PMTiles in R2) |
+| OpenFreeMap tiles | interactive maps (legacy engine) | `packages/ui/src/maps.tsx`, `tiles.openfreemap.org` | live while `map_engine` is off | free, no key | Phase 05: replaced by Fayz Map Engine V1 (own PMTiles in R2, `/maps/v1`); stays the default until the flag is activated — [FAYZ_MAP_ARCHITECTURE.md](FAYZ_MAP_ARCHITECTURE.md) |
+| Geofabrik OSM extract | map data build (not runtime) | `scripts/maps/build-region.sh` | build time | free (ODbL) | — |
 | OpenRouteService / Google Routes | courier route line | `routing.ts`, `ORS_API_KEY` / `GOOGLE_ROUTES_KEY` | not configured | free tier / paid | yes — Phase 06 |
 | Eskiz.uz SMS | phone OTP | `otp.ts`, `ESKIZ_*` | not configured | paid per SMS | no (legally required SMS gateway) |
 | Resend | email OTP | `email.ts`, `RESEND_API_KEY` | not configured | free tier | optional |
@@ -28,6 +29,7 @@ Secrets are listed by **name only**; values live in Cloudflare secrets or encryp
 | zod | MIT | validation (`packages/shared`) |
 | react, react-dom 19 | MIT | both web apps |
 | maplibre-gl | BSD-3-Clause | maps; keep its licence notice in the bundle |
+| Fayz Map Engine data (OSM → PMTiles, search index), Noto Sans glyphs | ODbL 1.0, OFL 1.1 | see [MAP_DATA_LICENSES.md](MAP_DATA_LICENSES.md) |
 | OpenStreetMap data (via OpenFreeMap / OpenMapTiles) | ODbL 1.0 + OpenMapTiles attribution | the map must show "© OpenMapTiles © OpenStreetMap" (present in UI) |
 | openrouteservice | data © OSM, attribution required | attribution string in `routing.ts` |
 | Electron / electron-builder | MIT | desktop |

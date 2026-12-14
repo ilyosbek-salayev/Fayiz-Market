@@ -1,0 +1,306 @@
+# Fayz Map Engine V1 — vector tile schema "fayz-v1" for Planetiler (generate-custom).
+# Source: OpenStreetMap only (no ocean polygons / Natural Earth needed for a landlocked region).
+# Layers and attributes are documented in docs/v2/MAP_DATA_PIPELINE.md; the styles in packages/ui/src/map-style.ts
+# read exactly these names. Data © OpenStreetMap contributors, ODbL 1.0.
+schema_name: Fayz Map fayz-v1
+schema_description: Fayz Market regional basemap (roads, buildings, house numbers, places, POI, water, land use)
+attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>'
+args:
+  osm_path:
+    description: Regional OSM extract (.osm.pbf)
+    default: data/region.osm.pbf
+sources:
+  osm:
+    type: osm
+    local_path: '${ args.osm_path }'
+
+layers:
+  - id: water
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 6
+        min_size: 2
+        include_when:
+          natural: water
+          waterway: riverbank
+          landuse: [reservoir, basin]
+        attributes:
+          - key: name
+          - key: name_uz
+            tag_value: 'name:uz'
+  - id: waterway
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 8
+        include_when:
+          waterway: [river, canal]
+        attributes:
+          - key: class
+            tag_value: waterway
+          - key: name
+          - key: name_uz
+            tag_value: 'name:uz'
+      - source: osm
+        geometry: line
+        min_zoom: 12
+        include_when:
+          waterway: [stream, ditch, drain]
+        attributes:
+          - key: class
+            tag_value: waterway
+  - id: landuse
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 9
+        min_size: 4
+        include_when:
+          leisure: [park, garden, playground, pitch, stadium]
+          landuse: [grass, forest, orchard, vineyard, meadow, cemetery, farmland, residential, commercial, retail, industrial]
+          natural: [wood, scrub, sand, wetland, grassland]
+          amenity: [school, university, college, hospital]
+        attributes:
+          - key: class
+            value: park
+            include_when:
+              leisure: [park, garden, playground]
+              landuse: [grass, meadow]
+              natural: grassland
+          - key: class
+            value: wood
+            include_when:
+              landuse: [forest, orchard, vineyard]
+              natural: [wood, scrub, wetland]
+          - key: class
+            value: sport
+            include_when:
+              leisure: [pitch, stadium]
+          - key: class
+            value: farmland
+            include_when:
+              landuse: farmland
+          - key: class
+            value: sand
+            include_when:
+              natural: sand
+          - key: class
+            value: cemetery
+            include_when:
+              landuse: cemetery
+          - key: class
+            value: residential
+            include_when:
+              landuse: residential
+          - key: class
+            value: commercial
+            include_when:
+              landuse: [commercial, retail, industrial]
+          - key: class
+            value: institution
+            include_when:
+              amenity: [school, university, college, hospital]
+  - id: building
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 13
+        include_when:
+          building: __any__
+        exclude_when:
+          building: 'no'
+  - id: road
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 5
+        include_when:
+          highway: [motorway, trunk, motorway_link, trunk_link]
+        attributes: &roadattrs
+          - key: class
+            tag_value: highway
+          - key: name
+          - key: name_uz
+            tag_value: 'name:uz'
+          - key: name_ru
+            tag_value: 'name:ru'
+          - key: ref
+          - key: bridge
+          - key: oneway
+      - source: osm
+        geometry: line
+        min_zoom: 7
+        include_when:
+          highway: [primary, primary_link]
+        attributes: *roadattrs
+      - source: osm
+        geometry: line
+        min_zoom: 9
+        include_when:
+          highway: [secondary, secondary_link]
+        attributes: *roadattrs
+      - source: osm
+        geometry: line
+        min_zoom: 10
+        include_when:
+          highway: [tertiary, tertiary_link]
+        attributes: *roadattrs
+      - source: osm
+        geometry: line
+        min_zoom: 12
+        include_when:
+          highway: [residential, unclassified, living_street, road]
+        attributes: *roadattrs
+      - source: osm
+        geometry: line
+        min_zoom: 13
+        include_when:
+          highway: [service, track, pedestrian]
+        attributes: *roadattrs
+      - source: osm
+        geometry: line
+        min_zoom: 14
+        include_when:
+          highway: [footway, path, cycleway, steps]
+        attributes: *roadattrs
+  - id: rail
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 9
+        include_when:
+          railway: [rail, light_rail, tram]
+        attributes:
+          - key: class
+            tag_value: railway
+  - id: boundary
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 4
+        include_when:
+          boundary: administrative
+          admin_level: ['2', '4']
+        attributes:
+          - key: admin_level
+      - source: osm
+        geometry: polygon
+        min_zoom: 8
+        include_when:
+          boundary: administrative
+          admin_level: ['6']
+        attributes:
+          - key: admin_level
+  - id: place
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 4
+        include_when:
+          place: city
+        attributes: &placeattrs
+          - key: class
+            tag_value: place
+          - key: name
+          - key: name_uz
+            tag_value: 'name:uz'
+          - key: name_ru
+            tag_value: 'name:ru'
+          - key: name_en
+            tag_value: 'name:en'
+      - source: osm
+        geometry: point
+        min_zoom: 7
+        include_when:
+          place: town
+        attributes: *placeattrs
+      - source: osm
+        geometry: point
+        min_zoom: 10
+        include_when:
+          place: [village, suburb]
+        attributes: *placeattrs
+      - source: osm
+        geometry: point
+        min_zoom: 12
+        include_when:
+          place: [hamlet, neighbourhood, quarter, locality, isolated_dwelling]
+        attributes: *placeattrs
+  - id: poi
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 14
+        include_when:
+          amenity: __any__
+          shop: __any__
+          tourism: __any__
+          healthcare: __any__
+          office: __any__
+          leisure: [park, stadium, sports_centre, fitness_centre]
+          historic: __any__
+        exclude_when:
+          name: ''
+        attributes: &poiattrs
+          - key: class
+            tag_value: amenity
+            include_when:
+              amenity: __any__
+          - key: class
+            value: shop
+            include_when:
+              shop: __any__
+          - key: class
+            tag_value: tourism
+            include_when:
+              tourism: __any__
+          - key: class
+            value: health
+            include_when:
+              healthcare: __any__
+          - key: class
+            value: office
+            include_when:
+              office: __any__
+          - key: class
+            value: historic
+            include_when:
+              historic: __any__
+          - key: class
+            tag_value: leisure
+            include_when:
+              leisure: __any__
+          - key: name
+          - key: name_uz
+            tag_value: 'name:uz'
+          - key: name_ru
+            tag_value: 'name:ru'
+      - source: osm
+        geometry: polygon_point_on_surface
+        min_zoom: 14
+        include_when:
+          amenity: __any__
+          shop: __any__
+          tourism: __any__
+          healthcare: __any__
+          historic: __any__
+        exclude_when:
+          name: ''
+        attributes: *poiattrs
+  - id: housenumber
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 14
+        include_when:
+          'addr:housenumber': __any__
+        attributes: &hnattrs
+          - key: housenumber
+            tag_value: 'addr:housenumber'
+      - source: osm
+        geometry: polygon_point_on_surface
+        min_zoom: 14
+        include_when:
+          'addr:housenumber': __any__
+        attributes: *hnattrs

@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { randomToken } from './password';
 import { checkoutSchema, money, variantLabel, type ProductOption } from '@fayz/shared';
-import { clientIp, coordinates, fail, idFrom, orderEvent, parse, settingsMap, sha256, storeLocation, type Env } from './lib';
+import { clientIp, coordinates, distanceKm, fail, idFrom, orderEvent, parse, settingsMap, sha256, storeLocation, type Env } from './lib';
 import { authorizedOrder, customerOrderView } from './delivery';
 import { notify } from './push';
 import { PAYMENT_METHODS, checkoutOptions, deliveryFeeFor } from './payments';
@@ -48,6 +48,11 @@ export function registerOrders(app: Hono<Env>) {
     const pickup = input.fulfillment === 'pickup';
     const address = pickup ? `Doʻkondan olib ketish: ${store.address}`.slice(0, 500) : input.address;
     const location = pickup ? undefined : input.location;
+    // V2.0 Phase 05 delivery-area foundation: only when the owner set a radius and the customer confirmed a map point.
+    // A typed address without a point is still accepted (the operator checks it), exactly as before.
+    const areaKm = Number(s.delivery_area_km);
+    if (location && Number.isFinite(areaKm) && areaKm > 0 && store.lat != null && store.lng != null && distanceKm({ lat: store.lat, lng: store.lng }, location) > areaKm)
+      fail(409, 'OUT_OF_DELIVERY_AREA', `Bu manzil yetkazib berish hududidan tashqarida (doʻkondan ${areaKm} km radius). Doʻkondan olib ketishni tanlang yoki doʻkon bilan bogʻlaning.`);
     const customer = c.get('customer');
     // One line per product + variant. Prices, stock and the variant↔product pairing come from D1 only.
     const merged = new Map<string, { productId: number; variantId: number | null; quantity: number }>();

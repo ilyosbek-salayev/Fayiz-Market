@@ -31,6 +31,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `abuse.ts` | order rate limits without D1 writes: in-isolate window + Workers Rate Limiting bindings `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` | — |
 | `admin-auth.ts` | staff login/bootstrap, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
 | `admin-catalog.ts` | products, categories, stock, image upload; Phase 04.1 list `q`/`filter`/`sort`, bulk show/hide/featured, quick price (`LOW_STOCK = 5`) | `/admin/products*` (incl. `/admin/products/bulk`, `/admin/products/:id/price`), `/admin/categories*`, `/admin/images` |
+| `maps.ts` (Phase 05) | Fayz Map Engine delivery from R2 `maps/v1/` (manifest, tiles via `packages/shared/src/pmtiles.ts`, files with Range), `/storefront.maps` | `/maps/v1/*` (flag `map_engine`) |
 | `admin-orders.ts` | orders (Phase 04.1: `q`, `sort=oldest`), status, delivery fee, manual payments, reports (`today`, `inventory.low/out`), shop settings | `/admin/orders*`, `/admin/reports/summary`, `/admin/settings` |
 | `features.ts` | feature flag registry (`FEATURES`), `requireFeature()`, unfinished modules cannot be enabled | `/admin/features`, `/admin/features/:key` |
 | `totp.ts` | 2FA/recovery-code library (not wired; Phase 13) | — |
@@ -133,6 +134,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Customer-only APK build | `FAYZ_APPS=customer npm run build:apks` |
 | Phase 04 admin/courier/customer UI (roles, hints, courier states, tracking states) | `node scripts/build-pwa.mjs && node scripts/ui-qa/phase04-ui.mjs` (`PHASE04_FAST=1` skips the 2-min stale-signal wait) |
 | Phase 04.1 admin tools (search, filters, bulk + undo, quick price, duplicate, CSV, shortcuts, notification history, workspace) | `node scripts/v1/phase041-verify.mjs` (API) · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase041-ui.mjs` · `npx vitest run apps/admin/src/csv.test.ts` |
+| Phase 05 Fayz Map Engine (flags, /maps/v1, PMTiles reader, delivery area) | `npx vitest run packages/shared/src/pmtiles.test.ts` · `node scripts/maps/publish.mjs --dry-run && node scripts/v1/phase05-verify.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase05-ui.mjs` |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |
