@@ -3,6 +3,19 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-14 (night) — V2.0 Phase 06 Fayz Navigation Engine V1 (flags off in production)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 198/198 | vitest (navigation 56) |
+| API suites (11) + integration | 579/579 + 38/38 | scripts/v1/* (phase06 62), integration.mjs |
+| Regional routes on the Khorezm graph | 113/116 ROUTE_READY (3 expected statuses), 0 legality violations, p50 2.4 ms / p95 22.9 ms | `scripts/maps/validate-routes.mjs` |
+| Independent reference (GraphHopper 11.1, localhost) | 83/86 within ±25 %, differences explained | `--gh` |
+| Navigation UI (courier nav, offline route, deviation, reports, customer ETA, admin panel, flags off, own origin only) | PASS 31/31 (EMULATION) | `scripts/ui-qa/phase06-ui.mjs` |
+| All other UI suites | all PASS | ui-qa suites |
+| Workers Builds preview check | cause found (Previews Base `npx wrangler preview`, needs `previews` block); dashboard not changed | dashboard read-only, build 318b2302 log |
+| NOT verified | — | real devices/GPS/field routes, Android APK (SDK), device voices, battery |
+
 ## 2026-12-14 (evening) — V2.0 Phase 05 Fayz Map Engine V1 (flags off in production)
 
 | Check | Result | How |

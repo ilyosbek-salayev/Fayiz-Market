@@ -55,7 +55,7 @@ protomaps/basemaps-assets (OFL-1.1, `OFL.txt` copied alongside).
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `khorezm.pmtiles` (10 252 addressed tiles, 6 579 unique) | 10 891 197 | `b0bf7a9c481226591204a63fd92e51fc402c74eb559bec30bc042621acda1788` |
-| `khorezm.search.json` (533 places, 6 123 streets, 73 049 houses, 5 265 POI; 0.77 MB gzip) | 2 868 715 | `579d54926fb62c39659ca2bf77920af0438b24025fb7d1029fe1a24274f71ff3` |
+| `khorezm.search.json` (533 places, 3 952 streets, 36 642 houses, 4 202 POI; 0.49 MB gzip) — Phase 06 rebuild, de-duplicated by OSM identity (the Phase 05 file `579d5492…` counted closed ways twice: 6 123 / 73 049 / 5 265) | 1 722 856 | `526ffc28bad87113d89a2955c0fe1d7fb51ca48e5ddb376fcd474d27b69bc474` |
 | Full `maps/v1` set (30 files: + fonts 1.7 MB, sprite 17 KB, styles, manifest, LICENSE) | 15.56 MB | per file in `manifest.json` |
 | Offline package (archive + index + fonts + sprite) | 15 514 030 | — |
 

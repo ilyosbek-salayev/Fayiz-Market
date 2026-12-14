@@ -25,6 +25,7 @@ import { deliveryNames } from '../../../packages/ui/src/stages';
 import { HintButton } from '../../../packages/ui/src/hint';
 import { configureMaps, type MapsConfig } from '../../../packages/ui/src/maps';
 import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
+import { NavigationAdminPanel } from './navigation-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
 import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
@@ -476,6 +477,7 @@ function App() {
               <div><Icon name="pin" size={18} /><span>{mapsInfo?.deliveryAreaKm ? `Yetkazish hududi: doʻkondan ${mapsInfo.deliveryAreaKm} km` : 'Yetkazish hududi cheklanmagan'}</span></div></div>
             <OfflineMapsPanel compact />
           </Panel>
+          {mapsInfo?.engine === 'fayz' && <><div id="set-nav" className="anchor" /><Panel title="Navigatsiya" subtitle="Qurilmada marshrut, kuryer transporti, yopiq yoʻllar"><NavigationAdminPanel request={request} mapsKey={mapsKey || undefined} /></Panel></>}
           <div id="set-pay" className="anchor" /><PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
           <form className="settings-form" onSubmit={e => { e.preventDefault(); execute(() => request('/admin/settings', { method: 'PUT', body: JSON.stringify({ contact_phone: settings.contact_phone, delivery_info: settings.delivery_info }) })); }}>
             <Panel title="Doʻkon bilan aloqa" subtitle="Mijoz ilovasining Profil, Savat va doʻkon xaritasida koʻrinadi">

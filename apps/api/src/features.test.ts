@@ -15,6 +15,18 @@ describe('feature flag engine', () => {
     }
     expect(Object.values(featureState({})).filter(Boolean)).toEqual([true]); // only analytics
   });
+  it('navigation flags respect their dependencies (preview environments only) and stay off in production', () => {
+    const preview = { FEATURE_PREVIEW: 'map_engine,map_offline,navigation,navigation_offline,navigation_eta,route_sync,road_closures,navigation_matching' };
+    const on = (keys: string[]) => Object.fromEntries(keys.map(k => [`feature_${k}`, '1']));
+    expect(isFeatureEnabled(on(['navigation']), 'navigation', preview)).toBe(false); // map_engine off
+    expect(isFeatureEnabled(on(['map_engine', 'navigation']), 'navigation', preview)).toBe(true);
+    expect(isFeatureEnabled(on(['map_engine', 'navigation', 'route_sync']), 'route_sync', preview)).toBe(false); // needs navigation_eta
+    expect(isFeatureEnabled(on(['map_engine', 'navigation', 'navigation_eta', 'route_sync']), 'route_sync', preview)).toBe(true);
+    expect(isFeatureEnabled(on(['map_engine', 'navigation_offline', 'map_offline']), 'navigation_offline', preview)).toBe(false); // navigation off
+    // Production (no preview list): every navigation flag is off whatever the stored rows say.
+    const all = on(['map_engine', 'map_offline', 'navigation', 'navigation_offline', 'navigation_eta', 'route_sync', 'road_closures', 'navigation_matching']);
+    for (const k of ['navigation', 'navigation_offline', 'navigation_matching', 'navigation_eta', 'road_closures', 'route_sync'] as const) expect(isFeatureEnabled(all, k)).toBe(false);
+  });
   it('does not change the /storefront.features shape', () => {
     expect(featureFlags({ feature_analytics: '0', store_name: 'x' })).toEqual({ analytics: false });
     expect(featureFlags({})).toEqual({});

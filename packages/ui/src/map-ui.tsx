@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { t } from './i18n';
 import { formatDateTime } from './format';
 import { loadManifest, mapsBaseUrl, regionFor, resetOfflineMaps, useMapsConfig, type LatLng } from './maps';
-import { downloadPackage, meteredConnection, packageState, removePackage, storageEstimate, verifyPackage, type PackageState, type RegionInfo } from './map-offline';
+import { downloadPackage, meteredConnection, packageFiles, packageState, removePackage, storageEstimate, verifyPackage, type PackageState, type RegionInfo } from './map-offline';
 import { searchAddress, type Precision, type SearchResult } from './map-search';
 
 export const precisionLabel = (p?: Precision) => p === 'house' ? t('Aniq uy (xarita maʼlumoti)') : p === 'street' ? t('Koʻcha — uy raqamini tekshiring') : p === 'locality' ? t('Faqat aholi punkti — aniq joyni belgilang') : p === 'poi' ? t('Joy nomi') : t('Qoʻlda belgilangan nuqta');
@@ -56,13 +56,16 @@ export function OfflineMapsPanel({ compact = false }: { compact?: boolean }) {
   };
   useEffect(() => { if (maps.engine === 'fayz' && maps.offline) void refresh(); return () => aborts.current.forEach(a => a.abort()); }, [maps.engine, maps.offline, maps.base]);
   if (!(maps.engine === 'fayz' && maps.offline)) return null;
+  // Offline routing (navigation_offline): the road graph joins the package; a map-only package then shows «Davom ettirish».
+  const withGraph = !!maps.navigation?.offline;
+  const sizeOf = (r: RegionInfo) => packageFiles(r, withGraph).reduce((s, f) => s + f.bytes, 0);
   const patch = (id: string, p: Partial<Row>) => setRows(rs => rs?.map(r => r.region.id === id ? { ...r, ...p } : r) ?? rs);
   const start = async (region: RegionInfo) => {
     setAsk(null);
     const ctrl = new AbortController(); aborts.current.set(region.id, ctrl);
     patch(region.id, { progress: 0, error: '' });
     try {
-      const st = await downloadPackage(mapsBaseUrl()!, region, p => patch(region.id, { progress: p.done / p.total }), ctrl.signal);
+      const st = await downloadPackage(mapsBaseUrl()!, region, p => patch(region.id, { progress: p.done / p.total }), ctrl.signal, withGraph);
       resetOfflineMaps(); patch(region.id, { state: st, progress: null }); setStorage(await storageEstimate());
     } catch (e) {
       const aborted = (e as Error).name === 'AbortError';
@@ -75,9 +78,10 @@ export function OfflineMapsPanel({ compact = false }: { compact?: boolean }) {
     {error && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}<div className="banner-actions"><button type="button" className="btn btn-sm btn-secondary" onClick={() => void refresh()}><Icon name="refresh" size={16} />{t('Qayta urinish')}</button></div></div></div>}
     {rows === null && !error && <p className="t-caption" role="status"><span className="spinner" /> {t('Yuklanmoqda…')}</p>}
     {rows?.map(({ region, state, progress, error: rowError }) => {
-      const ready = state?.status === 'ready' && state.version === region.version, outdated = state?.status === 'ready' && state.version !== region.version, partial = state?.status === 'partial';
+      const missingGraph = withGraph && !!region.graph && state?.status === 'ready' && state.version === region.version && !state.files[region.graph.path];
+      const ready = state?.status === 'ready' && state.version === region.version && !missingGraph, outdated = state?.status === 'ready' && state.version !== region.version, partial = state?.status === 'partial' || missingGraph;
       return <div key={region.id} className="offline-region">
-        <div className="offline-head"><span className="row-chip" aria-hidden="true"><Icon name="map" size={20} /></span><div><strong>{region.name.uz}</strong><span className="t-caption">{t('{0} · OSM {1}', sizeMb(region.offline.totalBytes), region.version)}</span></div>
+        <div className="offline-head"><span className="row-chip" aria-hidden="true"><Icon name="map" size={20} /></span><div><strong>{region.name.uz}</strong><span className="t-caption">{t('{0} · OSM {1}', sizeMb(sizeOf(region)), region.version)}</span></div>
           <span className={`badge plain ${ready ? 'badge-ok' : outdated ? 'badge-new' : ''}`}>{ready ? t('Yuklangan') : outdated ? t('Yangilanish bor') : partial ? t('Toʻliq emas') : t('Yuklanmagan')}</span></div>
         {progress !== null && <div className="offline-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={t('Yuklanmoqda')}><span style={{ width: `${Math.round(progress * 100)}%` }} /><b className="num">{Math.round(progress * 100)}%</b></div>}
         {rowError && <p className="t-caption danger-text" role="alert">{rowError}</p>}
@@ -85,12 +89,12 @@ export function OfflineMapsPanel({ compact = false }: { compact?: boolean }) {
         <div className="offline-acts">
           {progress !== null ? <button type="button" className="btn btn-secondary" onClick={() => aborts.current.get(region.id)?.abort()}>{t('Toʻxtatish')}</button>
             : ready ? <><button type="button" className="btn btn-quiet" onClick={async () => { const ok = await verifyPackage(region.id); resetOfflineMaps(); await refresh(); if (!ok) patch(region.id, { error: t('Paket shikastlangan — qayta yuklang.') }); }}>{t('Tekshirish')}</button><button type="button" className="btn btn-quiet danger-text" onClick={async () => { await removePackage(region.id); resetOfflineMaps(); await refresh(); }}>{t('Oʻchirish')}</button></>
-            : <button type="button" className="btn btn-primary" onClick={() => begin(region)}><Icon name="download" size={18} />{outdated ? t('Yangilash') : partial ? t('Davom ettirish') : t('Yuklab olish · {0}', sizeMb(region.offline.totalBytes))}</button>}
+            : <button type="button" className="btn btn-primary" onClick={() => begin(region)}><Icon name="download" size={18} />{outdated ? t('Yangilash') : partial ? t('Davom ettirish') : t('Yuklab olish · {0}', sizeMb(sizeOf(region)))}</button>}
           {(outdated || partial) && progress === null && <button type="button" className="btn btn-quiet danger-text" onClick={async () => { await removePackage(region.id); resetOfflineMaps(); await refresh(); }}>{t('Oʻchirish')}</button>}
         </div>
       </div>;
     })}
-    {ask && <div className="banner banner-warning" role="alertdialog" aria-label={t('Mobil internet')}><Icon name="alert" size={20} /><div>{t('Mobil internet yoki trafikni tejash rejimi. {0} yuklab olinsinmi?', sizeMb(ask.offline.totalBytes))}<div className="banner-actions"><button type="button" className="btn btn-sm btn-primary" onClick={() => void start(ask)}>{t('Ha, yuklab olish')}</button><button type="button" className="btn btn-sm btn-secondary" onClick={() => setAsk(null)}>{t('Wi-Fi da yuklayman')}</button></div></div></div>}
+    {ask && <div className="banner banner-warning" role="alertdialog" aria-label={t('Mobil internet')}><Icon name="alert" size={20} /><div>{t('Mobil internet yoki trafikni tejash rejimi. {0} yuklab olinsinmi?', sizeMb(sizeOf(ask)))}<div className="banner-actions"><button type="button" className="btn btn-sm btn-primary" onClick={() => void start(ask)}>{t('Ha, yuklab olish')}</button><button type="button" className="btn btn-sm btn-secondary" onClick={() => setAsk(null)}>{t('Wi-Fi da yuklayman')}</button></div></div></div>}
     {storage && storage.quota > 0 && <p className="t-caption num">{t('Qurilma xotirasi (ilova uchun): {0} / {1}', sizeMb(storage.usage), sizeMb(storage.quota))}</p>}
     <p className="t-caption">{t('Xarita maʼlumoti © OpenStreetMap hissadorlari (ODbL).')}</p>
   </section>;

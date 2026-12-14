@@ -27,12 +27,16 @@ export const DEFAULT_CENTER: LatLng = { lat: 41.3111, lng: 69.2797 };
 export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
 // ---------- Fayz Map Engine configuration (from /storefront.maps) ----------
-export type MapsConfig = { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null };
-let mapsConfig: MapsConfig & { origin: string } = { engine: 'legacy', base: null, offline: false, search: false, deliveryAreaKm: null, origin: '' };
+export type NavigationConfig = { enabled: boolean; offline: boolean; matching: boolean; eta: boolean; closures: boolean; routeSync: boolean };
+export const NAV_OFF: NavigationConfig = { enabled: false, offline: false, matching: false, eta: false, closures: false, routeSync: false };
+export type MapsConfig = { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null; navigation?: NavigationConfig };
+let mapsConfig: MapsConfig & { origin: string; navigation: NavigationConfig } = { engine: 'legacy', base: null, offline: false, search: false, deliveryAreaKm: null, navigation: NAV_OFF, origin: '' };
 const mapListeners = new Set<() => void>();
 /** Called by the apps once /storefront arrives. `origin` is the API origin (the apps may run from a file/asset URL). */
 export function configureMaps(origin: string, config?: Partial<MapsConfig> | null) {
+  // Older API builds send no `navigation`: navigation stays off (never assumed on). It also needs the Fayz engine.
   const next = { ...mapsConfig, engine: 'legacy' as const, base: null, offline: false, search: false, deliveryAreaKm: null, ...(config || {}), origin };
+  next.navigation = next.engine === 'fayz' && config?.navigation?.enabled ? { ...NAV_OFF, ...config.navigation } : NAV_OFF;
   if (JSON.stringify(next) === JSON.stringify(mapsConfig)) return;
   mapsConfig = next; manifestPromise = null; mapListeners.forEach(l => l());
 }

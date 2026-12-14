@@ -8,6 +8,7 @@ import { ACTIVE, FINISHED, REASSIGNABLE, TRACKABLE, courierTransitions, nextDeli
 import { notify, pushCustomer } from './push';
 import { customerPaymentView } from './payments';
 import { computeRoute, routingProvider } from './routing';
+import { customerRouteView, deleteRoute, registerRouteSync } from './navigation';
 
 type OrderRow = { id: number; order_number: string; customer_name: string; phone: string; address: string; note: string; status: string; total: number; created_at: string; customer_id: number | null; delivery_lat: number | null; delivery_lng: number | null; delivery_details: string; delivery_fee_pending?: number; discount_total?: number; fulfillment?: 'delivery' | 'pickup'; payment_method?: 'cash' | 'card_terminal' | 'bank_transfer' | 'payme' | 'click'; payment_status?: string; paid_at?: string | null; payment_note?: string; delivery_fee?: number };
 type DeliveryRow = { order_id: number; courier_id: number; status: DeliveryStatus; version: number; assigned_at: string; accepted_at: string | null; picked_up_at: string | null; arrived_at: string | null; handed_over_at: string | null; confirmed_at: string | null; updated_at: string; decline_reason: string; courier_name: string; courier_phone: string };
@@ -78,7 +79,9 @@ export function registerDelivery(app: App) {
       const loc = await c.env.DB.prepare("SELECT lat,lng,accuracy,recorded_at,CAST(strftime('%s','now')-strftime('%s',recorded_at) AS INTEGER) AS age FROM delivery_locations WHERE order_id=?").bind(order.id).first<{ lat: number; lng: number; accuracy: number | null; recorded_at: string; age: number }>();
       if (loc) courier = { lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy, recordedAt: loc.recorded_at, ageSeconds: loc.age, live: loc.age <= LIVE_SECONDS };
     }
-    return c.json({ stage: stageOf(order.status, delivery?.status), destination: order.delivery_lat != null ? { lat: order.delivery_lat, lng: order.delivery_lng, details: order.delivery_details, address: order.address } : null, store: store.lat != null ? store : null, courier });
+    // `route` (V2.0 Phase 06, additive): the courier's synced route and ETA — null unless route_sync is on.
+    const route = await customerRouteView(c.env, order.id, delivery?.status);
+    return c.json({ route, stage: stageOf(order.status, delivery?.status), destination: order.delivery_lat != null ? { lat: order.delivery_lat, lng: order.delivery_lng, details: order.delivery_details, address: order.address } : null, store: store.lat != null ? store : null, courier });
   });
 
   app.post('/orders/:id/confirm-delivery', async c => {
@@ -90,6 +93,7 @@ export function registerDelivery(app: App) {
       c.env.DB.prepare("DELETE FROM delivery_locations WHERE order_id=? AND EXISTS(SELECT 1 FROM deliveries WHERE order_id=? AND status='confirmed')").bind(order.id, order.id),
     ]);
     if (!updated.meta.changes) fail(409, 'ALREADY_CONFIRMED', 'Buyurtma allaqachon tasdiqlangan');
+    await deleteRoute(c.env, order.id);
     await orderEvent(c.env.DB, order.id, 'customer', order.customer_id, 'delivery_confirmed');
     await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order.id, kind: 'delivery_confirmed', title: `${order.order_number} qabul qilindi`, body: 'Mijoz buyurtmani olganini tasdiqladi' });
     return c.json({ ok: true, stage: 'delivered' });
@@ -170,6 +174,7 @@ export function registerDelivery(app: App) {
       await c.env.DB.prepare("INSERT INTO deliveries(order_id,courier_id,status,assigned_by) VALUES(?,?,'assigned',?)").bind(id, courierId, admin.id).run();
     }
     await orderEvent(c.env.DB, id, 'admin', admin.id, current ? 'courier_reassigned' : 'courier_assigned', { courierId, previous: current?.courier_id ?? null });
+    if (current) await deleteRoute(c.env, id); // the previous courier's route is not shown for the new courier
     await audit(c.env.DB, admin.id, current ? 'courier.reassign' : 'courier.assign', `order:${id}`, { courierId });
     await notify(c.env, ctxOf(c), { audience: 'courier', recipientId: courierId, orderId: id, kind: 'assigned', title: `Yangi yetkazish: ${order!.order_number}`, body: `${money(order!.total)} — qabul qiling yoki rad eting` });
     return c.json({ ok: true });
@@ -187,6 +192,7 @@ export function registerDelivery(app: App) {
     ]);
     if (!res.meta.changes) fail(409, 'NOT_RESOLVABLE', 'Faqat topshirilgan yoki eʼtiroz bildirilgan yetkazish hal qilinadi');
     await orderEvent(c.env.DB, id, 'admin', admin.id, 'delivery_resolved', reason);
+    await deleteRoute(c.env, id);
     await audit(c.env.DB, admin.id, 'delivery.resolve', `order:${id}`, { reason });
     return c.json({ ok: true });
   });
@@ -247,6 +253,7 @@ export function registerDelivery(app: App) {
     return c.json({ distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, polyline: route.polyline, coordinates: route.coordinates, origin: from, source: route.provider === 'google' ? 'google_routes' : 'openrouteservice', attribution: route.attribution });
   });
 
+  registerRouteSync(app); // Phase 06: must precede the generic action route below
   app.post('/courier/deliveries/:id/:action', async c => {
     const me = c.get('admin'), id = idFrom(c.req.param('id')), action = c.req.param('action') as CourierAction;
     if (!courierTransitions[action]) fail(404, 'NOT_FOUND', 'Amal topilmadi');
@@ -266,6 +273,7 @@ export function registerDelivery(app: App) {
     const [res] = await c.env.DB.batch(statements);
     if (!res.meta.changes) fail(409, 'STALE', 'Holat boshqa joyda oʻzgardi. Yangilab, qayta urinib koʻring');
     await orderEvent(c.env.DB, id, 'courier', me.id, `courier_${action}`, input.reason || '');
+    if (action === 'decline' || action === 'handover') await deleteRoute(c.env, id); // the synced route ends with the delivery
     const ctx = ctxOf(c);
     const customerText: Partial<Record<CourierAction, [string, string]>> = {
       accept: ['Kuryer buyurtmangizni qabul qildi', 'Tez orada yoʻlga chiqadi'],

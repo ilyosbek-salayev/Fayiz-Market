@@ -7,9 +7,10 @@ import { NotificationSettings } from './notification-settings';
 import { Modal } from './components';
 import { money } from '@fayz/shared';
 import { BrandMark, Icon } from '../../../packages/ui/src/Icon';
-import { formatDateTime, friendlyError } from '../../../packages/ui/src/format';
+import { NETWORK_MESSAGE, formatDateTime, friendlyError } from '../../../packages/ui/src/format';
 import { MapView, directionsLink, formatCoords, useMapsConfig, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
 import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
+import { NavigationScreen } from '../../../packages/ui/src/navigation';
 import { keepScreenOn, openExternal } from '../../../packages/ui/src/native';
 import { agoText, deliveryNames } from '../../../packages/ui/src/stages';
 import { pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
@@ -71,7 +72,7 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
       {securityPanel}
       {mapsCfg.engine === 'fayz' && mapsCfg.offline && <div className="panel courier-offline-maps"><h3 className="t-h2">Oflayn xarita</h3><OfflineMapsPanel /></div>}
       <PasswordPanel request={request} />
-      {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={onLogout}><Icon name="logout" size={18} />Hisobdan chiqish</button>
+      {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={() => { clearCourierCache(); onLogout(); }}><Icon name="logout" size={18} />Hisobdan chiqish</button>
     </div> : <div className="courier-list">
       {!rows && [0, 1].map(i => <div key={i} className="m-card"><div className="skeleton" style={{ height: 72 }} /></div>)}
       {rows && !list.length && <EmptyState icon={tab === 'active' ? 'courier' : 'history'} title={tab === 'active' ? 'Hozir yetkazish yoʻq' : 'Tarix boʻsh'} text={tab === 'active' ? 'Administrator buyurtma tayinlaganda shu yerda va bildirishnomada koʻrinadi.' : 'Yakunlangan yetkazishlar shu yerda saqlanadi.'} />}
@@ -84,11 +85,24 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
   </div>;
 }
 
+/** Details opened during this app session, in memory only (never written to disk): if the network drops, the courier
+ *  can still see the destination and start offline navigation. Cleared when the app is closed or the user signs out. */
+const detailCache = new Map<number, Detail>();
+export const clearCourierCache = () => detailCache.clear();
 function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { id: number; request: Request; mapsKey?: string; tracker: Tracker; onBack: () => void; onChanged: () => Promise<void> }) {
   const [data, setData] = useState<Detail | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [declining, setDeclining] = useState(false); const [reason, setReason] = useState('');
   const [route, setRoute] = useState<{ text: string; ok: boolean } | null>(null);
-  const load = useCallback(async () => { try { setData(await request<Detail>(`/courier/deliveries/${id}`)); setError(''); } catch (e) { setError(friendlyError(e)); } }, [id]);
+  // Phase 06: in-app navigation (flag `navigation`). The courier's transport profile is set by staff.
+  const mapsCfg = useMapsConfig(), navOn = !!mapsCfg.navigation?.enabled;
+  const [navOpen, setNavOpen] = useState(false); const [profile, setProfile] = useState<'car' | 'moto' | 'bike' | 'foot'>('moto');
+  useEffect(() => { if (navOn) request<{ profile: 'car' | 'moto' | 'bike' | 'foot' }>('/courier/nav/config').then(r => setProfile(r.profile)).catch(() => undefined); }, [navOn]);
+  useBackClose(navOpen, () => setNavOpen(false));
+  const [cached, setCached] = useState(false);
+  const load = useCallback(async () => {
+    try { const d = await request<Detail>(`/courier/deliveries/${id}`); detailCache.set(id, d); setData(d); setCached(false); setError(''); }
+    catch (e) { const c = detailCache.get(id); if (c && (!navigator.onLine || (e as Error).message === NETWORK_MESSAGE)) { setData(c); setCached(true); setError(''); } else setError(friendlyError(e)); }
+  }, [id]);
   useEffect(() => { void load(); }, [load]);
   const act = async (action: string, extra: Record<string, string> = {}) => {
     if (!data) return; setBusy(true); setError('');
@@ -118,7 +132,11 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
   // delivery state. Without a map pin there is no route — the call button takes its place.
   const state = actions[d.status]?.[0];
   const stateBtn = (primary: boolean) => state && <button key={state[0]} className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-lg btn-block`} disabled={busy} onClick={() => act(state[0])}>{busy ? <span className="spinner" /> : <Icon name={state[2]} size={20} />}{state[1]}</button>;
-  const navBtn = target ? <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
+  if (navOpen && target) return <div className="courier-shell"><NavigationScreen request={request} orderId={id} destination={target} leg={beforePickup ? 'to_store' : 'to_customer'} profile={profile} mapsKey={mapsKey} onClose={() => setNavOpen(false)} /></div>;
+  // With the Fayz navigation flag on, the primary button opens in-app navigation; the external maps link stays as a
+  // fallback (always available, needs no key). The legacy routing API is never called in that mode.
+  const navBtn = target ? (navOn ? <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => setNavOpen(true)}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
+    : <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>)
     : !beforePickup && call ? <button key="call" className="btn btn-primary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Mijozga qoʻngʻiroq qilish</button> : null;
   const buttons = d.status === 'assigned' ? (declining ? [] : [<button key="decline" className="btn btn-secondary btn-lg btn-block" onClick={() => setDeclining(true)}>Rad etish</button>, stateBtn(true)])
     : d.status === 'arrived' ? [call && <button key="call2" className="btn btn-secondary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Qoʻngʻiroq</button>, stateBtn(true)]
@@ -127,6 +145,7 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
     <header className="courier-top glass"><HintButton hint="Orqaga" hintText="Yetkazmalar roʻyxatiga qaytish" className="icon-btn" onClick={onBack}><Icon name="back" /></HintButton><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli</span></div></header>
     <div className="page-head courier-head"><div className="topbar-title"><h1>Kuryer · <span className="num">{o.orderNumber}</span></h1><p>Yetkazma tafsiloti · {deliveryNames[d.status] || d.status}</p></div></div>
     {SHARE.includes(d.status) && <TrackerStrip tracker={tracker} />}
+    {cached && <div className="banner banner-warning" role="status"><Icon name="wifiOff" size={20} /><div>Internet yoʻq — oxirgi yuklangan maʼlumot koʻrsatilmoqda. Bosqich tugmalari aloqa tiklanganda ishlaydi.</div></div>}
     {error && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
     {markers.length > 0 && (o.location || beforePickup) ? <div className="map-card"><MapView apiKey={mapsKey} markers={markers} fit={markers.length > 1} className="tall" /></div>
       : ACTIVE.includes(d.status) && <div className="text-address-card"><span className="row-chip"><Icon name="pin" size={20} /></span><h3>Matnli manzil</h3><p>{o.address || 'Manzil kiritilmagan'}</p>{o.details && <p className="t-caption">{o.details}</p>}</div>}
@@ -137,7 +156,8 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
       {d.status === 'assigned' && declining && <div className="form-stack"><Field label="Rad etish sababi"><textarea className="input" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Masalan: mashina buzildi" /></Field><div className="form-actions"><button className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => act('decline', { reason: reason.trim() })}>Rad etish</button><button className="btn btn-quiet" onClick={() => setDeclining(false)}>Orqaga</button></div></div>}
     </div>}
     {target && d.status === 'assigned' && <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={18} />Doʻkonga navigatsiya</button></div>}
-    {target && !beforePickup && <div className="nav-row"><button className="btn btn-quiet" onClick={loadRoute}><Icon name="map" size={18} />Masofa va vaqt</button></div>}
+    {target && navOn && ['accepted', 'picked_up', 'on_the_way'].includes(d.status) && <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="directions" size={18} />Tashqi xarita ilovasida ochish</button></div>}
+    {target && !beforePickup && !navOn && <div className="nav-row"><button className="btn btn-quiet" onClick={loadRoute}><Icon name="map" size={18} />Masofa va vaqt</button></div>}
     {route && <p className={`t-caption route-line ${route.ok ? '' : 'bad'}`}>{route.text}</p>}
     <section className="panel courier-facts">
       {o.address && <div className="info-line"><Icon name="pin" size={18} /><div><strong>{o.address}</strong>{o.details && <span className="t-caption">{o.details}</span>}{o.location && <span className="t-caption num">{formatCoords(o.location)}</span>}</div></div>}

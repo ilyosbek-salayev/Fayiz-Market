@@ -3,6 +3,21 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-14 (night) — V2.0 Phase 06: Fayz Navigation Engine V1 (built, tested locally; dark in production)
+
+- Own routing engine on the device (`packages/shared/src/nav`): road graph from the raw OSM extract (`fayz-graph-1`,
+  Xorazm 107 k segments, 6.0 MB gzip, reproducible SHA-256), edge-based A* with turn costs, one-way/access/barriers,
+  via-node and via-way restrictions, closures, profiles car/moto/bike/foot, junction tie snapping, GPS course, walking
+  last leg, no snapping across canals/walls; GPS filter, map matching, dynamic ETA (bounded pace, intervals,
+  Asia/Tashkent, no traffic claims), deviation + recalculation, uz/ru maneuvers. No external routing API.
+- Apps: courier in-app navigation (Web Worker, offline graph, optional device voice, road issue report), customer ETA
+  and route from the courier's route (route sync), admin navigation panel (graph status, transport, closures, reports).
+- API (additive): `/courier/nav/*`, `/courier/deliveries/:id/route-sync`, `/admin/nav/*`, `tracking.route`,
+  `storefront.maps.navigation`, flag dependencies (`requires`). Small JSON in private R2 `nav/`; no D1 migration.
+- Flags `navigation`, `navigation_offline`, `navigation_matching`, `navigation_eta`, `road_closures`, `route_sync`
+  not ready in production; preview only in staging/local QA.
+- Map search index de-duplicated (Phase 05 counted closed ways twice: 73 049 → 36 642 address records).
+
 ## 2026-12-14 (evening) — V2.0 Phase 05: Fayz Map Engine V1 (built, staging-tested; dark in production)
 
 - Own map: OSM → Planetiler `fayz-v1` → PMTiles in R2 `maps/v1/` → Worker `/maps/v1` (tiles, Range/206, ETag, checksums);

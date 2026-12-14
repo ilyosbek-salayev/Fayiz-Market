@@ -164,7 +164,8 @@ try {
     await tab(page, 4); await pause(600);
     await clickText(page, 'Oflayn xarita', '.info-row, button'); await page.waitForSelector('.offline-region'); await pause(800);
     let t = await page.$eval('.offline-maps', e => e.innerText);
-    check(/Xorazm viloyati/.test(t) && /Yuklanmagan/.test(t) && /15 MB|14,8 MB|15,0 MB/.test(t), 'offline panel lists Khorezm with its size, not downloaded', t.slice(0, 200));
+    const expectMb = `${(region.offline.totalBytes / 1048576).toFixed(region.offline.totalBytes > 10 * 1048576 ? 0 : 1).replace('.', ',')} MB`; // exact size of the assembled package
+    check(/Xorazm viloyati/.test(t) && /Yuklanmagan/.test(t) && t.includes(expectMb), `offline panel lists Khorezm with its size (${expectMb}), not downloaded`, t.slice(0, 200));
     await shot(page, 'customer-390-light--oflayn-paket');
     // start, then cut the network after the first chunks
     const before = requests.filter(u => u.includes('khorezm.pmtiles')).length;

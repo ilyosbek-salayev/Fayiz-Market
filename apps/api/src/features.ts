@@ -12,14 +12,20 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { audit, fail, parse, putSettings, settingsMap, type Env, ownerOnly } from './lib';
 
-export type FeatureDef = { default: boolean; ready: boolean; phase: string; description: string };
+/** requires: modules that must be on for this one to work (it reads as off otherwise, and cannot be switched on). */
+export type FeatureDef = { default: boolean; ready: boolean; phase: string; description: string; requires?: readonly string[] };
 
 export const FEATURES = {
   analytics: { default: true, ready: true, phase: '1.2.4', description: 'Biznes analitika (ilovalardan anonim statistika)' },
   map_engine: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil xarita (Fayz Map Engine: oʻz plitkalar, shrift va uslub)' },
   map_offline: { default: false, ready: false, phase: 'V2 05', description: 'Hudud xaritasini qurilmaga yuklab olish (oflayn koʻrish)' },
   map_search: { default: false, ready: false, phase: 'V2 05', description: 'Mustaqil manzil qidiruvi (OSM indeks, qurilmada)' },
-  navigation: { default: false, ready: false, phase: 'V2 06', description: 'Mustaqil marshrut va navigatsiya' },
+  navigation: { default: false, ready: false, phase: 'V2 06', description: 'Mustaqil marshrut va navigatsiya (qurilmada hisoblanadi)', requires: ['map_engine'] },
+  navigation_offline: { default: false, ready: false, phase: 'V2 06', description: 'Oflayn marshrut (yoʻl grafi oflayn paketda)', requires: ['navigation', 'map_offline'] },
+  navigation_matching: { default: false, ready: false, phase: 'V2 06', description: 'GPS nuqtasini yoʻlga moslash (map matching)', requires: ['navigation'] },
+  navigation_eta: { default: false, ready: false, phase: 'V2 06', description: 'Dinamik yetib kelish vaqti (ETA)', requires: ['navigation'] },
+  road_closures: { default: false, ready: false, phase: 'V2 06', description: 'Yopiq yoʻllar va kuryer xabarlari (admin tasdigʻi bilan)', requires: ['navigation'] },
+  route_sync: { default: false, ready: false, phase: 'V2 06', description: 'Kuryer marshruti va ETA ni mijozga koʻrsatish', requires: ['navigation', 'navigation_eta'] },
   live_delivery: { default: false, ready: false, phase: 'V2 07', description: 'Jonli yetkazish kuzatuvi va ETA' },
   courier_management: { default: false, ready: false, phase: 'V2 07', description: 'Kengaytirilgan kuryer boshqaruvi' },
   promotions: { default: false, ready: false, phase: 'V2 08', description: 'Aksiya va promo-kodlar' },
@@ -45,9 +51,10 @@ export const previewKeys = (env?: { FEATURE_PREVIEW?: string }) => new Set((env?
 const allowed = (key: FeatureKey, env?: { FEATURE_PREVIEW?: string }) => FEATURES[key].ready || previewKeys(env).has(key);
 
 /** Stored value wins when it is a clear on/off; otherwise the registry default. Unfinished modules are always off. */
-export function isFeatureEnabled(settings: Record<string, string>, key: FeatureKey, env?: { FEATURE_PREVIEW?: string }): boolean {
+export function isFeatureEnabled(settings: Record<string, string>, key: FeatureKey, env?: { FEATURE_PREVIEW?: string }, depth = 0): boolean {
   const def: FeatureDef = FEATURES[key];
   if (!allowed(key, env)) return false;
+  if (depth < 4 && def.requires?.some(r => !isFeatureKey(r) || !isFeatureEnabled(settings, r, env, depth + 1))) return false;
   const raw = settings[`feature_${key}`];
   if (raw === '1' || raw === 'true') return true;
   if (raw === '0' || raw === 'false') return false;
@@ -67,7 +74,7 @@ export function registerFeatures(app: Hono<Env>) {
   // Staff (owner, manager) can read the registry; couriers are confined by confineCourier.
   app.get('/admin/features', async c => {
     const s = await settingsMap(c.env.DB);
-    return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], ready: allowed(key, c.env), enabled: isFeatureEnabled(s, key, c.env), stored: s[`feature_${key}`] ?? null })) });
+    return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], requires: (FEATURES[key] as FeatureDef).requires ?? [], ready: allowed(key, c.env), enabled: isFeatureEnabled(s, key, c.env), stored: s[`feature_${key}`] ?? null })) });
   });
   app.put('/admin/features/:key', async c => {
     ownerOnly(c);
@@ -75,6 +82,9 @@ export function registerFeatures(app: Hono<Env>) {
     if (!isFeatureKey(key)) fail(404, 'NOT_FOUND', 'Bunday funksiya yoʻq');
     const { enabled } = await parse(c, z.object({ enabled: z.boolean() }));
     if (enabled && !allowed(key as FeatureKey, c.env)) fail(409, 'FEATURE_NOT_READY', 'Bu funksiya hali tayyor emas va yoqib boʻlmaydi');
+    const current = await settingsMap(c.env.DB);
+    const missing = enabled ? ((FEATURES[key as FeatureKey] as FeatureDef).requires ?? []).filter(r => !isFeatureKey(r) || !isFeatureEnabled(current, r, c.env)) : [];
+    if (missing.length) fail(409, 'FEATURE_DEPENDENCY', `Avval yoqing: ${missing.join(', ')}`);
     // Same storage as before (analytics.ts reads feature_analytics with a 30 s per-isolate cache).
     await c.env.DB.batch(putSettings(c.env.DB, [[`feature_${key}`, enabled ? '1' : '0']]));
     await audit(c.env.DB, c.get('admin').id, 'feature.set', `feature:${key}`, { enabled });

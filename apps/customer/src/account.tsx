@@ -9,6 +9,8 @@ import { openExternal } from '../../../packages/ui/src/native';
 import { stageIndex, stageNames, stageSteps } from '../../../packages/ui/src/stages';
 import { Field, Sheet, revealOnFocus } from './components';
 import { t } from '../../../packages/ui/src/i18n';
+import { decodePolyline } from '../../../packages/shared/src/nav/geo';
+import { formatClock } from '../../../packages/shared/src/nav/eta';
 
 export type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 export type AuthConfig = { phone: { enabled: boolean; devEcho: boolean; codeLogin?: boolean }; email?: { enabled: boolean; devEcho: boolean }; telegram: { enabled: boolean; botUsername: string | null; botId: string | null }; password: boolean };
@@ -246,7 +248,9 @@ export function LocationSheet({ apiKey, initial, onConfirm, onClose, title = t('
 }
 
 // ---------------------------------------------------------------- Tracking
-type Tracking = { stage: string; destination: (LatLng & { details: string; address: string }) | null; store: (LatLng & { address: string }) | null; courier: (LatLng & { accuracy: number | null; ageSeconds: number; live: boolean }) | null };
+/** Phase 06 (additive): the courier's on-device route and ETA, present only while route_sync is on. */
+type RouteView = { version: number; status: 'ROUTE_READY' | 'RECALCULATING' | 'UNAVAILABLE' | 'ARRIVED'; polyline: string; distanceM: number; etaAt: string; etaLowS: number; etaHighS: number; confidence: 'high' | 'medium' | 'low'; updatedAt: string; ageSeconds: number; stale: boolean };
+type Tracking = { stage: string; destination: (LatLng & { details: string; address: string }) | null; store: (LatLng & { address: string }) | null; courier: (LatLng & { accuracy: number | null; ageSeconds: number; live: boolean }) | null; route?: RouteView | null };
 /**
  * Kuryerni kuzatish (mockups delivery 01 jonli / eski signal / signal kutilmoqda, customer 15). Uses the existing
  * /orders/:id/tracking answer and its freshness rule (`live`, `ageSeconds`). No ETA, no animated or guessed position.
@@ -269,6 +273,10 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
   if (data?.store && !data.courier) markers.push({ ...data.store, kind: 'store', title: t('Doʻkon') });
   const at = stageIndex(stage);
   const courier = order.delivery?.courier;
+  // Route and ETA come only from the courier's own route (same route version the courier follows); never guessed here.
+  const rv = !finished && data?.route && data.route.status !== 'UNAVAILABLE' ? data.route : null;
+  const routeLine = rv?.polyline ? decodePolyline(rv.polyline).map(([la, ln]) => [ln, la] as [number, number]) : null;
+  const etaLine = rv ? (rv.stale ? t('ETA yangilanmayapti (oxirgi: {0})', formatDateTime(rv.updatedAt)) : rv.status === 'ARRIVED' ? t('Kuryer manzil yonida') : t('Taxminan {0}–{1} daqiqada · kelish ≈ {2}', Math.max(1, Math.round(rv.etaLowS / 60)), Math.max(2, Math.round(rv.etaHighS / 60)), formatClock(Date.parse(rv.etaAt)))) : '';
   const live = !!data?.courier?.live, stale = !!data?.courier && !live;
   const card: [string, string, 'courier' | 'clock' | 'alert' | 'check'] = finished
     ? [stageNames[stage] || stage, stage === 'delivered_pending_confirmation' ? t('Kuryer topshirganini qayd etdi. Mahsulotni olgan boʻlsangiz, tasdiqlang.') : t('Yetkazma faol emas — kuzatuv toʻxtatildi.'), stage === 'delivered' ? 'check' : 'alert']
@@ -283,7 +291,8 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
     <div className="form-stack">
       <p className="t-caption num track-sub">{order.orderNumber} · {stageNames[stage] || stage}</p>
       {error && <div className="banner banner-warning"><Icon name="wifiOff" size={20} /><div>{error}</div></div>}
-      {markers.length > 0 && <div className="map-card"><MapView apiKey={apiKey} markers={markers} fit className="tall" /></div>}
+      {markers.length > 0 && <div className="map-card"><MapView apiKey={apiKey} markers={markers} route={routeLine} fit className="tall" /></div>}
+      {rv && <div className={`status-card eta-card${rv.stale ? ' warn' : ''}`} role="status"><span className="row-chip"><Icon name="clock" size={20} /></span><div><strong>{etaLine}</strong><span className="t-caption">{t('Kuryer marshrutidan hisoblangan taxmin, tirbandlik maʼlumotisiz. Yangilandi: {0}', formatDateTime(rv.updatedAt))}</span></div></div>}
       <div className={`status-card${stale ? ' warn' : ''}`}><span className="row-chip"><Icon name={card[2]} size={20} /></span><div><strong>{card[0]}</strong><span className="t-caption">{card[1]}</span></div></div>
       {markers.length > 0 && <div className="legend"><span><i className="dot-destination" />{t('Manzil belgisi')}</span>{data?.courier && <span><i className="dot-courier" />{live ? t('Kuryer joylashuvi') : t('Oxirgi maʼlum joy')}</span>}{data?.store && !data.courier && <span><i className="dot-store" />{t('Doʻkon')}</span>}</div>}
       {courier && <div className="courier-card"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><span className="t-caption">{t('Kuryer')}</span><strong>{courier.name}</strong></div>{courier.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${courier.phone}`)}><Icon name="phone" size={16} />{t('Qoʻngʻiroq')}</button>}</div>}

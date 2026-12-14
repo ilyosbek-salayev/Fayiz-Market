@@ -19,7 +19,8 @@ const filtered = path.join(OUT, 'search.osm.pbf'), seq = path.join(OUT, 'search.
 execFileSync('osmium', ['tags-filter', '-O', '-o', filtered, path.join(OUT, `${region}.osm.pbf`), 'nwr/place',
   'w/highway=primary,secondary,tertiary,residential,unclassified,living_street,trunk,motorway,service,pedestrian',
   'nwr/addr:housenumber', 'nwr/amenity', 'nwr/shop', 'nwr/tourism', 'nwr/healthcare', 'nwr/office', 'nwr/historic', 'nwr/leisure']);
-execFileSync('osmium', ['export', '-O', '-f', 'geojsonseq', '--geometry-types=point,linestring,polygon', '-o', seq, filtered]);
+// `-a type,id`: every feature carries its OSM identity, so a closed way exported as both line and area counts once.
+execFileSync('osmium', ['export', '-O', '-f', 'geojsonseq', '-a', 'type,id', '--geometry-types=point,linestring,polygon', '-o', seq, filtered]);
 
 const E5 = v => Math.round(v * 1e5);
 const centroid = g => {
@@ -30,11 +31,12 @@ const centroid = g => {
 const metres = (a, b) => { const k = Math.PI / 180, dx = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * k) * 111320, dy = (b[1] - a[1]) * 110540; return Math.hypot(dx, dy); };
 const alt = p => [...new Set([p['name:uz'], p['name:ru'], p['name:en'], p['name:uz-Cyrl'], p.old_name].filter(v => v && v !== p.name))].join('|');
 
-const places = [], pois = [], ways = [], houses = [];
+const places = [], pois = [], ways = [], houses = [], seen = new Set(); let duplicates = 0;
 const rl = createInterface({ input: createReadStream(seq), crlfDelay: Infinity });
 for await (const raw of rl) {
   const line = raw.replace(/^\x1e/, ''); if (!line.trim()) continue;
   const f = JSON.parse(line), p = f.properties || {}, g = f.geometry; if (!g) continue;
+  const osmKey = `${p['@type'] || '?'}${p['@id'] || Math.random()}`; if (seen.has(osmKey)) { duplicates++; continue; } seen.add(osmKey);
   if (p.place && p.name && g.type === 'Point') { places.push([p.name, alt(p), p.place, E5(g.coordinates[1]), E5(g.coordinates[0])]); continue; }
   if (p.highway && p.name && g.type === 'LineString') { ways.push({ name: p.name, alt: alt(p), coords: g.coordinates }); continue; }
   if (p['addr:housenumber']) { const c = centroid(g); houses.push({ street: p['addr:street'] || '', place: p['addr:city'] || p['addr:place'] || '', number: String(p['addr:housenumber']).slice(0, 16), c }); }
@@ -77,7 +79,7 @@ for (const h of houses) {
 }
 const index = {
   v: 1, region, schema: 'fayz-search-v1', osmTimestamp: build.source.osmTimestamp, attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0',
-  bounds: build.bounds, counts: { places: places.length, streets: streets.length, houses: houseRows.length, pois: pois.length },
+  bounds: build.bounds, counts: { places: places.length, streets: streets.length, houses: houseRows.length, housesWithStreet: houseRows.filter(h => h[0] >= 0).length, pois: pois.length, duplicateExportsSkipped: duplicates },
   places, streets, houses: houseRows, pois,
 };
 const file = path.join(OUT, `${region}.search.json`);

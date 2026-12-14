@@ -769,3 +769,38 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
 .card-check.check { width: 44px; height: 44px; }
 /* Product rows at 1024–1199 px: five actions wrap into two rows instead of widening the table. */
 @media (max-width: 1199px) { .products-table td .acts { flex-wrap: wrap; justify-content: flex-end; max-width: 138px; margin-left: auto; } }
+
+/* ---------- Phase 06: courier in-app navigation (packages/ui/src/navigation.tsx) ---------- */
+.nav-screen { display: flex; flex-direction: column; gap: 10px; }
+.nav-top { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); position: sticky; top: 0; z-index: 5; }
+.nav-top > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.nav-top .icon-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+.nav-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1); }
+.nav-card.maneuver { background: var(--text); color: var(--bg); border-color: transparent; min-height: 76px; }
+.nav-card.maneuver strong { display: block; font-size: 26px; line-height: 1.1; }
+.nav-card.maneuver span { font-size: 17px; font-weight: 600; }
+.nav-card.maneuver.arrived { background: var(--success); color: #fff; }
+.nav-card.maneuver .t-caption { color: inherit; opacity: .85; }
+.nav-arrow { font-size: 40px; line-height: 1; width: 48px; text-align: center; }
+.nav-card.eta { justify-content: space-between; flex-wrap: wrap; }
+.nav-card.eta > div { display: flex; flex-direction: column; }
+.nav-card.eta strong { font-size: 18px; }
+.nav-card.eta p { flex-basis: 100%; margin: 0; }
+.nav-note { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--info-soft); color: var(--info); font-weight: 600; }
+.nav-note.warn { background: var(--warning-soft); color: var(--warning); }
+.nav-note.bad { background: var(--danger-soft); color: var(--danger); }
+.nav-map .tall { min-height: 300px; }
+.nav-actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.nav-actions .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-pill); overflow: hidden; }
+.nav-actions .seg button { min-height: 44px; min-width: 56px; border: 0; background: transparent; color: var(--text); font-weight: 600; }
+.nav-actions .seg button.active { background: var(--text); color: var(--bg); }
+.nav-report .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.nav-report .chip { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; }
+.nav-info { margin: 0; }
+/* Admin → Navigatsiya */
+.nav-admin-grid { display: grid; gap: 12px; }
+.nav-admin-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nav-admin-row:last-child { border-bottom: 0; }
+.nav-flag { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.nav-flag i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+.nav-flag.on i { background: var(--success); }

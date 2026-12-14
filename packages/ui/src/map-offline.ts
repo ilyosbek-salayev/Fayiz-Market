@@ -7,7 +7,9 @@
 export type OfflineFile = { path: string; bytes: number; sha256: string };
 export type RegionInfo = { id: string; version: string; name: { uz: string; ru: string }; bounds: number[]; center: number[]; minzoom: number; maxzoom: number; osmTimestamp: string;
   tiles: { template: string; archive: string; bytes: number; sha256: string }; search: { path: string; bytes: number; sha256: string; counts: Record<string, number> };
-  offline: { totalBytes: number; files: OfflineFile[] } };
+  offline: { totalBytes: number; files: OfflineFile[] };
+  /** Phase 06: road graph for on-device routing (absent in Phase 05 manifests). */
+  graph?: { path: string; bytes: number; sha256: string; rawBytes: number; version: string; format: string; compression: 'gzip'; builtAt: string; counts: Record<string, number>; profiles: string[]; minClient: string } };
 export type Manifest = { v: number; schema: string; fonts: { template: string; stacks: string[] }; sprite: string; styles: Record<string, string>; regions: RegionInfo[]; attribution: string };
 export type PackageState = { region: string; version: string; status: 'ready' | 'partial'; bytes: number; files: Record<string, { sha256: string; bytes: number }>; savedAt: number };
 
@@ -62,15 +64,17 @@ export type Progress = { done: number; total: number; file: string };
  * Downloads (or resumes) a region package. `base` is the API origin + manifest base path (…/maps/v1).
  * Throws on network loss, cancellation (AbortSignal) or a checksum mismatch; what was saved stays for the next try.
  */
-export async function downloadPackage(base: string, region: RegionInfo, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<PackageState> {
+/** Files of a package: the map files, plus the road graph when offline routing is on (navigation_offline). */
+export const packageFiles = (region: RegionInfo, withGraph: boolean): OfflineFile[] => [...region.offline.files, ...(withGraph && region.graph ? [{ path: region.graph.path, bytes: region.graph.bytes, sha256: region.graph.sha256 }] : [])];
+export async function downloadPackage(base: string, region: RegionInfo, onProgress: (p: Progress) => void, signal?: AbortSignal, withGraph = false): Promise<PackageState> {
   if (navigator.storage?.persist) { try { await navigator.storage.persist(); } catch { /* best effort */ } }
   const previous = await packageState(region.id);
   const state: PackageState = previous && previous.version === region.version ? previous : { region: region.id, version: region.version, status: 'partial', bytes: 0, files: {}, savedAt: Date.now() };
   state.status = 'partial';
   await put('packages', region.id, state);
-  const total = region.offline.totalBytes;
+  const list = packageFiles(region, withGraph), total = list.reduce((s, f) => s + f.bytes, 0);
   let done = Object.values(state.files).reduce((s, f) => s + f.bytes, 0);
-  for (const f of region.offline.files) {
+  for (const f of list) {
     if (state.files[f.path]?.sha256 === f.sha256) continue;
     const parts: Blob[] = [];
     for (let offset = 0; offset < f.bytes; offset += CHUNK) {

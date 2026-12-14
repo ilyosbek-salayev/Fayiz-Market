@@ -17,6 +17,7 @@ import { registerAnalytics } from './analytics';
 import { registerLegal } from './legal';
 import { registerReleases } from './releases';
 import { registerMaps } from './maps';
+import { registerNavigation } from './navigation';
 import { clearMicroCache, microCache } from './microcache';
 import { ctxOf } from './http';
 import { registerErrorHandler } from './errors';
@@ -80,5 +81,6 @@ registerLegal(app);
 registerReleases(app);
 registerPayments(app);
 registerMaps(app);
+registerNavigation(app);
 
 export default app;

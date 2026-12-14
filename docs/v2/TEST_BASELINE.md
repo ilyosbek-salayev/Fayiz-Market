@@ -61,6 +61,22 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 06 regression (2026-12-14, fresh bundles, logs `artifacts/reports/phase06/regression/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 198/198 (navigation 56, overlay, flags) |
+| API suites (11): phase06 62, phase05 41, phase041 42, phase02 19, v124 31, storefront 154, real-device-fixes 85, order-abuse 15, about 26, analytics 82, webpush 22 · integration | 579/579 · 38/38 |
+| phase06-ui (EMULATION, simulated GPS) · phase05-ui · phase041-ui · phase04-ui | 31/31 · 42/42 · 78/78 · 51/51 |
+| customer-v2 39, customer-pwa 11, admin-pwa 15, pickup 4, analytics 14, real-device-fixes 100, v124 22, about 13, v1-storefront 78, expansion 54 | all PASS |
+| Regional routes (real graph, 116) · GraphHopper reference | 0 legality violations · 83/86 within ±25 % (explained) |
+
+Counting note: earlier baselines counted the final «PASS N · FAIL 0» summary line as a check for some UI suites
+(customer-v2 40, customer-pwa 12, admin-pwa 16, pickup 5, analytics 15, about 14); the scripts are unchanged, the real
+check counts are the ones above. phase05-ui: one check hard-coded the old package size (15 MB); it now derives the
+exact size from the manifest (the de-duplicated index made the package 14 MB). NOT RUN: 176-screen audit, Android
+emulator, load test.
+
 ## Phase 05 regression (2026-12-14, fresh bundles)
 
 | Suite | Result |

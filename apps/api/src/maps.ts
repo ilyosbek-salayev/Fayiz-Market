@@ -16,7 +16,7 @@ import { isFeatureEnabled } from './features';
 const PREFIX = 'maps/v1/';
 const SAFE_SEGMENT = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const FILE = /^maps\/v1\/(?:[A-Za-z0-9][A-Za-z0-9 ._@-]{0,80}\/){0,4}[A-Za-z0-9][A-Za-z0-9 ._@-]{0,80}$/;
-const TYPES: Record<string, string> = { json: 'application/json; charset=utf-8', pbf: 'application/x-protobuf', png: 'image/png', pmtiles: 'application/vnd.pmtiles', txt: 'text/plain; charset=utf-8' };
+const TYPES: Record<string, string> = { json: 'application/json; charset=utf-8', pbf: 'application/x-protobuf', png: 'image/png', pmtiles: 'application/vnd.pmtiles', gz: 'application/gzip', txt: 'text/plain; charset=utf-8' };
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 /** Versioned folders (…/2026-12-13/…) never change; fonts and sprite are re-checked weekly; the rest every 5 min. */
 const cacheFor = (key: string) => /\/\d{4}-\d{2}-\d{2}[a-z0-9-]*\//.test(key) ? IMMUTABLE : /\/(fonts|sprite)\//.test(key) ? 'public, max-age=604800' : 'public, max-age=300';
@@ -122,5 +122,8 @@ export function mapsView(env: Bindings, s: Record<string, string>) {
     search: engine && isFeatureEnabled(s, 'map_search', env),
     // Service area (straight-line radius around the store, owner setting; 0/empty = no limit). Not a road distance.
     deliveryAreaKm: Number.isFinite(radius) && radius > 0 ? radius : null,
+    // V2.0 Phase 06 (additive): on-device navigation switches. Every value is false while its flag (or a dependency) is off.
+    navigation: { enabled: isFeatureEnabled(s, 'navigation', env), offline: isFeatureEnabled(s, 'navigation_offline', env), matching: isFeatureEnabled(s, 'navigation_matching', env),
+      eta: isFeatureEnabled(s, 'navigation_eta', env), closures: isFeatureEnabled(s, 'road_closures', env), routeSync: isFeatureEnabled(s, 'route_sync', env) },
   };
 }

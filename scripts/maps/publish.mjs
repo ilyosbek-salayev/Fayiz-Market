@@ -42,12 +42,23 @@ for (const r of REGIONS) {
   const archive = add(`${r.id}/${version}/${r.id}.pmtiles`, path.join(BUILD, 'out', dir, b.output.file), 'application/vnd.pmtiles');
   if (archive.sha256 !== b.output.sha256) throw new Error('archive checksum differs from build.json');
   const search = add(`${r.id}/${version}/${r.id}.search.json`, path.join(BUILD, 'out', dir, b.search.file), 'application/json');
+  // Road graph (Phase 06): a separate entry — the Phase 05 offline package (offline.files) is unchanged; apps add the
+  // graph to the package only while navigation_offline is on. Missing graph = navigation reports GRAPH_UNAVAILABLE.
+  let graph = null;
+  if (b.graph) {
+    const gmeta = JSON.parse(readFileSync(path.join(BUILD, 'out', dir, 'graph.json'), 'utf8'));
+    const gfile = add(`${r.id}/${version}/${b.graph.file}`, path.join(BUILD, 'out', dir, b.graph.file), 'application/gzip');
+    if (gfile.sha256 !== b.graph.sha256) throw new Error('graph checksum differs from build.json');
+    graph = { path: gfile.path, bytes: gfile.bytes, sha256: gfile.sha256, rawBytes: b.graph.rawBytes, version: b.graph.version, format: b.graph.format, compression: 'gzip',
+      builtAt: gmeta.builtAt, counts: { nodes: gmeta.counts.nodes, segments: gmeta.counts.segments, restrictions: gmeta.counts.restrictions, barriers: gmeta.counts.barriers },
+      profiles: ['car', 'moto', 'bike', 'foot'], minClient: 'nav-1' };
+  }
   const buildInfo = write(`${r.id}/${version}/build.json`, JSON.stringify(b, null, 2), 'application/json');
   const offline = [archive, search, ...fontFiles, ...spriteFiles];
   regions.push({ ...r, version, bounds: b.bounds, minzoom: b.minzoom, maxzoom: b.maxzoom, osmTimestamp: b.source.osmTimestamp,
     source: { name: 'Geofabrik uzbekistan-latest.osm.pbf', md5: b.source.md5, license: 'ODbL-1.0' },
     tiles: { template: `tiles/${r.id}/${version}/{z}/{x}/{y}.mvt`, archive: archive.path, bytes: archive.bytes, sha256: archive.sha256 },
-    search: { path: search.path, bytes: search.bytes, sha256: search.sha256, counts: b.search.counts }, build: buildInfo.path,
+    search: { path: search.path, bytes: search.bytes, sha256: search.sha256, counts: b.search.counts }, build: buildInfo.path, ...(graph ? { graph } : {}),
     offline: { totalBytes: offline.reduce((s, f) => s + f.bytes, 0), files: offline.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) } });
 }
 for (const theme of ['light', 'dark']) write(`styles/${theme}.json`, JSON.stringify(buildMapStyle(theme, { tiles: `/maps/v1/tiles/${regions[0].id}/${regions[0].version}/{z}/{x}/{y}.mvt`, glyphs: '/maps/v1/fonts/{fontstack}/{range}.pbf', sprite: '/maps/v1/sprite/sprite', bounds: regions[0].bounds }), null, 1), 'application/json');
@@ -63,7 +74,7 @@ const manifest = { v: 1, schema: 'fayz-v1', generatedAt: new Date().toISOString(
   fonts: { template: 'fonts/{fontstack}/{range}.pbf', stacks }, sprite: 'sprite/sprite', styles: { light: 'styles/light.json', dark: 'styles/dark.json' }, regions };
 write('manifest.json', JSON.stringify(manifest, null, 1), 'application/json');
 console.log(`assembled ${files.length} files, ${(files.reduce((s, f) => s + f.bytes, 0) / 1e6).toFixed(2)} MB → ${V1}`);
-console.log(JSON.stringify(regions.map(r => ({ id: r.id, version: r.version, archive: r.tiles.bytes, search: r.search.bytes, offline: r.offline.totalBytes, sha256: r.tiles.sha256 }))));
+console.log(JSON.stringify(regions.map(r => ({ id: r.id, version: r.version, archive: r.tiles.bytes, search: r.search.bytes, offline: r.offline.totalBytes, sha256: r.tiles.sha256, graph: r.graph ? { bytes: r.graph.bytes, version: r.graph.version, sha256: r.graph.sha256 } : null }))));
 if (target === 'dry-run') process.exit(0);
 
 // Upload: wrangler r2 object put, one object per file, under maps/v1/ only.

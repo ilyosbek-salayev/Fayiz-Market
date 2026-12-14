@@ -10,6 +10,7 @@ import { adminPaymentView, settleFromLedger } from './payments';
 import { availableStockSql } from './catalog';
 import { LOW_STOCK } from './admin-catalog';
 import { ctxOf, limitFrom, pageFrom, ownerOnly } from './http';
+import { deleteRoute } from './navigation';
 
 export function registerAdminOrders(app: Hono<Env>) {
   function orderView(row: Record<string, unknown>, items: unknown[]) { return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note, status: row.status, total: row.total, createdAt: row.created_at, items, location: row.delivery_lat != null ? { lat: row.delivery_lat, lng: row.delivery_lng, details: row.delivery_details } : null, deliveryStatus: row.delivery_status ?? null, courierName: row.courier_name ?? null, fulfillment: row.fulfillment ?? 'delivery', paymentMethod: row.payment_method ?? 'cash', paymentStatus: row.payment_status ?? 'pending', paidAt: row.paid_at ?? null, paymentNote: row.payment_note ?? '', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0), ...(row.seen !== undefined ? { seen: Boolean(row.seen) } : {}) }; }
@@ -55,6 +56,7 @@ export function registerAdminOrders(app: Hono<Env>) {
     if (!updated.meta.changes) fail(409, 'INVALID_TRANSITION', 'Buyurtma holati oʻzgardi');
     const admin = c.get('admin'), ctx = ctxOf(c);
     await orderEvent(c.env.DB, id, 'admin', admin.id, `status_${status}`);
+    if (status === 'cancelled') await deleteRoute(c.env, id); // no synced route survives a cancelled order
     const order = (await c.env.DB.prepare('SELECT order_number,customer_id FROM orders WHERE id=?').bind(id).first<{ order_number: string; customer_id: number | null }>())!;
     if (status === 'cancelled' && delivery && !['declined', 'cancelled'].includes(delivery.status)) {
       await notify(c.env, ctx, { audience: 'courier', recipientId: delivery.courier_id, orderId: id, kind: 'cancelled', title: `${order.order_number} bekor qilindi`, body: 'Bu yetkazishni bajarish shart emas' });
