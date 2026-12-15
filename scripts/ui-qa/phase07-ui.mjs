@@ -147,7 +147,10 @@ try {
   check(/Kuryer yoʻlda/.test(t) && /Joylashuv \d+ soniya oldin yangilandi/.test(t), 'customer: live card «Kuryer yoʻlda» with the last observation age', t.match(/Kuryer yoʻlda[\s\S]{0,120}/)?.[0]);
   check(/Taxminan \d+–\d+ daqiqa/.test(t) && /Qolgan masofa: [\d,]+ (km|m)/.test(t) && /Taxminiy kelish: \d\d:\d\d/.test(t), 'customer: ETA interval, remaining distance and arrival clock from the courier', t.match(/Taxminan[\s\S]{0,120}/)?.[0]);
   check(/tirbandlik maʼlumotisiz/.test(t), 'customer: ETA labelled without traffic data');
-  check(await customer.page.$$eval('.map-dot', d => d.some(x => x.className.includes('courier'))).catch(() => false) || await customer.page.$('.maplibregl-canvas') !== null, 'customer: map with courier marker');
+  // Marker positions relative to the visible map area (a marker in the DOM but outside the view does not count).
+  const onMap = () => customer.page.evaluate(() => { const m = document.querySelector('.map-box')?.getBoundingClientRect(); const at = k => { const e = document.querySelector(`.map-dot-${k}`); if (!e || !m) return null; const r = e.getBoundingClientRect(), x = r.x + r.width / 2 - m.x, y = r.y + r.height / 2 - m.y; return { x, y, visible: x >= 0 && y >= 0 && x <= m.width && y <= m.height }; }; return { courier: at('courier'), destination: at('destination') }; });
+  const seen0 = await onMap();
+  check(seen0.courier?.visible && seen0.destination?.visible, 'customer: courier and destination markers both inside the visible map after live updates', JSON.stringify(seen0));
   check(requests.some(u => /\/live\/watch\//.test(u)) && requests.some(u => /live-ticket/.test(u)), 'customer: ticket + live socket used');
   const ticketReq = requests.find(u => /live-ticket/.test(u)) || '';
   check(!/[a-f0-9]{64}/.test(ticketReq) && !requests.some(u => /\/live\/(watch|courier)\/\d+\?/.test(u)) && !requests.some(u => u.includes(o1.accessToken)), 'no order token, session token or ticket in any URL (WebSocket URLs included)');
@@ -155,13 +158,20 @@ try {
   const polls1 = requests.filter(u => new RegExp(`/orders/${o1.id}/tracking`).test(u)).length;
   check(polls1 - polls0 <= 1, `no 10-second polling while the socket is healthy (${polls1 - polls0} polls in 25 s)`);
   await shot(customer.page, 'customer-390--jonli-kuzatuv');
-  await clickText(customer.page, 'Markazlash'); await pause(600);
-  check(true, 'recenter control present');
+  // Pan away, let live updates arrive: the camera must stay; «Markazlash» brings courier and destination back.
+  const box = await customer.page.$eval('.map-box', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await customer.page.mouse.move(box.x, box.y); await customer.page.mouse.down(); await customer.page.mouse.move(box.x + 120, box.y + 90, { steps: 8 }); await customer.page.mouse.up(); await pause(1500);
+  const panned = await onMap();
+  if (routePts) for (let k = 11; k <= 13; k++) { const [la, ln] = along(routePts, Math.min(0.9, 0.1 + k * 0.01)); await courier.page.setGeolocation({ latitude: la, longitude: ln, accuracy: 8 }); await pause(1500); }
+  await pause(3000); const held = await onMap();
+  check(Math.hypot(panned.destination?.x - seen0.destination?.x, panned.destination?.y - seen0.destination?.y) > 40 && Math.hypot(held.destination?.x - panned.destination?.x, held.destination?.y - panned.destination?.y) < 3, 'live updates do not move the camera after the customer pans the map', JSON.stringify({ panned, held }));
+  const tapped = await clickText(customer.page, 'Markazlash'); await pause(800); const back = await onMap();
+  check(tapped && back.courier?.visible && back.destination?.visible, '«Markazlash» shows courier and destination again', JSON.stringify(back));
   // courier goes offline → stale, no fabricated movement
   const posBefore = await customer.page.evaluate(() => document.querySelector('.live-card')?.innerText || '');
   await courier.ctx.close(); await pause(5000);
   t = await text(customer.page);
-  check(/Signal vaqtincha yoʻq/.test(t) && !/Taxminan \d+–\d+ daqiqa/.test(t), 'courier disconnected → customer shows «Signal vaqtincha yoʻq», ETA minutes not counted down', t.match(/Signal[\s\S]{0,100}/)?.[0]);
+  check(/Signal vaqtincha yoʻq/.test(t) && !/Taxminan \d+–\d+ daqiqa|Taxminiy kelish:/.test(t), 'courier disconnected → customer shows «Signal vaqtincha yoʻq», no ETA minutes or arrival clock', t.match(/Signal[\s\S]{0,100}/)?.[0]);
   await shot(customer.page, 'customer-390--signal-yoq');
   // courier returns
   const courier2 = await open('admin-app', 390, 844, { geo: along(routePts || [[STORE.lat, STORE.lng]], 0.1), storage: {} });

@@ -15,6 +15,7 @@ import { Archive, decompress } from '../../shared/src/pmtiles';
 import { buildMapStyle } from './map-style';
 import { anyOfflineFile, offlineFile, packageState, type Manifest, type RegionInfo } from './map-offline';
 import { reverseLookup, type Precision } from './map-search';
+import { cameraMove, type CameraMove } from './map-camera';
 
 declare global { interface Window { google?: any; __fayzMapsReady?: () => void } }
 export type LatLng = { lat: number; lng: number };
@@ -149,7 +150,7 @@ export const formatDistance = (m: number) => m < 1000 ? `${Math.round(m / 10) * 
 export const formatDuration = (s: number) => s < 3600 ? t('{0} daqiqa', Math.max(1, Math.round(s / 60))) : t('{0} soat {1} daqiqa', Math.floor(s / 3600), Math.round((s % 3600) / 60));
 
 /** Common surface both providers implement, so markers/fit/picker logic is written once. */
-type Engine = { setMarkers(m: MapMarker[], fit: boolean, picker: boolean, route: RouteLine | null): void; panTo(p: LatLng): void; destroy(): void };
+type Engine = { setMarkers(m: MapMarker[], camera: CameraMove, route: RouteLine | null): void; panTo(p: LatLng): void; destroy(): void };
 
 async function googleEngine(el: HTMLElement, key: string, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean, onAddress?: (a: string) => void): Promise<Engine> {
   const google = await loadGoogleMaps(key);
@@ -161,13 +162,13 @@ async function googleEngine(el: HTMLElement, key: string, center: LatLng | null 
     if (onAddress) { window.clearTimeout(timer); timer = window.setTimeout(() => new google.maps.Geocoder().geocode({ location: p }).then((r: any) => onAddress(r.results?.[0]?.formatted_address || '')).catch(() => onAddress('')), 700); }
   });
   return {
-    setMarkers(markers, fit, _picker, route) {
+    setMarkers(markers, camera, route) {
       drawn.forEach(m => m.setMap(null)); line?.setMap(null); line = null;
       if (route?.length) line = new google.maps.Polyline({ map, path: route.map(([lng, lat]) => ({ lat, lng })), strokeColor: ROUTE_COLOR, strokeOpacity: 0.9, strokeWeight: 6 });
       drawn = markers.map(m => new google.maps.Marker({ map, position: m, title: m.title, icon: m.kind === 'store' ? { url: storeIcon(), scaledSize: new google.maps.Size(40, 40), anchor: new google.maps.Point(20, 20) } : { path: google.maps.SymbolPath.CIRCLE, scale: m.kind === 'courier' ? 9 : 8, fillColor: colors[m.kind], fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }));
       const points: LatLng[] = [...markers, ...(route || []).map(([lng, lat]) => ({ lat, lng }))];
-      if (fit && points.length > 1) { const b = new google.maps.LatLngBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, 56); }
-      else if (!picker && markers[0]) map.setCenter(markers[0]);
+      if (camera === 'fit') { const b = new google.maps.LatLngBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, 56); }
+      else if (camera === 'center' && markers[0]) map.setCenter(markers[0]);
     },
     panTo: p => map.panTo(p),
     destroy: () => { window.clearTimeout(timer); drawn.forEach(m => m.setMap(null)); line?.setMap(null); },
@@ -202,7 +203,7 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
   if (picker) map.on('moveend', () => { const c = map.getCenter(); onIdle({ lat: c.lat, lng: c.lng }); });
   let drawn: any[] = [];
   return {
-    setMarkers(markers, fit, _picker, route) {
+    setMarkers(markers, camera, route) {
       drawn.forEach(m => m.remove());
       // Road geometry from the routing API only (never a straight line between the points).
       const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route || [] } };
@@ -221,8 +222,8 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
         return new ml.Marker({ element: dot }).setLngLat([m.lng, m.lat]).addTo(map);
       });
       const points: [number, number][] = [...markers.map(m => [m.lng, m.lat] as [number, number]), ...(route || [])];
-      if (fit && points.length > 1) { const b = new ml.LngLatBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 64, maxZoom: 16, duration: 0 }); }
-      else if (!picker && markers[0]) map.jumpTo({ center: [markers[0].lng, markers[0].lat], zoom: Math.max(map.getZoom(), 15) });
+      if (camera === 'fit') { const b = new ml.LngLatBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 64, maxZoom: 16, duration: 0 }); }
+      else if (camera === 'center' && markers[0]) map.jumpTo({ center: [markers[0].lng, markers[0].lat], zoom: Math.max(map.getZoom(), 15) });
     },
     panTo: p => map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 16), duration: 400 }),
     destroy: () => map.remove(),
@@ -289,10 +290,10 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
   // move without pulling the camera away from where the user is looking. Without it the previous behaviour stays.
   const lastFit = useRef<number | null>(null);
   useEffect(() => {
-    if (state !== 'ready') return;
-    const doFit = !!fit && (refit === undefined || lastFit.current !== refit);
-    if (refit !== undefined && doFit) lastFit.current = refit;
-    engine.current?.setMarkers(markers, doFit, !!picker, route);
+    if (state !== 'ready') { lastFit.current = null; return; } // a new map engine starts with a first fit
+    const camera = cameraMove({ fit, picker, refit, lastFit: lastFit.current, points: markers.length + (route?.length || 0) });
+    if (refit !== undefined) lastFit.current = refit;
+    engine.current?.setMarkers(markers, camera, route);
   }, [state, JSON.stringify(markers), route, refit]);
 
   if (state === 'failed') {
