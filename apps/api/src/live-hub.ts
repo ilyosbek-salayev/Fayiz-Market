@@ -48,6 +48,13 @@ export class LiveSession {
   /** The open publisher socket (a socket that is closing still appears in getWebSockets for a moment — staging showed
    *  a reconnecting customer getting LIVE right after the courier dropped). */
   private courier(): WebSocket | null { return this.ctx.getWebSockets('courier').find(w => w.readyState === 1) ?? null; }
+  /** Same rule as the courier_offline event: no open publisher socket and no recent background fix → OFFLINE, even if
+   *  the last position is only seconds old (a reconnecting customer must see what an already connected one sees). */
+  private liveness(last: CourierFix | null): LiveEvent['freshness'] {
+    const now = Date.now(), bgRecent = !!this.bgLast && now - this.bgLast.at < LIVE_RULES.delayedMs;
+    if (this.courier() || bgRecent) return freshness(last, now, { courierConnected: true });
+    return last ? 'OFFLINE' : freshness(null, now, { courierConnected: false });
+  }
   private lastFix(): CourierFix | null { const ws = this.courier(); return ws ? (ws.deserializeAttachment() as CourierAttachment)?.last ?? null : this.bgLast; }
 
   /** Opens (or re-keys after a reassignment) the session. Idempotent for the same epoch. */
@@ -131,9 +138,8 @@ export class LiveSession {
   async snapshot(role: 'customer' | 'staff'): Promise<LiveEvent | null> {
     const meta = await this.getMeta(); if (!meta) return null;
     const route = (await this.ctx.storage.get<LiveRoute>('route')) ?? null;
-    const connected = !!this.courier();
     const last = this.lastFix() ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
-    const e = this.event('SNAPSHOT', meta, { route, freshness: freshness(last, Date.now(), { courierConnected: connected }) });
+    const e = this.event('SNAPSHOT', meta, { route, freshness: this.liveness(last) });
     return this.view({ ...e, ...this.payloadOf(last) }, role, meta);
   }
 
@@ -257,7 +263,7 @@ export class LiveSession {
     const meta = await this.getMeta(); if (!meta) return null;
     const last = this.lastFix() ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
     const connected = !!this.courier();
-    return { orderId: meta.orderId, courierId: meta.courierId, status: meta.status, connected, freshness: freshness(last, Date.now(), { courierConnected: connected }),
+    return { orderId: meta.orderId, courierId: meta.courierId, status: meta.status, connected, freshness: this.liveness(last),
       position: last ? { lat: last.lat, lng: last.lng, acc: Math.round(last.acc), observedAt: last.at } : null,
       remainingM: last?.remainingM ?? null, etaAt: last?.etaAt ?? null, etaLowS: last?.etaLowS ?? null, etaHighS: last?.etaHighS ?? null, routeStatus: last?.routeStatus ?? null, activeStop: last?.activeStop ?? null, subscribers: this.ctx.getWebSockets('watch').length };
   }
