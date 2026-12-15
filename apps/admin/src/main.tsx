@@ -308,7 +308,7 @@ function App() {
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
-  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} /></>;
+  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} /></>;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
       <div className="login-brand"><BrandMark size={56} brand={brand} dark={darkTheme} /><div><h1>{brand.name}</h1><p>Boshqaruv paneliga kirish</p></div></div>

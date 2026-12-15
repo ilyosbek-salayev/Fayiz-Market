@@ -9,6 +9,8 @@ type Shell = {
   biometricStored?: () => boolean;
   keepScreenOn?: (on: boolean) => void;
   openExternal?: (url: string) => void;
+  liveLocationSupported?: () => boolean; liveLocationRunning?: () => boolean;
+  liveLocationStart?: (api: string, token: string, orderIds: string) => void; liveLocationStop?: () => void;
 };
 type Desktop = { notify?: (input: { title: string; body: string; orderId?: number }) => void; saveSession?: (token: string) => Promise<boolean>; loadSession?: () => Promise<string>; clearSession?: () => Promise<void> };
 const shell = () => (window as unknown as { FayzNative?: Shell }).FayzNative;
@@ -29,6 +31,10 @@ export const biometricStored = (): boolean => { try { return !!shell()?.biometri
 export const biometricEnable = (token: string) => nativeCall(id => shell()!.biometricEnable!(token, id));
 export const biometricUnlock = () => nativeCall(id => shell()!.biometricUnlock!(id));
 export const biometricDisable = () => { try { shell()?.biometricDisable?.(); } catch { /* old shell */ } };
+/** Android admin shell (Phase 07): visible foreground location service for active deliveries. False elsewhere. */
+export const liveLocationSupported = (): boolean => { try { return !!shell()?.liveLocationSupported?.(); } catch { return false; } };
+export const liveLocationStart = (api: string, token: string, orderIds: number[]) => { try { shell()?.liveLocationStart?.(api, token, orderIds.join(',')); } catch { /* old shell */ } };
+export const liveLocationStop = () => { try { shell()?.liveLocationStop?.(); } catch { /* old shell */ } };
 export const keepScreenOn = (on: boolean) => { try { shell()?.keepScreenOn?.(on); } catch { /* old shell */ } };
 export function openExternal(url: string) {
   try { if (shell()?.openExternal) { shell()!.openExternal!(url); return; } } catch { /* fall through */ }

@@ -125,5 +125,8 @@ export function mapsView(env: Bindings, s: Record<string, string>) {
     // V2.0 Phase 06 (additive): on-device navigation switches. Every value is false while its flag (or a dependency) is off.
     navigation: { enabled: isFeatureEnabled(s, 'navigation', env), offline: isFeatureEnabled(s, 'navigation_offline', env), matching: isFeatureEnabled(s, 'navigation_matching', env),
       eta: isFeatureEnabled(s, 'navigation_eta', env), closures: isFeatureEnabled(s, 'road_closures', env), routeSync: isFeatureEnabled(s, 'route_sync', env) },
+    // V2.0 Phase 07 (additive): live delivery switches (all false while off or while a dependency is off).
+    live: { enabled: isFeatureEnabled(s, 'live_delivery', env), background: isFeatureEnabled(s, 'background_location', env), dispatcher: isFeatureEnabled(s, 'courier_management', env),
+      multiStop: isFeatureEnabled(s, 'multi_stop_delivery', env), entrance: isFeatureEnabled(s, 'entrance_intelligence', env), overlayCache: isFeatureEnabled(s, 'offline_overlay_cache', env), calibration: isFeatureEnabled(s, 'eta_calibration', env), notifications: isFeatureEnabled(s, 'delivery_notifications', env) },
   };
 }

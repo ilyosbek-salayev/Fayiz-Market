@@ -9,18 +9,23 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Bindings } from './lib';
 import { sha256 } from './lib';
+import { LiveSession, isLiveSocket, type LiveMeta, type LiveRoute } from './live-hub';
 
 export const REALTIME_PROTOCOL = 'fayz.v1';
 type Attachment = { adminId: number; role: string };
 
 export class OrderHub extends DurableObject<Bindings> {
+  /** Live delivery sessions use instances named `live:<orderId>` of this same class (no new DO migration). */
+  private live: LiveSession;
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env);
+    this.live = new LiveSession(ctx);
     // Client heartbeats are answered without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   /** Upgrade forwarded by the Worker after it checked the session (X-Fayz-Admin: "<id>:<role>"). */
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname.startsWith('/live/')) return this.live.fetch(request);
     const who = /^(\d+):(owner|manager|courier)$/.exec(request.headers.get('X-Fayz-Admin') || '');
     if (!who || request.headers.get('Upgrade') !== 'websocket') return new Response('Bad request', { status: 400 });
     const pair = new WebSocketPair();
@@ -39,8 +44,25 @@ export class OrderHub extends DurableObject<Bindings> {
   async disconnect(adminId: number): Promise<void> {
     for (const ws of this.ctx.getWebSockets(`admin:${adminId}`)) { try { ws.close(4401, 'signed out'); } catch { /* closed */ } }
   }
-  async webSocketMessage(): Promise<void> { /* clients only send heartbeats (auto-answered) */ }
-  async webSocketClose(ws: WebSocket, code: number): Promise<void> { try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch { /* already closed */ } }
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (isLiveSocket(ws)) return this.live.message(ws, message); // dashboards only send heartbeats (auto-answered)
+  }
+  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    if (isLiveSocket(ws)) return this.live.close(ws);
+    try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch { /* already closed */ }
+  }
+  async alarm(): Promise<void> { await this.live.end('expired'); } // only live sessions set alarms
+  // ---- live delivery RPC (called by the Worker after its own authorization checks) ----
+  liveOpen(m: Omit<LiveMeta, 'session' | 'key' | 'openedAt'>) { return this.live.open(m); }
+  liveStatus(status: string) { return this.live.status(status); }
+  liveRoute(route: LiveRoute) { return this.live.route(route); }
+  liveEnd(reason: string) { return this.live.end(reason); }
+  liveRevoke(reason: string) { return this.live.revoke(reason); }
+  liveKick(courierId: number, sid: string) { return this.live.kick(courierId, sid); }
+  liveTicket(role: 'customer' | 'staff') { return this.live.ticket(role); }
+  liveSnapshot(role: 'customer' | 'staff') { return this.live.snapshot(role); }
+  liveSummary() { return this.live.summary(); }
+  liveIngest(courierId: number, epoch: string, body: Parameters<LiveSession['ingest']>[2]) { return this.live.ingest(courierId, epoch, body); }
 }
 
 /** The session token travels as the second subprotocol: `new WebSocket(url, ['fayz.v1', token])`. */

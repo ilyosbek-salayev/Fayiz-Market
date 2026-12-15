@@ -74,3 +74,8 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | NAV-004 | Navigation | Cache the closures overlay for offline routing; graph for the other 13 regions (with MAP-002) | nav | P3 | S | 07+ | offline route honours last known closures | OPEN |
 | NAV-005 | Performance | Customer tracking polls every 10 s (≈ 120 Worker requests per delivery) exceed the Free daily limit at ~800 deliveries/day — push through OrderHub instead (pre-existing) | api | P1 | M | 07 | requests per delivery < 20 | OPEN |
 | NAV-006 | Data | OSM data quality for routing: maxspeed 0.7 %, oneway tags 2.6 %, names 7.1 % of road length; contribute fixes to OSM (local mappers) — never patch data privately | data | P3 | L | ongoing | coverage report improves per build | OPEN |
+| LIVE-001 | Release | Activate Phase 07 per PHASE_07_ACTIVATION_CHECKLIST (APK, two-device test, field routes, legal, quotas) | live | P1 | M | 07→08 | checklist complete, flags switched one by one | BLOCKED (SDK, legal, field) |
+| LIVE-002 | Data | Entrance pin field at checkout (additive D1 column) | customer+api | P2 | M | 08 | courier routed to the confirmed entrance | OPEN |
+| LIVE-003 | Privacy | Automated deletion of reviewed road reports (90-day proposal) | api | P3 | S | 08 | reports older than the policy are removed | OPEN (owner/legal) |
+| LIVE-004 | ETA | Per-road-class calibration (worker reports dominant class) | nav | P3 | S | 08 | buckets per class | OPEN |
+| LIVE-005 | QA | Close codes 4408/4409/4410 observed on a real client on staging; real-network latency | qa | P2 | S | 07 | evidence recorded | see LIVE_DELIVERY_QA_REPORT |

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { friendlyError } from '../../../packages/ui/src/format';
-import { MapView, currentPosition, directionsLink, distanceMeters, formatDistance, formatDuration, type LatLng, type MapMarker, type RouteLine } from '../../../packages/ui/src/maps';
+import { MapView, currentPosition, directionsLink, distanceMeters, formatDistance, formatDuration, useMapsConfig, type LatLng, type MapMarker, type RouteLine } from '../../../packages/ui/src/maps';
+import { routeOnDevice } from '../../../packages/ui/src/nav-client';
 import { openExternal } from '../../../packages/ui/src/native';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { storefrontFromSettings, type Storefront } from '../../../packages/ui/src/storefront';
@@ -93,15 +94,27 @@ export function StoreScreen({ api, storefront, user, onUser, mapsKey, onClose }:
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, []);
+  const mapsCfg = useMapsConfig(), independent = !!mapsCfg.navigation?.enabled;
   useEffect(() => {
     if (!target || !user) { setRoute(null); setRouteState('idle'); return; }
+    // Phase 07: with independent navigation on, the road route is calculated on this device from the Fayz road graph
+    // (no /store/route, no provider key). Unsupported coverage or no legal road is said honestly — never a guess.
+    if (independent) {
+      let cancelled = false; setRouteState('loading'); setRouteError('');
+      void routeOnDevice(user, target, 'car').then(r => {
+        if (cancelled) return;
+        if (r.status === 'ROUTE_READY' && r.route) { setRoute({ coordinates: r.route.geometry.map(([la, ln]) => [ln, la] as [number, number]), distanceMeters: r.route.distanceM, durationSeconds: r.route.durationS, attribution: '© OpenStreetMap', provider: 'fayz' }); setRouteState('ready'); }
+        else { setRoute(null); setRouteState('error'); setRouteError(r.status === 'OUTSIDE_COVERAGE' ? t('Joylashuvingiz xarita hududidan tashqarida — yoʻl hisoblanmadi') : r.status === 'NETWORK' || r.status === 'GRAPH_UNAVAILABLE' ? t('Yoʻl maʼlumoti yuklanmadi — internetni tekshiring') : t('Bu yerdan doʻkongacha avtomobil yoʻli topilmadi')); }
+      }).catch(() => { if (!cancelled) { setRoute(null); setRouteState('error'); setRouteError(t('Marshrutni hisoblab boʻlmadi')); } });
+      return () => { cancelled = true; };
+    }
     if (!storefront?.routing.available) { setRoute(null); setRouteState('unavailable'); return; }
     let cancelled = false; setRouteState('loading'); setRouteError('');
     api<{ route: RouteResult }>('/store/route', { method: 'POST', body: JSON.stringify({ lat: user.lat, lng: user.lng }) })
       .then(r => { if (!cancelled) { setRoute(r.route); setRouteState('ready'); } })
       .catch(e => { if (cancelled) return; const message = friendlyError(e); setRoute(null); if (/ulanmagan/.test(message)) setRouteState('unavailable'); else { setRouteState('error'); setRouteError(message); } });
     return () => { cancelled = true; };
-  }, [target?.lat, target?.lng, user?.lat, user?.lng, storefront?.routing.available]);
+  }, [target?.lat, target?.lng, user?.lat, user?.lng, storefront?.routing.available, independent]);
   const locate = async () => {
     setLocating(true); setLocError('');
     try { onUser(await detectLocation()); } catch (e) { setLocError(friendlyError(e)); } finally { setLocating(false); }

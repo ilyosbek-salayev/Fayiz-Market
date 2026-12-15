@@ -8,6 +8,7 @@ import { adminLoginSchema } from '@fayz/shared';
 import { ownerOnly } from './http';
 import { audit, clientIp, limitOr429, fail, parse, sha256, type Env } from './lib';
 import { realtimeUpgrade } from './realtime';
+import { liveSignOut, registerLiveUpgrades } from './live';
 
 
 export function registerAdminAuth(app: Hono<Env>) {
@@ -57,13 +58,14 @@ export function registerAdminAuth(app: Hono<Env>) {
   });
   // WebSocket upgrades cannot send an Authorization header: the session token comes as a subprotocol instead.
   app.get('/admin/realtime', c => realtimeUpgrade(c.req.raw, c.env));
+  registerLiveUpgrades(app); // Phase 07: /live/* WebSockets authenticate by subprotocol (session token or ticket)
   // Staff data must never sit in a browser/PWA or shared cache.
   app.use('/admin/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
   app.use('/admin/*', requireAdmin);
   app.use('/admin/*', confineCourier);
   app.use('/courier/*', requireAdmin);
   app.use('/courier/*', courierOnly);
-  app.post('/admin/logout', async c => { const token = c.req.header('Authorization')!.slice(7), hash = await sha256(token); await c.env.DB.batch([c.env.DB.prepare('DELETE FROM push_tokens WHERE session_hash=?').bind(hash), c.env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash)]); return c.json({ ok: true }); });
+  app.post('/admin/logout', async c => { const token = c.req.header('Authorization')!.slice(7), hash = await sha256(token); await c.env.DB.batch([c.env.DB.prepare('DELETE FROM push_tokens WHERE session_hash=?').bind(hash), c.env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash)]); if (c.get('admin').role === 'courier') await liveSignOut(c.env, c.get('admin').id, hash); return c.json({ ok: true }); });
   app.get('/admin/me', async c => {
     const me = await c.env.DB.prepare('SELECT id,email,role,name,phone FROM admins WHERE id=?').bind(c.get('admin').id).first();
     return c.json({ admin: me });

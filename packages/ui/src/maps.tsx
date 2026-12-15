@@ -29,14 +29,19 @@ export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 // ---------- Fayz Map Engine configuration (from /storefront.maps) ----------
 export type NavigationConfig = { enabled: boolean; offline: boolean; matching: boolean; eta: boolean; closures: boolean; routeSync: boolean };
 export const NAV_OFF: NavigationConfig = { enabled: false, offline: false, matching: false, eta: false, closures: false, routeSync: false };
-export type MapsConfig = { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null; navigation?: NavigationConfig };
-let mapsConfig: MapsConfig & { origin: string; navigation: NavigationConfig } = { engine: 'legacy', base: null, offline: false, search: false, deliveryAreaKm: null, navigation: NAV_OFF, origin: '' };
+export type LiveConfig = { enabled: boolean; background: boolean; dispatcher: boolean; multiStop: boolean; entrance: boolean; overlayCache: boolean; calibration: boolean; notifications: boolean };
+export const LIVE_OFF: LiveConfig = { enabled: false, background: false, dispatcher: false, multiStop: false, entrance: false, overlayCache: false, calibration: false, notifications: false };
+export type MapsConfig = { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null; navigation?: NavigationConfig; live?: LiveConfig };
+let mapsConfig: MapsConfig & { origin: string; navigation: NavigationConfig; live: LiveConfig } = { engine: 'legacy', base: null, offline: false, search: false, deliveryAreaKm: null, navigation: NAV_OFF, live: LIVE_OFF, origin: '' };
 const mapListeners = new Set<() => void>();
 /** Called by the apps once /storefront arrives. `origin` is the API origin (the apps may run from a file/asset URL). */
 export function configureMaps(origin: string, config?: Partial<MapsConfig> | null) {
   // Older API builds send no `navigation`: navigation stays off (never assumed on). It also needs the Fayz engine.
   const next = { ...mapsConfig, engine: 'legacy' as const, base: null, offline: false, search: false, deliveryAreaKm: null, ...(config || {}), origin };
   next.navigation = next.engine === 'fayz' && config?.navigation?.enabled ? { ...NAV_OFF, ...config.navigation } : NAV_OFF;
+  // Live delivery needs the independent navigation stack; an older API (no `live`) keeps it off.
+  next.live = { ...LIVE_OFF, ...(config?.live || {}) };
+  if (!next.navigation.enabled || !config?.live?.enabled) next.live = { ...LIVE_OFF, dispatcher: !!config?.live?.dispatcher, notifications: !!config?.live?.notifications };
   if (JSON.stringify(next) === JSON.stringify(mapsConfig)) return;
   mapsConfig = next; manifestPromise = null; mapListeners.forEach(l => l());
 }
@@ -231,7 +236,7 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
  * moved it (GPS, a saved point). A map that merely resized — the Android keyboard opening shrinks the WebView —
  * or Google's first «idle» used to report the untouched default centre as if the customer had chosen it.
  */
-export function MapView({ apiKey, center, markers = [], route = null, picker, onPick, onAddress, fit, className = '' }: { apiKey?: string; center?: LatLng | null; markers?: MapMarker[]; route?: RouteLine | null; picker?: boolean; onPick?: (p: LatLng) => void; onAddress?: (address: string, precision?: Precision) => void; fit?: boolean; className?: string }) {
+export function MapView({ apiKey, center, markers = [], route = null, picker, onPick, onAddress, fit, refit, className = '' }: { refit?: number; apiKey?: string; center?: LatLng | null; markers?: MapMarker[]; route?: RouteLine | null; picker?: boolean; onPick?: (p: LatLng) => void; onAddress?: (address: string, precision?: Precision) => void; fit?: boolean; className?: string }) {
   const maps = useMapsConfig(); const independent = maps.engine === 'fayz' && !!maps.base;
   const box = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
@@ -280,7 +285,15 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
     const t = window.setTimeout(() => { panned.current = false; }, 2000);
     return () => window.clearTimeout(t);
   }, [state, center?.lat, center?.lng]);
-  useEffect(() => { if (state === 'ready') engine.current?.setMarkers(markers, !!fit, !!picker, route); }, [state, JSON.stringify(markers), route]);
+  // `refit` (optional counter): fit only on the first draw and when it changes (a «recenter» tap) — live markers then
+  // move without pulling the camera away from where the user is looking. Without it the previous behaviour stays.
+  const lastFit = useRef<number | null>(null);
+  useEffect(() => {
+    if (state !== 'ready') return;
+    const doFit = !!fit && (refit === undefined || lastFit.current !== refit);
+    if (refit !== undefined && doFit) lastFit.current = refit;
+    engine.current?.setMarkers(markers, doFit, !!picker, route);
+  }, [state, JSON.stringify(markers), route, refit]);
 
   if (state === 'failed') {
     // Every known point is listed with its own link, so courier and destination stay usable without a map.

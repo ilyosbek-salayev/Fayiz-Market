@@ -9,6 +9,7 @@ import { notify, pushCustomer } from './push';
 import { customerPaymentView } from './payments';
 import { computeRoute, routingProvider } from './routing';
 import { customerRouteView, deleteRoute, registerRouteSync } from './navigation';
+import { liveAfterTransition, liveFlag, registerLiveFix } from './live';
 
 type OrderRow = { id: number; order_number: string; customer_name: string; phone: string; address: string; note: string; status: string; total: number; created_at: string; customer_id: number | null; delivery_lat: number | null; delivery_lng: number | null; delivery_details: string; delivery_fee_pending?: number; discount_total?: number; fulfillment?: 'delivery' | 'pickup'; payment_method?: 'cash' | 'card_terminal' | 'bank_transfer' | 'payme' | 'click'; payment_status?: string; paid_at?: string | null; payment_note?: string; delivery_fee?: number };
 type DeliveryRow = { order_id: number; courier_id: number; status: DeliveryStatus; version: number; assigned_at: string; accepted_at: string | null; picked_up_at: string | null; arrived_at: string | null; handed_over_at: string | null; confirmed_at: string | null; updated_at: string; decline_reason: string; courier_name: string; courier_phone: string };
@@ -94,6 +95,7 @@ export function registerDelivery(app: App) {
     ]);
     if (!updated.meta.changes) fail(409, 'ALREADY_CONFIRMED', 'Buyurtma allaqachon tasdiqlangan');
     await deleteRoute(c.env, order.id);
+    await liveAfterTransition(c.env, order.id, { ended: 'confirmed' });
     await orderEvent(c.env.DB, order.id, 'customer', order.customer_id, 'delivery_confirmed');
     await notify(c.env, ctxOf(c), { audience: 'staff', orderId: order.id, kind: 'delivery_confirmed', title: `${order.order_number} qabul qilindi`, body: 'Mijoz buyurtmani olganini tasdiqladi' });
     return c.json({ ok: true, stage: 'delivered' });
@@ -175,8 +177,11 @@ export function registerDelivery(app: App) {
     }
     await orderEvent(c.env.DB, id, 'admin', admin.id, current ? 'courier_reassigned' : 'courier_assigned', { courierId, previous: current?.courier_id ?? null });
     if (current) await deleteRoute(c.env, id); // the previous courier's route is not shown for the new courier
+    if (current) await liveAfterTransition(c.env, id, { reassigned: true });
     await audit(c.env.DB, admin.id, current ? 'courier.reassign' : 'courier.assign', `order:${id}`, { courierId });
     await notify(c.env, ctxOf(c), { audience: 'courier', recipientId: courierId, orderId: id, kind: 'assigned', title: `Yangi yetkazish: ${order!.order_number}`, body: `${money(order!.total)} — qabul qiling yoki rad eting` });
+    // Phase 07 (flag delivery_notifications): the customer learns a courier was assigned (no courier location in the payload).
+    if (await liveFlag(c.env, 'delivery_notifications')) await pushCustomer(c.env, ctxOf(c), order!.customer_id, { orderId: id, kind: 'delivery_assigned', title: 'Kuryer tayinlandi', body: `${order!.order_number} — kuryer tez orada buyurtmani olib ketadi` }, true);
     return c.json({ ok: true });
   });
 
@@ -193,6 +198,7 @@ export function registerDelivery(app: App) {
     if (!res.meta.changes) fail(409, 'NOT_RESOLVABLE', 'Faqat topshirilgan yoki eʼtiroz bildirilgan yetkazish hal qilinadi');
     await orderEvent(c.env.DB, id, 'admin', admin.id, 'delivery_resolved', reason);
     await deleteRoute(c.env, id);
+    await liveAfterTransition(c.env, id, { ended: 'resolved' });
     await audit(c.env.DB, admin.id, 'delivery.resolve', `order:${id}`, { reason });
     return c.json({ ok: true });
   });
@@ -254,6 +260,7 @@ export function registerDelivery(app: App) {
   });
 
   registerRouteSync(app); // Phase 06: must precede the generic action route below
+  registerLiveFix(app); // Phase 07: Android background fixes (same reason)
   app.post('/courier/deliveries/:id/:action', async c => {
     const me = c.get('admin'), id = idFrom(c.req.param('id')), action = c.req.param('action') as CourierAction;
     if (!courierTransitions[action]) fail(404, 'NOT_FOUND', 'Amal topilmadi');
@@ -274,6 +281,8 @@ export function registerDelivery(app: App) {
     if (!res.meta.changes) fail(409, 'STALE', 'Holat boshqa joyda oʻzgardi. Yangilab, qayta urinib koʻring');
     await orderEvent(c.env.DB, id, 'courier', me.id, `courier_${action}`, input.reason || '');
     if (action === 'decline' || action === 'handover') await deleteRoute(c.env, id); // the synced route ends with the delivery
+    // Live session: status to subscribers, or end it (handover stops tracking — confirmation pending is not a reason to track).
+    await liveAfterTransition(c.env, id, action === 'decline' || action === 'handover' ? { ended: next! } : { status: next! });
     const ctx = ctxOf(c);
     const customerText: Partial<Record<CourierAction, [string, string]>> = {
       accept: ['Kuryer buyurtmangizni qabul qildi', 'Tez orada yoʻlga chiqadi'],
@@ -282,7 +291,8 @@ export function registerDelivery(app: App) {
       arrive: ['Kuryer manzilga yetib keldi', 'Iltimos, buyurtmani qabul qilib oling'],
       handover: ['Buyurtmani qabul qilganingizni tasdiqlang', 'Ilovani ochib, qabul qilganingizni tasdiqlang'],
     };
-    if (customerText[action]) await pushCustomer(c.env, ctx, order.customer_id, { orderId: id, kind: `delivery_${action}`, title: customerText[action]![0], body: `${order.order_number} — ${customerText[action]![1]}` });
+    if (customerText[action]) await pushCustomer(c.env, ctx, order.customer_id, { orderId: id, kind: `delivery_${action}`, title: customerText[action]![0], body: `${order.order_number} — ${customerText[action]![1]}` }, await liveFlag(c.env, 'delivery_notifications'));
+    if (action === 'accept' && await liveFlag(c.env, 'delivery_notifications')) await notify(c.env, ctx, { audience: 'staff', orderId: id, kind: 'courier_accepted', title: `${order.order_number}: kuryer qabul qildi`, body: 'Kuryer doʻkonga yoʻl oladi' });
     if (action === 'decline') await notify(c.env, ctx, { audience: 'staff', orderId: id, kind: 'courier_declined', title: `${order.order_number}: kuryer rad etdi`, body: 'Boshqa kuryer tayinlang' });
     if (action === 'handover') await notify(c.env, ctx, { audience: 'staff', orderId: id, kind: 'handed_over', title: `${order.order_number} topshirildi`, body: 'Mijoz tasdigʻi kutilmoqda' });
     return c.json({ ok: true, status: next });

@@ -25,11 +25,11 @@ export class NavigationSession {
   /** Couriers on a vehicle may finish on foot (pedestrian zone, walled yard) — at most this far. */
   walkLastM = 400;
   /** matching: snap GPS to roads (navigation_matching flag); dynamicEta: adjust ETA by observed pace (navigation_eta). */
-  private matching: boolean; private dynamicEta: boolean;
+  private matching: boolean; private dynamicEta: boolean; private historicalFactor: number | undefined;
   private last: { state: NavState; eta: Parameters<EtaTracker['update']>[0] } | null = null;
-  constructor(router: Router, profile: Profile, destination: LL, opts: { closedSegments?: Set<number>; lang?: Lang; matching?: boolean; dynamicEta?: boolean } = {}) {
+  constructor(router: Router, profile: Profile, destination: LL, opts: { closedSegments?: Set<number>; lang?: Lang; matching?: boolean; dynamicEta?: boolean; historicalFactor?: number } = {}) {
     this.router = router; this.profile = profile; this.dest = destination; this.closed = opts.closedSegments; this.lang = opts.lang || 'uz';
-    this.matching = opts.matching ?? true; this.dynamicEta = opts.dynamicEta ?? true;
+    this.matching = opts.matching ?? true; this.dynamicEta = opts.dynamicEta ?? true; this.historicalFactor = opts.historicalFactor;
     this.gps = new GpsFilter(profile === 'car' ? 35 : profile === 'moto' ? 25 : profile === 'bike' ? 12 : 4);
     this.matcher = new MapMatcher(router, profile);
   }
@@ -95,7 +95,7 @@ export class NavigationSession {
     const route = this.route!, total = this.cumDist.at(-1)!, remainingM = Math.max(0, total - this.progressM);
     const remainingBaseS = Math.max(0, this.edgeCumTime.at(-1)! - this.timeAt(this.progressM));
     const expectedMps = remainingBaseS > 0 ? remainingM / remainingBaseS : 1;
-    const etaInput = { now, remainingBaseS, remainingM, unknownSpeedShare: route.unknownSpeedShare, observedMps: this.dynamicEta ? gps.speedMps : null, expectedMps, moving: !gps.stationary && (gps.speedMps ?? 0) > 1, gpsQuality: gps.quality, observationAt: pos.at };
+    const etaInput = { now, remainingBaseS, remainingM, unknownSpeedShare: route.unknownSpeedShare, observedMps: this.dynamicEta ? gps.speedMps : null, expectedMps, moving: !gps.stationary && (gps.speedMps ?? 0) > 1, gpsQuality: gps.quality, observationAt: pos.at, historicalFactor: this.historicalFactor };
     const eta = this.eta.update(etaInput);
     const nextIdx = this.maneuvers.findIndex(m => m.atDistanceM > this.progressM + 5);
     const next = nextIdx >= 0 ? this.maneuvers[nextIdx] : null;

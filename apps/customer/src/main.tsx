@@ -286,7 +286,9 @@ function App() {
   // Every 30 s while visible, and at once when the customer comes back to the app (the courier at the door has just
   // marked the hand-over: the confirmation must not wait for the next 30-second tick).
   useEffect(() => { if(!savedOrders.length && !customer) return; void refreshOrders(true); const t=setInterval(() => { if(document.visibilityState==='visible') void refreshOrders(true); },30000); const back=() => { if(document.visibilityState==='visible') void refreshOrders(true); }; document.addEventListener('visibilitychange',back); window.addEventListener('online',back); window.addEventListener('focus',back); return () => { clearInterval(t); document.removeEventListener('visibilitychange',back); window.removeEventListener('online',back); window.removeEventListener('focus',back); }; },[savedOrders.length,customer]);
-  useEffect(() => { const open=() => { setSelected(null); setTab('orders'); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);
+  // Notification tap (e.g. «Buyurtmangiz yoʻlda»): open Orders and, when that order is being delivered, its tracking.
+  const ordersRef = useRef(orders); ordersRef.current = orders;
+  useEffect(() => { const open=(e: Event) => { setSelected(null); setTab('orders'); const o=ordersRef.current[Number((e as CustomEvent).detail)]; if(o && ['picked_up','on_the_way','arrived'].includes(o.stage)) setTracking(o); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);
   const orderList = useMemo(() => { const ids=[...new Set([...accountOrders.map(o => o.id),...savedOrders.map(o => o.id)])].sort((a,b) => b-a); return ids.map(id => ({id,order:orders[id],saved:savedOrders.find(o => o.id===id)})); },[accountOrders,savedOrders,orders]);
   const awaiting = orderList.map(x => x.order).filter((o):o is OrderView => !!o && o.canConfirm);
   const activeOrders = orderList.map(x => x.order).filter((o):o is OrderView => !!o && !['delivered','cancelled'].includes(o.status) && !o.canConfirm);

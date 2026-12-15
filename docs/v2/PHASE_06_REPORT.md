@@ -74,7 +74,18 @@ for Preview branches»ni oʻchirish (yoki koʻrib chiqilgan `previews` konfigura
 
 ## 8. Regressiya, staging, production
 
-To'ldiriladi: [TEST_BASELINE.md](TEST_BASELINE.md) «Phase 06 regression», [../QA_CHECKPOINT.md](../QA_CHECKPOINT.md).
+| Band | Natija (dalil) |
+|---|---|
+| Regressiya | typecheck, unit 198/198, API 579/579, integratsiya 38/38, barcha UI to'plamlari PASS — [TEST_BASELINE.md](TEST_BASELINE.md) «Phase 06 regression» |
+| Release gate (dry-run) | PASS — 198 test, migratsiya yoʻq (`artifacts/reports/phase06/gate-dry-run.log`) |
+| Staging | deploy 5/5 (Worker versiyasi `3886c5ac`), R2 `maps/v1/` 31 obyekt; graf `2026-12-13-g1` 6 003 493 bayt, SHA-256 `6b3d05a9…` mos (2026-12-15 qayta tekshirildi), Range 206, `nav/` tashqaridan 404; navigatsiya flaglari faqat staging D1'da yoqilgan |
+| Production kodi | `38e61ce` push qilindi (2026-12-14, egasi brifidagi ruxsat bilan), deployment `20a86306`, `verify-production` HEALTHY, GitHub `verify` + `production-verify` success |
+| Production maʼlumoti | **graf production R2'ga yuklanmagan**; `/maps/v1/manifest.json` 404 (map_engine oʻchiq); `storefront.maps.navigation` — hammasi `false` (2026-12-15 faqat oʻqib tekshirildi) |
+| Workers Builds check | qizil — CF-BUILD-002 (§7); production deploy bunga bogʻliq emas |
+
+Muhim: production deploy muvaffaqiyatli boʻlgani navigatsiya yoqilganini **anglatmaydi** — flaglar `ready: false`.
+Qolgan talablar (Phase 07 va keyingi bosqichlarga): real qurilma va dala sinovi (NAV-001), Android SDK/APK (MAP-003),
+`route_sync` uchun yuridik koʻrib chiqish (NAV-002), grafni production R2'ga yuklash (alohida ruxsat bilan).
 
 ## 9. NOT TESTED / BLOCKED
 

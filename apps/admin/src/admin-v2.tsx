@@ -9,6 +9,8 @@ import { EmptyState, Modal } from './components';
 import { NotificationSettings, WebPushSettings } from './notification-settings';
 import type { Notice, Request } from './expansion';
 import { NotificationHistory } from './admin-ops';
+import { DispatcherPanel } from './dispatcher';
+import { useMapsConfig } from '../../../packages/ui/src/maps';
 
 /** List row from the mockups: icon chip, title, caption, chevron. */
 export function NavRow({ icon, title, caption, onClick, end }: { icon: IconName; title: string; caption?: ReactNode; onClick?: () => void; end?: ReactNode }) {
@@ -87,7 +89,9 @@ export function CouriersView({ request, orders, onOpenOrder }: { request: Reques
   useEffect(() => { request<{ couriers: Courier[] }>('/admin/couriers').then(r => setList(r.couriers)).catch(e => setError(friendlyError(e))); }, []);
   const ACTIVE = ['assigned', 'accepted', 'picked_up', 'on_the_way', 'arrived', 'handed_over'];
   const deliveries = orders.filter(o => o.deliveryStatus && (tab === 'active' ? ACTIVE.includes(o.deliveryStatus) : !ACTIVE.includes(o.deliveryStatus)));
+  const maps = useMapsConfig();
   return <>
+    {maps.live?.dispatcher && <><h2 className="t-h2 section-title">Dispetcher</h2><DispatcherPanel request={request} onOpenOrder={onOpenOrder} /></>}
     <div className="seg-chips" role="tablist">{([['active', 'Faol'], ['done', 'Yakunlangan']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
     {deliveries.length ? <div className="recent-list">{deliveries.map(o => <button key={o.id} type="button" className="recent-card tall" onClick={() => onOpenOrder(o.id)}>
       <span className="recent-main"><strong className="num">{o.orderNumber}</strong><span className="t-caption">{o.courierName || 'Kuryer'} · {formatDateTime(o.createdAt)}</span><span className="recent-link">Yetkazma tafsiloti</span></span>

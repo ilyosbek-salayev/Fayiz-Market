@@ -348,6 +348,23 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public long appVersionCode() {
       try { android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0); return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; } catch (Exception e) { return 0; }
     }
+    /** Phase 07 background location (admin/courier app only; the service is declared only in the admin manifest). */
+    @JavascriptInterface public boolean liveLocationSupported() {
+      try { getPackageManager().getServiceInfo(new android.content.ComponentName(MainActivity.this, LiveLocationService.class), 0); return true; } catch (Exception e) { return false; }
+    }
+    @JavascriptInterface public boolean liveLocationRunning() { return LiveLocationService.isRunning(); }
+    /** Started by the open app for the courier's active deliveries; the API base must be this app's own origin. */
+    @JavascriptInterface public void liveLocationStart(String api, String token, String orderIds) {
+      runOnUiThread(() -> {
+        if (api == null || !api.replaceAll("/+$", "").equals(apiUrl()) || !liveLocationSupported()) return;
+        String[] parts = orderIds == null ? new String[0] : orderIds.split(",");
+        long[] ids = new long[parts.length]; int n = 0;
+        for (String p : parts) { try { long v = Long.parseLong(p.trim()); if (v > 0) ids[n++] = v; } catch (Exception ignored) { } }
+        if (n == 0) { LiveLocationService.stop(MainActivity.this); return; }
+        LiveLocationService.start(MainActivity.this, apiUrl(), token, java.util.Arrays.copyOf(ids, n));
+      });
+    }
+    @JavascriptInterface public void liveLocationStop() { runOnUiThread(() -> LiveLocationService.stop(MainActivity.this)); }
     @JavascriptInterface public void requestNotifications() { runOnUiThread(MainActivity.this::askNotificationPermissionOnce); }
     @JavascriptInterface public boolean notificationsEnabled() { return Notifier.enabled(MainActivity.this); }
     @JavascriptInterface public boolean batteryRestricted() {

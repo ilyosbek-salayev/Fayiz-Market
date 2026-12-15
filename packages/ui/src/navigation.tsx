@@ -9,52 +9,31 @@ import { Icon } from './Icon';
 import { t } from './i18n';
 import { loadManifest, mapsBaseUrl, regionFor, useMapsConfig, MapView, formatDistance, type LatLng, type MapMarker } from './maps';
 import { offlineFile, packageState, type RegionInfo } from './map-offline';
-import type { WorkerIn, WorkerOut, WorkerState } from './nav-worker';
+import type { WorkerState } from './nav-worker';
+import { call, loadGraph } from './nav-client';
+export { loadGraph } from './nav-client';
 import { maneuverText, type Lang, type Maneuver } from '../../shared/src/nav/maneuvers';
 import { etaText } from '../../shared/src/nav/eta';
 import type { Overlay } from '../../shared/src/nav/overlay';
 import type { Profile } from '../../shared/src/nav/profiles';
 import type { RouteStatus } from '../../shared/src/nav/router';
 import { ROUTE_SYNC_VERSION, type RouteSync } from '../../shared/src/nav/routesync';
+import { setLiveProgress } from './live-courier';
+import { periodOf } from '../../shared/src/nav/calibration';
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-// ---------- worker client ----------
-let worker: Worker | null = null; let seq = 0;
-const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
-function call<T>(msg: Omit<WorkerIn, 'id'> & { type: WorkerIn['type'] }, transfer: Transferable[] = []): Promise<T> {
-  if (!worker) {
-    worker = new Worker(new URL('./nav-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<WorkerOut>) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); e.data.ok ? p.resolve(e.data.result) : p.reject(new Error(e.data.error)); };
-    worker.onerror = () => { pending.forEach(p => p.reject(new Error('ROUTE_CALCULATION_FAILED'))); pending.clear(); worker = null; };
-  }
-  const id = ++seq;
-  return new Promise<T>((resolve, reject) => { pending.set(id, { resolve: resolve as (v: unknown) => void, reject }); worker!.postMessage({ ...msg, id }, transfer); });
+// ---------- offline overlay cache (approved closures only; no positions, no personal data) ----------
+const OVERLAY_KEY = 'fayz_nav_overlay_v1', OVERLAY_MAX_AGE = 24 * 3600_000;
+function saveOverlay(o: Overlay) { try { localStorage.setItem(OVERLAY_KEY, JSON.stringify({ at: Date.now(), overlay: o })); } catch { /* storage full / private */ } }
+export function loadOverlay(now = Date.now()): { at: number; overlay: Overlay } | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(OVERLAY_KEY) || 'null') as { at: number; overlay: Overlay } | null;
+    if (!c || !c.overlay || now - c.at > OVERLAY_MAX_AGE) return null;
+    return { at: c.at, overlay: { ...c.overlay, closures: c.overlay.closures.filter(x => !x.until || Date.parse(x.until) > now) } };
+  } catch { return null; }
 }
-
-/** Loads the region graph into the worker: offline package first (checksummed at download), else /maps/v1. */
-export async function loadGraph(near?: LatLng | null): Promise<{ region: RegionInfo; source: 'offline' | 'network'; ms: number }> {
-  const manifest = await loadManifest();
-  const region = regionFor(manifest, near);
-  if (!region.graph) throw new Error('GRAPH_UNAVAILABLE');
-  const g = region.graph;
-  const st = await packageState(region.id);
-  let blob = st?.version === region.version && st.files[g.path]?.sha256 === g.sha256 ? await offlineFile(region.id, region.version, g.path) : null;
-  const source = blob ? 'offline' : 'network';
-  if (!blob) {
-    const base = mapsBaseUrl(); if (!base) throw new Error('GRAPH_UNAVAILABLE');
-    const res = await fetch(`${base}/${g.path.split('/').map(encodeURIComponent).join('/')}`);
-    if (!res.ok) throw new Error(res.status === 404 ? 'GRAPH_UNAVAILABLE' : 'NETWORK');
-    blob = await res.blob();
-  }
-  const buf = await blob.arrayBuffer();
-  if (source === 'network') {
-    const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (sum !== g.sha256) throw new Error('GRAPH_VERSION_MISMATCH');
-  }
-  const r = await call<{ ms?: number }>({ type: 'load', sha256: g.sha256, gz: buf } as never, [buf]);
-  return { region, source, ms: r.ms ?? 0 };
-}
+const formatClockShort = (ms: number) => new Intl.DateTimeFormat('uz-UZ', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
 
 // ---------- texts ----------
 const STATUS_TEXT: Record<RouteStatus | 'NETWORK' | 'NO_GPS', string> = {
@@ -95,12 +74,14 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
   const [lang, setLang] = useState<Lang>(savedLang);
   const [voice, setVoice] = useState(() => { try { return localStorage.getItem(VOICE_KEY) === '1'; } catch { return false; } });
   const [reporting, setReporting] = useState(false); const [reportNote, setReportNote] = useState(''); const [reportMsg, setReportMsg] = useState('');
-  const meta = useRef<{ graphVersion: string; mapVersion: string; overlayVersion: string; routeId: string; syncVersion: number; lastSync: number; lastEtaAt: number; spoken: string }>({ graphVersion: '', mapVersion: '', overlayVersion: '0', routeId: `o${orderId}-${Date.now().toString(36)}`, syncVersion: 0, lastSync: 0, lastEtaAt: 0, spoken: '' });
+  const meta = useRef<{ graphVersion: string; mapVersion: string; overlayVersion: string; routeId: string; syncVersion: number; liveRouteVersion: number; lastSync: number; lastEtaAt: number; spoken: string }>({ graphVersion: '', mapVersion: '', overlayVersion: '0', routeId: `o${orderId}-${Date.now().toString(36)}`, syncVersion: 0, liveRouteVersion: 0, lastSync: 0, lastEtaAt: 0, spoken: '' });
   const started = useRef(false);
 
   // Route sync: a new route version, a status change or ≥60 s with a moved ETA → one small POST. Never order status.
   const sync = async (st: WorkerState, polyline: string | null) => {
     if (!nav.routeSync) return;
+    // Live mode (Phase 07): ETA and progress travel over the live socket; route-sync carries only new geometry.
+    if (liveOn && !polyline) return;
     const m = meta.current, now = Date.now();
     const status: RouteSync['status'] = st.status === 'arrived' ? 'ARRIVED' : st.status === 'unavailable' ? 'UNAVAILABLE' : st.recalculated ? 'RECALCULATING' : 'ROUTE_READY';
     const etaAt = st.eta ? st.eta.arrivalAt : now + (st.durationS ?? 0) * 1000;
@@ -111,15 +92,38 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
     const body: RouteSync = { v: ROUTE_SYNC_VERSION, routeId: m.routeId, version: m.syncVersion, profile, leg, mapVersion: m.mapVersion, graphVersion: m.graphVersion, overlayVersion: m.overlayVersion,
       polyline: lastPolyline.current || '', distanceM: lastDistance.current, durationS: Math.round(st.eta?.remainingS ?? st.durationS ?? 0), etaAt: new Date(etaAt).toISOString(),
       etaLowS: st.eta?.lowS ?? 0, etaHighS: st.eta?.highS ?? 0, confidence: st.eta?.confidence ?? 'low', createdAt: new Date().toISOString(), observedAt: st.gps.last ? new Date(st.gps.last.at).toISOString() : null, status };
-    try { await request(`/courier/deliveries/${orderId}/route-sync`, { method: 'POST', body: JSON.stringify(body) }); } catch { /* best effort — the courier's navigation continues */ }
+    try { await request(`/courier/deliveries/${orderId}/route-sync`, { method: 'POST', body: JSON.stringify(body) }); if (body.polyline && status === 'ROUTE_READY') m.liveRouteVersion = body.version; } catch { /* best effort — the courier's navigation continues */ }
   };
   const lastPolyline = useRef<string | null>(null), lastDistance = useRef(0);
+  /** Trip summary for calibration: totals only — no coordinates, no order or courier id. */
+  const trip = useRef({ startedAt: 0, expectedS: 0, distanceM: 0, stationaryS: 0, lastAt: 0, sent: false });
+  const recordTrip = (st: WorkerState) => {
+    const tr = trip.current, now = Date.now();
+    if (!tr.startedAt) return;
+    if (!tr.expectedS && st.durationS) { tr.expectedS = st.durationS; tr.distanceM = st.distanceM ?? 0; }
+    if (st.gps.stationary) tr.stationaryS += Math.min(30, (now - tr.lastAt) / 1000);
+    tr.lastAt = now;
+    if (st.status === 'arrived' && !tr.sent && maps.live?.calibration && tr.expectedS) {
+      tr.sent = true;
+      void request('/courier/nav/trip-summary', { method: 'POST', body: JSON.stringify({ profile, roadClass: 'mixed', period: periodOf(tr.startedAt), expectedS: Math.round(tr.expectedS), actualS: Math.round((now - tr.startedAt) / 1000), stationaryS: Math.round(tr.stationaryS), distanceM: Math.round(tr.distanceM), graphVersion: meta.current.graphVersion }) }).catch(() => undefined);
+    }
+  };
+  const liveOn = !!maps.live?.enabled;
+  /** Progress for the live publisher (live-courier.ts): same route version the customer received. */
+  const publishProgress = (st: WorkerState) => {
+    if (!liveOn) return;
+    const routeStatus = st.status === 'arrived' ? 'ARRIVED' : st.status === 'unavailable' ? 'UNAVAILABLE' : st.status === 'recalculating' ? 'RECALCULATING' : meta.current.liveRouteVersion ? 'ROUTE_READY' : 'RECALCULATING';
+    setLiveProgress(orderId, { routeVersion: meta.current.liveRouteVersion, remainingM: Math.round(st.remainingM), etaAt: st.eta?.arrivalAt ?? null, etaLowS: st.eta?.lowS ?? null, etaHighS: st.eta?.highS ?? null,
+      confidence: st.eta?.confidence ?? null, routeStatus, matched: st.match && st.match.confidence >= 0.5 ? { lat: st.match.lat, lng: st.match.lng, conf: Math.round(st.match.confidence * 100) / 100 } : null });
+  };
 
   const apply = (st: WorkerState | null) => {
     if (!st) return;
     if (st.geometry) { setGeometry(st.geometry); lastPolyline.current = st.polyline; lastDistance.current = st.distanceM ?? 0; }
     setState(st);
-    void sync(st, st.polyline);
+    void sync(st, st.polyline).then(() => publishProgress(st));
+    recordTrip(st);
+    publishProgress(st);
     // Voice: the next maneuver once at ~150 m and once at ~30 m (no repetition), only when not muted.
     if (voice && st.next && st.distanceToNextM != null && typeof speechSynthesis !== 'undefined') {
       const band = st.distanceToNextM <= 40 ? 'near' : st.distanceToNextM <= 160 ? 'far' : '';
@@ -142,14 +146,32 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
         let overlay: Overlay | null = null;
         const notes: string[] = [];
         if (g.source === 'offline') notes.push(t('Yoʻl maʼlumoti qurilmadan (oflayn)'));
-        if (nav.closures) { try { overlay = await request<Overlay>('/courier/nav/overlay'); meta.current.overlayVersion = String(overlay.version); } catch { notes.push(t('Yopiq yoʻllar roʻyxati olinmadi — marshrut ularsiz hisoblandi')); } }
+        if (nav.closures) {
+          try { overlay = await request<Overlay>('/courier/nav/overlay'); meta.current.overlayVersion = String(overlay.version); if (maps.live?.overlayCache) saveOverlay(overlay); }
+          catch {
+            // Phase 07 (flag offline_overlay_cache): the last approved list, if fetched within 24 h; expired closures
+            // are dropped by their own `until`, and the screen says the list may be outdated.
+            const cached = maps.live?.overlayCache ? loadOverlay() : null;
+            if (cached) { overlay = cached.overlay; meta.current.overlayVersion = String(cached.overlay.version); notes.push(t('Yopiq yoʻllar: oxirgi saqlangan roʻyxat ({0}) — yangilanmagan boʻlishi mumkin', formatClockShort(cached.at))); }
+            else notes.push(t('Yopiq yoʻllar roʻyxati olinmadi — marshrut ularsiz hisoblandi'));
+          }
+        }
         setInfo(notes.join(' · '));
+        // Phase 07 (flag eta_calibration): a reliable aggregated factor for this profile / time of day, else none.
+        let calFactor: number | undefined;
+        if (maps.live?.calibration) { try { const cal = await request<{ factors: Record<string, { factor: number; reliable: boolean }> }>('/courier/nav/calibration'); const f = cal.factors[`${profile}|mixed|${periodOf(Date.now())}`]; if (f?.reliable) calFactor = f.factor; } catch { /* no calibration: route estimate only */ } }
+        trip.current = { startedAt: Date.now(), expectedS: 0, distanceM: 0, stationaryS: 0, lastAt: Date.now(), sent: false };
         if (cancelled) return;
         if (!navigator.geolocation) throw new Error('NO_GPS');
-        const first = await new Promise<GeolocationPosition>((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }));
+        // First fix through a short-lived watch: works next to the app's live-tracking watch (a one-shot
+        // getCurrentPosition can time out while another watch is active on some engines).
+        const first = await new Promise<GeolocationPosition>((res, rej) => {
+          let done = false; const id = navigator.geolocation.watchPosition(p => { if (done) return; done = true; navigator.geolocation.clearWatch(id); window.clearTimeout(timer); res(p); }, e => { if (done || e.code !== 1) return; done = true; navigator.geolocation.clearWatch(id); window.clearTimeout(timer); rej(e); }, { enableHighAccuracy: true, maximumAge: 10000 });
+          const timer = window.setTimeout(() => { if (done) return; done = true; navigator.geolocation.clearWatch(id); rej({ code: 3, message: 'timeout' }); }, 20000);
+        });
         const origin = { lat: first.coords.latitude, lng: first.coords.longitude, accuracy: first.coords.accuracy };
         setPos(origin);
-        const r = await call<{ status: RouteStatus; message?: string; state: WorkerState | null }>({ type: 'start', profile, destination, origin, overlay, lang, matching: nav.matching, dynamicEta: nav.eta } as never);
+        const r = await call<{ status: RouteStatus; message?: string; state: WorkerState | null }>({ type: 'start', profile, destination, origin, overlay, lang, matching: nav.matching, dynamicEta: nav.eta, historicalFactor: calFactor } as never);
         if (cancelled) return;
         if (r.status !== 'ROUTE_READY' || !r.state) { setError(navStatusText(r.status)); setPhase('error'); return; }
         apply(r.state); setPhase('ready'); started.current = true;
@@ -166,7 +188,7 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
         setError(code === 'GPS_DENIED' ? t('Joylashuvga ruxsat berilmagan yoki GPS yoʻq') : navStatusText(code)); setPhase('error');
       }
     })();
-    return () => { cancelled = true; if (watch != null) navigator.geolocation.clearWatch(watch); window.clearInterval(timer); if (started.current) void call({ type: 'stop' } as never).catch(() => undefined); if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };
+    return () => { cancelled = true; setLiveProgress(orderId, null); if (watch != null) navigator.geolocation.clearWatch(watch); window.clearInterval(timer); if (started.current) void call({ type: 'stop' } as never).catch(() => undefined); if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };
   }, [orderId, destination.lat, destination.lng, profile, leg]);
 
   const toggleVoice = () => { const next = !voice; setVoice(next); try { localStorage.setItem(VOICE_KEY, next ? '1' : '0'); } catch { /* */ } if (!next && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };

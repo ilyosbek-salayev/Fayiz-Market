@@ -12,7 +12,7 @@ import type { Lang } from '../../shared/src/nav/maneuvers';
 
 export type WorkerIn =
   | { type: 'load'; id: number; sha256: string; gz: ArrayBuffer }
-  | { type: 'start'; id: number; profile: Profile; destination: { lat: number; lng: number }; origin: { lat: number; lng: number; accuracy: number }; overlay: Overlay | null; lang: Lang; matching: boolean; dynamicEta: boolean }
+  | { type: 'start'; id: number; profile: Profile; destination: { lat: number; lng: number }; origin: { lat: number; lng: number; accuracy: number }; overlay: Overlay | null; lang: Lang; matching: boolean; dynamicEta: boolean; historicalFactor?: number }
   | { type: 'gps'; id: number; obs: { lat: number; lng: number; accuracy: number; at: number; speed: number | null; heading: number | null } }
   | { type: 'tick'; id: number }
   | { type: 'route'; id: number; profile: Profile; from: { lat: number; lng: number }; to: { lat: number; lng: number }; overlay: Overlay | null }
@@ -53,7 +53,7 @@ self.onmessage = async (ev: MessageEvent<WorkerIn>) => {
     }
     if (m.type === 'start') {
       const closed = closedSegments(graph, router.index(), m.overlay, m.profile, Date.now());
-      session = new NavigationSession(router, m.profile, m.destination, { closedSegments: closed, lang: m.lang, matching: m.matching, dynamicEta: m.dynamicEta }); sentVersion = -1;
+      session = new NavigationSession(router, m.profile, m.destination, { closedSegments: closed, lang: m.lang, matching: m.matching, dynamicEta: m.dynamicEta, historicalFactor: m.historicalFactor }); sentVersion = -1;
       const r = session.plan(m.origin, m.origin.accuracy);
       return reply({ status: r.status, message: r.message, state: session.currentRoute ? view(session.update({ ...m.origin, at: Date.now(), speed: null, heading: null }, Date.now())) : null });
     }

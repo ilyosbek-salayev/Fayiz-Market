@@ -11,7 +11,7 @@ preview_urls = false
 ENVIRONMENT = "production"
 APP_ORIGIN = "https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev"
 # V2.0 Phase 05: not-ready modules staging may switch on for QA (features.ts). Never set in /wrangler.toml.
-FEATURE_PREVIEW = "map_engine,map_offline,map_search,navigation,navigation_offline,navigation_matching,navigation_eta,road_closures,route_sync"
+FEATURE_PREVIEW = "map_engine,map_offline,map_search,navigation,navigation_offline,navigation_matching,navigation_eta,road_closures,route_sync,live_delivery,courier_management,background_location,delivery_notifications,multi_stop_delivery,entrance_intelligence,eta_calibration,offline_overlay_cache"
 PUBLIC_BASE_URL = "https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev"
 
 [[d1_databases]]

@@ -11,6 +11,7 @@ import { NETWORK_MESSAGE, formatDateTime, friendlyError } from '../../../package
 import { MapView, directionsLink, formatCoords, useMapsConfig, type LatLng, type MapMarker } from '../../../packages/ui/src/maps';
 import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { NavigationScreen } from '../../../packages/ui/src/navigation';
+import { useLiveCourier } from '../../../packages/ui/src/live-courier';
 import { keepScreenOn, openExternal } from '../../../packages/ui/src/native';
 import { agoText, deliveryNames } from '../../../packages/ui/src/stages';
 import { pendingNativeOrder, acknowledgeNativeOrder } from './push-register';
@@ -40,7 +41,7 @@ const stepCards: Record<string, [string, string, IconName]> = {
   handed_over: ['Topshirildi', 'Mijoz ilovada tasdiqlashi kutilmoqda — yetkazma hali yakunlanmagan.', 'clock'],
 };
 
-export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; syncVersion?: number; latestNotice?: number }) {
+export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice, liveAuth }: { request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; liveAuth?: { api: string; token: string }; syncVersion?: number; latestNotice?: number }) {
   const mapsCfg = useMapsConfig();
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
@@ -52,8 +53,17 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
   useEffect(() => { if (syncVersion !== undefined) void load(); }, [syncVersion]);
   useEffect(() => { const open = (e: Event) => { const id = Number((e as CustomEvent).detail); if (Number.isSafeInteger(id) && id > 0) { acknowledgeNativeOrder(id); setTab('active'); setOpenId(id); } }; window.addEventListener('fayz-open-order', open); const pending = pendingNativeOrder(); if (pending) open(new CustomEvent('fayz-open-order', { detail: pending })); return () => window.removeEventListener('fayz-open-order', open); }, []);
   const sharing = (rows || []).filter(r => SHARE.includes(r.status));
-  const tracker = useLocationSharing(request, sharing.map(r => r.id));
-  const list = (rows || []).filter(r => tab === 'active' ? ACTIVE.includes(r.status) || r.status === 'handed_over' : !ACTIVE.includes(r.status) && r.status !== 'handed_over');
+  // Phase 07: live publishing over WebSocket (no D1 write per position) when live_delivery is on; otherwise the
+  // existing location sharing, unchanged. Exactly one of the two runs.
+  const liveOn = !!mapsCfg.live?.enabled && !!liveAuth?.token;
+  const [stops, setStops] = useState<number[]>([]);
+  useEffect(() => { if (liveOn && mapsCfg.live?.multiStop) request<{ order: number[] }>('/courier/stops').then(r => setStops(r.order)).catch(() => undefined); }, [liveOn, mapsCfg.live?.multiStop, syncVersion]);
+  const legacy = useLocationSharing(request, liveOn ? [] : sharing.map(r => r.id));
+  const live = useLiveCourier(liveAuth?.api || '', liveAuth?.token || '', liveOn ? sharing : [], currentStop(sharing, stops), liveOn, () => void load(), !!mapsCfg.live?.background);
+  const tracker: Tracker = liveOn ? { state: live.state === 'paused' ? 'off' : live.state, last: live.last, sentAt: live.sentAt, message: live.paused ? 'Kuzatuv toʻxtatilgan — mijoz joylashuvingizni koʻrmaydi.' : live.message, live } : legacy;
+  const list = (rows || []).filter(r => tab === 'active' ? ACTIVE.includes(r.status) || r.status === 'handed_over' : !ACTIVE.includes(r.status) && r.status !== 'handed_over')
+    // Multi-stop (dispatcher-approved order): active deliveries follow the stop sequence.
+    .sort((x, y) => tab === 'active' && stops.length ? (stops.indexOf(x.id) + 1 || 99) - (stops.indexOf(y.id) + 1 || 99) : 0);
   useBackClose(!!openId, () => { setOpenId(0); void load(); });
   if (openId) return <CourierDetail id={openId} request={request} mapsKey={mapsKey} tracker={tracker} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
   return <div className="courier-shell">
@@ -70,6 +80,7 @@ export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPan
     {tab === 'profile' ? <div className="courier-list">
       <div className="panel"><div className="courier-me"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><strong>{me.name || 'Kuryer'}</strong><span className="t-caption">{me.email}</span></div></div></div>
       {securityPanel}
+      {mapsCfg.live?.dispatcher && <AvailabilityPanel request={request} />}
       {mapsCfg.engine === 'fayz' && mapsCfg.offline && <div className="panel courier-offline-maps"><h3 className="t-h2">Oflayn xarita</h3><OfflineMapsPanel /></div>}
       <PasswordPanel request={request} />
       {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={() => { clearCourierCache(); onLogout(); }}><Icon name="logout" size={18} />Hisobdan chiqish</button>
@@ -170,7 +181,16 @@ function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { i
 }
 
 // ---------------------------------------------------------------- Location sharing (foreground)
-type Tracker = { state: 'off' | 'starting' | 'on' | 'denied' | 'error'; last: (LatLng & { accuracy: number }) | null; sentAt: number; message: string };
+type Tracker = { state: 'off' | 'starting' | 'on' | 'denied' | 'error'; last: (LatLng & { accuracy: number }) | null; sentAt: number; message: string; live?: ReturnType<typeof useLiveCourier> };
+/** Multi-stop privacy: with several deliveries on the road only the current stop's customer may follow the courier
+ *  (dispatcher order first, else the first one on the way). One delivery → no restriction (null). */
+function currentStop(rows: { id: number; status: string }[], order: number[]): number | null {
+  const road = rows.filter(r => ['picked_up', 'on_the_way', 'arrived'].includes(r.status));
+  if (road.length <= 1) return null;
+  const byOrder = order.find(id => road.some(r => r.id === id));
+  if (byOrder) return byOrder;
+  return (road.find(r => r.status === 'arrived') || road.find(r => r.status === 'on_the_way') || road[0]).id;
+}
 /** Shares the device position for the given active deliveries while the app is open (every ≥15 s or ≥30 m). */
 function useLocationSharing(request: Request, ids: number[]): Tracker {
   const [tracker, setTracker] = useState<Tracker>({ state: 'off', last: null, sentAt: 0, message: '' });
@@ -193,12 +213,28 @@ function useLocationSharing(request: Request, ids: number[]): Tracker {
   }, [key]);
   return tracker;
 }
+/** Courier availability for the dispatcher (no location involved; «Ishda emas» never shares a position). */
+function AvailabilityPanel({ request }: { request: Request }) {
+  const [v, setV] = useState<string | null>(null); const [err, setErr] = useState('');
+  useEffect(() => { request<{ availability: string }>('/courier/stops').then(r => setV(r.availability)).catch(() => setV('available')); }, []);
+  const set = async (s: string) => { setErr(''); try { await request('/courier/availability', { method: 'PUT', body: JSON.stringify({ status: s }) }); setV(s); } catch (e) { setErr(friendlyError(e)); } };
+  return <div className="panel"><h3 className="t-h2">Ish holati</h3>
+    <div className="seg-chips" role="radiogroup" aria-label="Ish holati">{([['available', 'Boʻshman'], ['busy', 'Bandman'], ['offline', 'Ishda emasman']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={v === k} className={`chip${v === k ? ' active' : ''}`} onClick={() => void set(k)}>{l}</button>)}</div>
+    <p className="t-caption">Dispetcher yangi buyurtma tayinlashda koʻradi. Joylashuv faqat faol yetkazish vaqtida yuboriladi.</p>
+    {err && <p className="t-caption danger-text" role="alert">{err}</p>}</div>;
+}
 function TrackerStrip({ tracker }: { tracker: Tracker }) {
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 5000); return () => clearInterval(t); }, []);
-  const ok = tracker.state === 'on' && !tracker.message;
+  const live = tracker.live, conns = live ? Object.values(live.connections) : [];
+  const linked = !live || conns.some(s => s === 'open'), reconnecting = !!live && !linked && conns.some(s => s === 'connecting' || s === 'closed');
+  const ok = tracker.state === 'on' && !tracker.message && linked;
+  const title = live?.paused ? 'Kuzatuv toʻxtatilgan' : ok ? (live ? 'Jonli kuzatuv yoqilgan' : 'Joylashuv ulashilmoqda') : reconnecting ? 'Aloqa tiklanmoqda…' : tracker.state === 'starting' ? 'Joylashuv aniqlanmoqda…' : 'Joylashuv ulashilmayapti';
+  const scope = live ? 'Faqat faol yetkazish vaqtida; topshirilgach avtomatik toʻxtaydi.' : 'Faqat faol yetkazish vaqtida, ilova ochiq turganda.';
   return <div className={`tracker-strip ${ok ? 'on' : 'warn'}`} role="status">
     <span className={`live-dot${ok ? '' : ' stale'}`} />
-    <div><strong>{ok ? 'Joylashuv ulashilmoqda' : tracker.state === 'starting' ? 'Joylashuv aniqlanmoqda…' : 'Joylashuv ulashilmayapti'}</strong>
-      <span className="t-caption">{tracker.message || (tracker.sentAt ? `Oxirgi yuborish: ${agoText(Math.round((Date.now() - tracker.sentAt) / 1000))}. Faqat faol yetkazish vaqtida, ilova ochiq turganda.` : 'Faqat faol yetkazish vaqtida, ilova ochiq turganda.')}</span></div>
+    <div><strong>{title}</strong>
+      <span className="t-caption">{tracker.message || (tracker.sentAt ? `Oxirgi yuborish: ${agoText(Math.round((Date.now() - tracker.sentAt) / 1000))}. ${scope}` : scope)}{live && live.quality === 'poor' ? ' GPS aniqligi past.' : ''}</span></div>
+    {live && (live.paused ? <button type="button" className="btn btn-sm btn-primary" onClick={live.resume}>Davom ettirish</button>
+      : <button type="button" className="btn btn-sm btn-secondary" onClick={live.pause} aria-label="Joylashuv yuborishni toʻxtatish">Toʻxtatish</button>)}
   </div>;
 }

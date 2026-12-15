@@ -11,11 +11,13 @@ import { audit, fail, idFrom, limitOr429, parse, putSettings, settingsMap, staff
 import { isFeatureEnabled, requireFeature, type FeatureKey } from './features';
 import { getDelivery } from './delivery';
 import { ACTIVE, TRACKABLE } from './lifecycle';
+import { liveFlag, liveHub } from './live';
 import { validateRouteSync, ROUTE_SYNC_VERSION, type RouteSync } from '@fayz/shared/src/nav/routesync';
+import { addTrip, factorFor, validTrip, type Calibration, type TripSummary } from '@fayz/shared/src/nav/calibration';
 import { emptyOverlay, validateClosure, closureActive, CLOSURE_KINDS, OVERLAY_LIMITS, type Overlay, type Closure } from '@fayz/shared/src/nav/overlay';
 
 const PROFILES = ['car', 'moto', 'bike', 'foot'] as const;
-export const NAV_KEYS = { overlay: 'nav/overlay.json', reports: 'nav/reports.json', route: (id: number) => `nav/routes/${id}.json` };
+export const NAV_KEYS = { overlay: 'nav/overlay.json', reports: 'nav/reports.json', calibration: 'nav/calibration.json', route: (id: number) => `nav/routes/${id}.json` };
 /** A synced route older than this is shown to the customer as "not updated", never as live. */
 export const ROUTE_STALE_SECONDS = 180;
 const REPORT_KINDS = ['closed', 'construction', 'flood', 'accident', 'wrong_oneway', 'no_entry', 'other'] as const;
@@ -101,12 +103,33 @@ export function registerRouteSync(app: App) {
     const value = (v as { value: RouteSync }).value;
     const stored: StoredRoute = { ...value, orderId: id, courierId: me.id, receivedAt: new Date().toISOString() };
     await c.env.IMAGES.put(NAV_KEYS.route(id), JSON.stringify(stored), { httpMetadata: { contentType: 'application/json' } });
+    // Phase 07: the same validated route version goes to the live session (geometry only on a new route).
+    if (value.status === 'ROUTE_READY' && value.polyline && (await liveFlag(c.env))) {
+      await liveHub(c.env, id)?.liveRoute({ version: value.version, polyline: value.polyline, distanceM: value.distanceM, durationS: value.durationS, graphVersion: value.graphVersion, profile: value.profile }).catch(() => undefined);
+    }
     return c.json({ ok: true, version: stored.version });
   });
 
 }
 
 export function registerNavigation(app: App) {
+  // ---------- ETA calibration (Phase 07, flag eta_calibration): aggregated summaries only ----------
+  app.post('/courier/nav/trip-summary', requireFeature('eta_calibration'), async c => {
+    const me = c.get('admin');
+    const t = await parse(c, z.object({ profile: z.enum(PROFILES), roadClass: z.string().regex(/^[a-z_]{2,20}$/), period: z.enum(['night', 'morning', 'day', 'evening']), expectedS: z.number(), actualS: z.number(), stationaryS: z.number(), distanceM: z.number(), graphVersion: z.string().max(40) }).strict());
+    await limitOr429(c.env.DB, `tripsum:${me.id}`, 30, 3600, 'Juda koʻp');
+    const regions = await navRegions(c.env), gv = regions[0]?.graph?.version || '';
+    if (!validTrip(t, gv)) return c.json({ ok: true, counted: false }); // filtered out, nothing stored
+    await updateJson<Calibration>(c.env, NAV_KEYS.calibration, () => ({ version: 1, graphVersion: gv, buckets: {}, updatedAt: new Date().toISOString() }), cal => addTrip(cal, t));
+    return c.json({ ok: true, counted: true });
+  });
+  app.get('/courier/nav/calibration', requireFeature('eta_calibration'), async c => {
+    const { data } = await readJson<Calibration | null>(c.env, NAV_KEYS.calibration, () => null);
+    // Factors only (no raw sums): couriers apply them as EtaTracker's historicalFactor when reliable.
+    const factors = data ? Object.fromEntries(Object.keys(data.buckets).map(k => { const [profile, roadClass, period] = k.split('|') as [TripSummary['profile'], string, TripSummary['period']]; return [k, factorFor(data, { profile, roadClass, period })]; })) : {};
+    return c.json({ graphVersion: data?.graphVersion ?? null, factors });
+  });
+
   // ---------- Courier ----------
   app.get('/courier/nav/config', requireFeature('navigation'), async c => {
     const me = c.get('admin'), s = await settingsMap(c.env.DB);

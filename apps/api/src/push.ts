@@ -19,9 +19,13 @@ export async function notify(env: Bindings, ctx: { waitUntil(p: Promise<unknown>
   if (ctx) ctx.waitUntil(job); else await job;
 }
 
-export async function pushCustomer(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void } | undefined, customerId: number | null, notice: Omit<Notice, 'audience'>) {
+/** Stable per-(order, kind) key for customer pushes (Phase 07, flag delivery_notifications): a negative id in the
+ *  existing push_deliveries table, so a retried or repeated event reaches each device at most once (no migration). */
+const CUSTOMER_KINDS = ['order_confirmed', 'order_cancelled', 'order_delivered', 'delivery_assigned', 'delivery_accept', 'delivery_pickup', 'delivery_depart', 'delivery_arrive', 'delivery_handover', 'delivery_fee', 'payment_paid'];
+export const customerDedupeId = (orderId: number, kind: string) => { const k = CUSTOMER_KINDS.indexOf(kind); return k < 0 ? null : -(orderId * 64 + k + 1); };
+export async function pushCustomer(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void } | undefined, customerId: number | null, notice: Omit<Notice, 'audience'>, dedupe = false) {
   if (!customerId) return;
-  const job = pushTo(env, 'customer', customerId, notice, null).catch(error => console.error(JSON.stringify({ event: 'push_failed', error: String(error) })));
+  const job = pushTo(env, 'customer', customerId, notice, dedupe && notice.orderId ? customerDedupeId(notice.orderId, notice.kind) : null).catch(error => console.error(JSON.stringify({ event: 'push_failed', error: String(error) })));
   if (ctx) ctx.waitUntil(job); else await job;
 }
 

@@ -804,3 +804,9 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
 .nav-flag { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .nav-flag i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
 .nav-flag.on i { background: var(--success); }
+/* Phase 07 dispatcher */
+.dispatcher { display: grid; gap: 12px; margin-bottom: 16px; }
+.dispatcher .form-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.dispatcher select.input { min-height: 44px; max-width: 240px; }
+.dispatcher .stop-no { margin-right: 6px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 32px; }
