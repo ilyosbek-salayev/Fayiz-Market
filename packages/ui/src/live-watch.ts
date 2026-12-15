@@ -57,7 +57,12 @@ export function useLiveWatch(apiBase: string, ticketPath: string, getTicket: Fet
       try { ws = new WebSocket(`${apiBase.replace(/^http/, 'ws')}${t.socket}`, [LIVE_PROTOCOL, t.ticket]); } catch { timer = window.setTimeout(connect, backoffMs(st.current.attempt++)); return; }
       const mine = ws;
       ws.onopen = () => { if (ws === mine) { st.current.attempt = 0; setW(p => ({ ...p, connected: true, error: '' })); } };
-      ws.onmessage = ev => { try { apply(JSON.parse(ev.data)); } catch { /* ignore malformed */ } };
+      ws.onmessage = ev => {
+        let m: { type?: string; code?: number }; try { m = JSON.parse(ev.data); } catch { return; }
+        // Server-initiated end (4410): stop for good without waiting for the close handshake.
+        if (m.type === 'CLOSE') { stopped = true; ws = null; try { mine.close(1000, 'ack'); } catch { /* */ } setW(p => ({ ...p, connected: false, ended: p.ended || (m.code === 4410 ? 'ended' : p.ended) })); return; }
+        try { apply(m as LiveEvent); } catch { /* ignore malformed */ }
+      };
       ws.onclose = ev => {
         if (ws !== mine) return; ws = null; setW(p => ({ ...p, connected: false }));
         if (ev.code === 4410 || stopped) return; // delivery ended: never reconnect

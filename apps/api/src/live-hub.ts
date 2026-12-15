@@ -26,6 +26,16 @@ async function hmac(keyB64: string, data: string) {
   return b64u(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
 
+/**
+ * Server-initiated close: an explicit {type:'CLOSE', code} message first, then the WebSocket close. On staging a close
+ * started from an RPC call reached the client as a close frame but the TCP close did not complete within 8 s; the
+ * message lets every client stop (and not reconnect) without depending on the close handshake.
+ */
+export function closeWith(ws: WebSocket, code: number, reason: string) {
+  try { ws.send(JSON.stringify({ v: 1, type: 'CLOSE', code, reason })); } catch { /* already closing */ }
+  try { ws.close(code, reason); } catch { /* closed */ }
+}
+
 /** True for sockets that belong to a live delivery session (dashboard sockets of instance `store` have no such flag). */
 export const isLiveSocket = (ws: WebSocket) => (ws.deserializeAttachment() as { live?: boolean } | null)?.live === true;
 
@@ -48,7 +58,7 @@ export class LiveSession {
     let revoked = false;
     if (cur) { // reassignment: the old courier's socket and position must not reach anyone any more
       revoked = true;
-      for (const ws of this.ctx.getWebSockets('courier')) { try { ws.close(4409, 'reassigned'); } catch { /* closed */ } }
+      for (const ws of this.ctx.getWebSockets('courier')) { closeWith(ws, 4409, 'reassigned'); }
       this.broadcast({ type: 'SESSION_REVOKED', reason: 'reassigned', position: null, progress: null, route: null }, cur);
       await this.ctx.storage.delete(['route', 'last']);
     }
@@ -77,7 +87,7 @@ export class LiveSession {
   /** Reassignment / revocation: the courier socket is closed at once, position and route are dropped, subscribers stay. */
   async revoke(reason: string): Promise<void> {
     const meta = await this.getMeta(); if (!meta) return;
-    for (const ws of this.ctx.getWebSockets('courier')) { try { ws.close(4409, reason); } catch { /* closed */ } }
+    for (const ws of this.ctx.getWebSockets('courier')) { closeWith(ws, 4409, reason); }
     this.broadcast({ type: 'SESSION_REVOKED', reason, position: null, progress: null, route: null }, meta);
     meta.epoch = `revoked-${Date.now()}`; meta.courierId = 0;
     await this.ctx.storage.delete(['route', 'last']);
@@ -85,14 +95,14 @@ export class LiveSession {
   }
   /** Sign-out: only the socket opened with THAT session is closed (another device of the same courier keeps working). */
   kick(courierId: number, sid: string): void {
-    for (const ws of this.ctx.getWebSockets('courier')) { const a = ws.deserializeAttachment() as CourierAttachment; if (a?.courierId === courierId && a.sid === sid) try { ws.close(4401, 'signed out'); } catch { /* closed */ } }
+    for (const ws of this.ctx.getWebSockets('courier')) { const a = ws.deserializeAttachment() as CourierAttachment; if (a?.courierId === courierId && a.sid === sid) closeWith(ws, 4401, 'signed out'); }
   }
 
   /** Ends the session: subscribers are told, every socket is closed and all transient state is deleted. */
   async end(reason: string): Promise<void> {
     const meta = await this.getMeta();
     if (meta) this.broadcast({ type: 'DELIVERY_ENDED', reason, position: null, progress: null, route: null, freshness: 'DELIVERY_ENDED' }, meta);
-    for (const ws of this.ctx.getWebSockets()) { try { ws.close(4410, 'delivery ended'); } catch { /* closed */ } }
+    for (const ws of this.ctx.getWebSockets()) { closeWith(ws, 4410, 'delivery ended'); }
     this.meta = null;
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
@@ -160,7 +170,7 @@ export class LiveSession {
       if (!meta || !who || Number(who[1]) !== meta.courierId || who[2] !== meta.epoch) return new Response('Forbidden', { status: 403 });
       // One publisher: a newer connection (reconnect, second tab) replaces the old one; the last position is kept.
       let carry: CourierAttachment | null = null;
-      for (const old of this.ctx.getWebSockets('courier')) { carry = old.deserializeAttachment() as CourierAttachment; try { old.close(4408, 'replaced'); } catch { /* closed */ } }
+      for (const old of this.ctx.getWebSockets('courier')) { carry = old.deserializeAttachment() as CourierAttachment; closeWith(old, 4408, 'replaced'); }
       const last = carry?.last ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
       this.ctx.acceptWebSocket(server, ['courier']);
       server.serializeAttachment({ live: true, role: 'courier', courierId: meta.courierId, sid: who[3], epoch: meta.epoch, seq: carry?.seq ?? last?.seq ?? 0, last, window: 0, count: 0 } satisfies CourierAttachment);
@@ -186,7 +196,7 @@ export class LiveSession {
     const a = ws.deserializeAttachment() as Attachment | null;
     if (!a || a.role !== 'courier' || typeof raw !== 'string') return; // subscribers only send heartbeats (auto-answered)
     const meta = await this.getMeta();
-    if (!meta || meta.epoch !== a.epoch) { try { ws.close(4409, 'session revoked'); } catch { /* closed */ } return; }
+    if (!meta || meta.epoch !== a.epoch) { closeWith(ws, 4409, 'session revoked'); return; }
     const now = Date.now();
     // Flood guard: at most maxFixesPerMinute accepted messages per rolling minute.
     if (now - a.window > 60_000) { a.window = now; a.count = 0; }

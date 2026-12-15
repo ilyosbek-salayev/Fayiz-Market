@@ -45,9 +45,12 @@ export function useLiveCourier(apiBase: string, token: string, deliveries: { id:
       try { ws = new WebSocket(`${apiBase.replace(/^http/, 'ws')}/live/courier/${id}`, [LIVE_PROTOCOL, token]); } catch { retry(id); return; }
       c.ws = ws;
       ws.onmessage = e => {
-        let m: { type?: string; epoch?: string; lastSeq?: number; code?: string } = {}; try { m = JSON.parse(e.data); } catch { return; }
+        let m: { type?: string; epoch?: string; lastSeq?: number; code?: string | number } = {}; try { m = JSON.parse(e.data); } catch { return; }
         if (m.type === 'ACK') { c.epoch = m.epoch!; c.seq = Math.max(c.seq, m.lastSeq || 0); c.attempt = 0; c.state = 'open'; c.last = null; refresh(); }
-        else if (m.type === 'REJECT') { c.reject = m.code; if (m.code === 'EPOCH') { try { ws.close(); } catch { /* */ } } }
+        // Server-initiated end (reassigned 4409, signed out 4401, delivery ended 4410, replaced by another connection 4408):
+        // stop for good and never reconnect, without waiting for the close handshake.
+        else if (m.type === 'CLOSE') { c.state = 'ended'; c.ws = null; try { ws.close(1000, 'ack'); } catch { /* */ } refresh(); if (m.code !== 4408) onEnded?.(id); }
+        else if (m.type === 'REJECT') { c.reject = String(m.code); if (m.code === 'EPOCH') { try { ws.close(); } catch { /* */ } } }
       };
       ws.onclose = e => {
         if (c.ws !== ws) return; c.ws = null;

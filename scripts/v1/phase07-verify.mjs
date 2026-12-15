@@ -47,10 +47,10 @@ function client(p, protocols) {
 }
 const waitFor = (c, pred, ms = 4000) => new Promise(resolve => { const found = c.msgs.find(m => m && pred(m)); if (found) return resolve(found); const t = setTimeout(() => resolve(null), ms); c.waiters.push(m => { if (m === null || pred(m)) { clearTimeout(t); resolve(m); return true; } return false; }); });
 const clear = c => { c.msgs.length = 0; };
-// A server-initiated close moves the client to CLOSING at once; wrangler dev (local) does not finish the TCP close, so
-// the close code is only observable on staging. Locally: the exact code when seen, else 'CLOSING' (server-initiated).
-const waitClose = async (c, ms = 4000) => { for (let i = 0; i < ms / 50 && c.closed === null && c.ws.readyState < 2; i++) await pause(50); return c.closed ?? (c.ws.readyState >= 2 ? 'CLOSING' : null); };
-const closedBy = (code, expected) => code === expected || code === 'CLOSING';
+// Exact close code: from the close event, or from the server's explicit {type:'CLOSE', code} message (sent before
+// every server-initiated close — the close handshake is not relied on; see live-hub.ts closeWith). No 'CLOSING' leniency.
+const waitClose = async (c, ms = 4000) => { const code = () => c.closed ?? c.msgs.find(m => m && m.type === 'CLOSE')?.code ?? null; for (let i = 0; i < ms / 50 && code() === null; i++) await pause(50); return code(); };
+const closedBy = (code, expected) => code === expected;
 let exitCode = 0;
 try {
   const OWNER = { email: 'p07-owner@example.invalid', password: 'Phase07Owner-2026-check' }, MANAGER = { email: 'p07-manager@example.invalid', password: 'Phase07Manager-2026-check' };
@@ -261,7 +261,7 @@ try {
   await act(A.id, 'handover');
   const ended = await waitFor(cust2, m => m.type === 'DELIVERY_ENDED');
   check(ended?.reason === 'handed_over' && ended.position === null, 'handover → DELIVERY_ENDED (tracking stops; confirmation pending is not tracked)', JSON.stringify(ended));
-  { const codes = [await waitClose(cust2), await waitClose(pubA), await waitClose(staff), await waitClose(cust)]; check(codes.every(x => x === 4410 || x === 'CLOSING'), 'every socket of the delivery closed (customer, staff, courier)', JSON.stringify(codes)); }
+  { const codes = [await waitClose(cust2), await waitClose(pubA), await waitClose(staff), await waitClose(cust)]; check(codes.every(x => x === 4410), 'every socket of the delivery closed (customer, staff, courier)', JSON.stringify(codes)); }
   check((await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: tokA } })).status === 409, 'no new ticket after handover → 409');
   check((await upgradeStatus(`/live/courier/${A.id}`, ['fayz.live.v1', tokenOf(courier1)])) === 404, 'courier cannot publish after handover → 404');
   const after = (await json('/admin/live/couriers', { auth: manager })).data.couriers.find(k => k.id === c1id).deliveries.find(d => d.orderId === A.id);

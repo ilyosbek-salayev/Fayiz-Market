@@ -30,7 +30,9 @@ function client(p, protocols) {
   });
 }
 const waitFor = (c, pred, ms = 8000) => new Promise(resolve => { const f = c.msgs.find(m => m && pred(m)); if (f) return resolve(f); const t = setTimeout(() => resolve(null), ms); c.waiters.push(m => { if (m === null || pred(m)) { clearTimeout(t); resolve(m); return true; } return false; }); });
-const waitClose = async (c, ms = 8000) => { for (let i = 0; i < ms / 100 && c.closed === null; i++) await pause(100); return c.closed ?? (c.ws.readyState >= 2 ? 'CLOSING' : null); };
+const diag = c => `code=${c.closed} readyState=${c.ws.readyState} msgs=${c.msgs.map(m => m?.type || m).join(',')}`;
+// Exact code from the close event or the server's explicit CLOSE message; also records whether the TCP close completed.
+const waitClose = async (c, ms = 8000) => { const code = () => c.closed ?? c.msgs.find(m => m && m.type === 'CLOSE')?.code ?? null; for (let i = 0; i < ms / 100 && code() === null; i++) await pause(100); return code(); };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 async function passwordHash(password) { // same scheme as apps/api/src/password.ts (PBKDF2-SHA256, 100 000 iterations)
   const salt = hex(webcrypto.getRandomValues(new Uint8Array(32)));
@@ -51,9 +53,9 @@ try {
   const c2id = (await json('/admin/users', { method: 'POST', auth: owner, body: { ...C2, role: 'courier', name: 'QA Kuryer 2', phone: '+998900000072' } })).data.id;
   made.push(c1id, c2id);
   const courier1 = await login(C1.email, C1.password);
-  for (const k of ['map_engine', 'navigation', 'navigation_eta', 'route_sync', 'live_delivery', 'courier_management']) await flag(k, true, owner);
+  for (const k of ['map_engine', 'navigation', 'navigation_eta', 'route_sync', 'live_delivery', 'courier_management']) { const r = await flag(k, true, owner); if (process.env.DIAG) console.log('  [diag] flag', k, r.status, JSON.stringify(r.data)); }
   const feats = (await json('/admin/features', { auth: owner })).data.features;
-  check(feats.find(f => f.key === 'live_delivery')?.enabled === true, 'staging: live_delivery on (preview list)');
+  check(feats.find(f => f.key === 'live_delivery')?.enabled === true, 'staging: live_delivery on (preview list)', JSON.stringify(feats.find(f => f.key === 'live_delivery')));
   await pause(31_000);
   const cat = (await json('/admin/categories', { method: 'POST', auth: owner, body: { name: `QA P07 ${stamp}`, slug: `qa-p07-${stamp}` } })).data.id;
   const productBody = { name: `QA kabel ${stamp}`, slug: `qa-kabel-${stamp}`, description: 'QA Phase 07 staging', categoryId: cat, price: 1000, stock: 10, active: true, featured: false, images: [] };
@@ -85,19 +87,19 @@ try {
   check(await waitClose(pub) === 4408, 'close code 4408 (replaced) observed by a real client', pub.closed);
   // 4409: reassignment of B (accepted)
   const pubB = await client(`/live/courier/${B.id}`, ['fayz.live.v1', courier1.slice(7)]); await waitFor(pubB, m => m.type === 'ACK');
-  await json(`/admin/orders/${B.id}/assign`, { method: 'POST', auth: owner, body: { courierId: c2id } });
-  check(await waitClose(pubB) === 4409, 'close code 4409 (reassigned) observed', pubB.closed);
+  const ra = await json(`/admin/orders/${B.id}/assign`, { method: 'POST', auth: owner, body: { courierId: c2id } }); if (process.env.DIAG) console.log('  [diag] reassign', ra.status, JSON.stringify(ra.data));
+  { const r = await json(`/admin/orders/${B.id}`, { auth: owner }); check(await waitClose(pubB) === 4409, 'close code 4409 (reassigned) observed', diag(pubB) + ' delivery=' + JSON.stringify(r.data?.delivery?.courierId)); }
   // 4401: sign-out of a second courier-1 session
   const c1b = await login(C1.email, C1.password);
   const pubB2 = await client(`/live/courier/${A.id}`, ['fayz.live.v1', c1b.slice(7)]); await waitFor(pubB2, m => m.type === 'ACK');
   await json('/admin/logout', { method: 'POST', auth: c1b });
-  check(await waitClose(pubB2) === 4401, 'close code 4401 (signed out) observed', pubB2.closed);
+  check(await waitClose(pubB2) === 4401, 'close code 4401 (signed out) observed', diag(pubB2));
   // 4410: handover ends tracking
   await act(A.id, 'arrive');
   const custEnd = await client(`/live/watch/${A.id}`, ['fayz.live.v1', (await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${A.accessToken}` } })).data.ticket]);
   await waitFor(custEnd, m => m.type === 'SNAPSHOT');
   await act(A.id, 'handover');
-  check(!!(await waitFor(custEnd, m => m.type === 'DELIVERY_ENDED')) && await waitClose(custEnd) === 4410, 'handover → DELIVERY_ENDED and close code 4410 observed', custEnd.closed);
+  check(!!(await waitFor(custEnd, m => m.type === 'DELIVERY_ENDED')) && await waitClose(custEnd) === 4410, 'handover → DELIVERY_ENDED and close code 4410 observed', diag(custEnd));
   check((await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${A.accessToken}` } })).status === 409, 'no ticket after handover (staging)');
   await json(`/admin/orders/${B.id}/status`, { method: 'PATCH', auth: owner, body: { status: 'cancelled' } });
   await json(`/admin/products/${pid}`, { method: 'PUT', auth: owner, body: { ...productBody, active: false } }); // hidden again
