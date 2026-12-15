@@ -45,7 +45,9 @@ export class LiveSession {
 
   async getMeta(): Promise<LiveMeta | null> { if (this.meta === undefined) this.meta = (await this.ctx.storage.get<LiveMeta>('meta')) ?? null; return this.meta; }
   private nextSeq() { this.seq = Math.max(this.seq + 1, Date.now()); return this.seq; } // monotonic, also after hibernation
-  private courier(): WebSocket | null { return this.ctx.getWebSockets('courier')[0] ?? null; }
+  /** The open publisher socket (a socket that is closing still appears in getWebSockets for a moment — staging showed
+   *  a reconnecting customer getting LIVE right after the courier dropped). */
+  private courier(): WebSocket | null { return this.ctx.getWebSockets('courier').find(w => w.readyState === 1) ?? null; }
   private lastFix(): CourierFix | null { const ws = this.courier(); return ws ? (ws.deserializeAttachment() as CourierAttachment)?.last ?? null : this.bgLast; }
 
   /** Opens (or re-keys after a reassignment) the session. Idempotent for the same epoch. */

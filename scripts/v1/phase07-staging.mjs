@@ -8,6 +8,8 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { webcrypto } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import { loadNav } from '../maps/navlib.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const API = 'https://fayz-market-api-staging.ilyosbeksalayev240.workers.dev', WS = API.replace(/^https/, 'wss');
@@ -53,7 +55,7 @@ try {
   const c2id = (await json('/admin/users', { method: 'POST', auth: owner, body: { ...C2, role: 'courier', name: 'QA Kuryer 2', phone: '+998900000072' } })).data.id;
   made.push(c1id, c2id);
   const courier1 = await login(C1.email, C1.password);
-  for (const k of ['map_engine', 'navigation', 'navigation_eta', 'route_sync', 'live_delivery', 'courier_management']) { const r = await flag(k, true, owner); if (process.env.DIAG) console.log('  [diag] flag', k, r.status, JSON.stringify(r.data)); }
+  for (const k of ['map_engine', 'navigation', 'navigation_eta', 'route_sync', 'live_delivery', 'courier_management', 'background_location', 'multi_stop_delivery', 'delivery_notifications', 'eta_calibration']) { const r = await flag(k, true, owner); if (process.env.DIAG) console.log('  [diag] flag', k, r.status, JSON.stringify(r.data)); }
   const feats = (await json('/admin/features', { auth: owner })).data.features;
   check(feats.find(f => f.key === 'live_delivery')?.enabled === true, 'staging: live_delivery on (preview list)', JSON.stringify(feats.find(f => f.key === 'live_delivery')));
   await pause(31_000);
@@ -69,7 +71,7 @@ try {
   const t = (await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${A.accessToken}` } })).data;
   const cust = await client(`/live/watch/${A.id}`, ['fayz.live.v1', t.ticket]);
   check(!cust.failed && !!(await waitFor(cust, m => m.type === 'SNAPSHOT')), 'customer socket on staging → SNAPSHOT');
-  const pub = await client(`/live/courier/${A.id}`, ['fayz.live.v1', courier1.slice(7)]);
+  let pub = await client(`/live/courier/${A.id}`, ['fayz.live.v1', courier1.slice(7)]);
   const ack = await waitFor(pub, m => m.type === 'ACK');
   check(!!ack, 'courier socket on staging → ACK');
   // real-network latency: courier → Cloudflare → customer (same machine, two connections)
@@ -82,6 +84,75 @@ try {
   lat.sort((a, b) => a - b); const q = p => lat[Math.min(lat.length - 1, Math.floor(p * lat.length))];
   check(lat.length === 20, `staging: 20/20 fixes delivered; latency p50 ${q(0.5)} ms, p95 ${q(0.95)} ms (courier→Cloudflare→customer, one machine, home internet)`, lat.length);
   writeFileSync(path.join(OUT, 'latency-staging.json'), JSON.stringify({ samples: lat.length, p50: q(0.5), p95: q(0.95), max: lat.at(-1), env: 'staging Worker over the public internet; both clients on the developer Mac (Uzbekistan home network)', at: new Date().toISOString() }, null, 1));
+  // ---------- module evidence (12 Phase 07 modules, bounded) ----------
+  const ev = {};
+  // time-based seq like the real app (the background live-fix uses Date.now() too)
+  const lastFix = (over = {}) => JSON.stringify({ v: 1, t: 'fix', seq: (seq = Math.max(seq + 1, Date.now())), epoch: ack.epoch, at: Date.now(), lat: 41.5498, lng: 60.6327, acc: 8, speed: 5, heading: 225, moving: true, matched: null, routeVersion: 0, remainingM: 1700, etaAt: Date.now() + 340_000, etaLowS: 280, etaHighS: 450, confidence: 'medium', routeStatus: 'UNAVAILABLE', activeStop: true, ...over });
+  // 1 GPS validation over the real network
+  pub.msgs.length = 0; pub.ws.send(lastFix({ lat: 41.62, at: Date.now() }));
+  ev.gpsJumpRejected = (await waitFor(pub, m => m.type === 'REJECT'))?.code;
+  check(ev.gpsJumpRejected === 'JUMP', 'M1 GPS: implausible jump rejected on staging', ev.gpsJumpRejected);
+  // 2 route sync with the staging graph (same version the courier follows)
+  const man = await (await fetch(API + '/maps/v1/manifest.json')).json(), g = man.regions[0].graph;
+  const gzr = gunzipSync(Buffer.from(await (await fetch(`${API}/maps/v1/${g.path}`)).arrayBuffer()));
+  const nav = await loadNav(), graph = nav.deserializeGraph(gzr.buffer.slice(gzr.byteOffset, gzr.byteOffset + gzr.byteLength));
+  const rr = new nav.Router(graph).route({ lat: 41.5506, lng: 60.6335 }, { lat: 41.5432, lng: 60.6201 }, { profile: 'moto', maxSnapM: 150 }).route;
+  cust.msgs.length = 0;
+  const rs = await json(`/courier/deliveries/${A.id}/route-sync`, { method: 'POST', auth: courier1, body: { v: 1, routeId: `qa-${stamp}`, version: 1, profile: 'moto', leg: 'to_customer', mapVersion: man.regions[0].version, graphVersion: g.version, overlayVersion: '0', polyline: nav.encodePolyline(rr.geometry), distanceM: rr.distanceM, durationS: rr.durationS, etaAt: new Date(Date.now() + rr.durationS * 1000).toISOString(), etaLowS: Math.round(rr.durationS * 0.8), etaHighS: Math.round(rr.durationS * 1.3), confidence: 'medium', createdAt: new Date().toISOString(), observedAt: new Date().toISOString(), status: 'ROUTE_READY' } });
+  const ru = await waitFor(cust, m => m.type === 'ROUTE_UPDATE');
+  ev.route = { status: rs.status, version: ru?.route?.version, graph: ru?.route?.graphVersion, bytes: ru ? JSON.stringify(ru).length : null };
+  check(rs.status === 200 && ru?.route?.version === 1 && ru.route.graphVersion === g.version, 'M2 route sync: staging graph route validated and pushed to the customer (same version)', JSON.stringify(ev.route));
+  // 3 ETA relay (device-computed values reach the customer unchanged)
+  cust.msgs.length = 0; pub.ws.send(lastFix({ routeVersion: 1, routeStatus: 'ROUTE_READY', remainingM: 1650 }));
+  const eu = await waitFor(cust, m => m.type === 'ETA_UPDATE' || m.type === 'LOCATION_UPDATE');
+  check(eu?.progress?.routeVersion === 1 && eu.progress.remainingM === 1650 && eu.progress.etaLowS === 280, 'M3 ETA: courier ETA interval + remaining distance relayed with the route version', JSON.stringify(eu?.progress));
+  // 4 background fix endpoint (server side; the Android service itself needs a phone)
+  cust.msgs.length = 0;
+  const bg = await json(`/courier/deliveries/${A.id}/live-fix`, { method: 'POST', auth: courier1, body: { at: Date.now(), lat: 41.5496, lng: 60.6325, acc: 9, speed: 5, heading: 225 } });
+  const bgEv = await waitFor(cust, m => m.type === 'LOCATION_UPDATE');
+  check(bg.status === 200 && bgEv?.position && bgEv.progress?.remainingM === null, 'M4 background: live-fix accepted on staging and relayed (ETA minutes cleared)', JSON.stringify({ s: bg.status, p: bgEv?.progress?.remainingM }));
+  // 5 notifications: staff notice on accept (de-dup is unit-tested; device push needs FCM on a phone)
+  const notes = await json('/admin/notifications', { auth: owner });
+  ev.noticeKinds = [...new Set((notes.data?.notifications || notes.data?.items || []).map(n => n.kind))];
+  check(ev.noticeKinds.includes('courier_accepted'), 'M5 notifications: staff «kuryer qabul qildi» notice created on staging', JSON.stringify(ev.noticeKinds));
+  // 6 + 7 courier management / dispatcher (a normal foreground fix first: background fixes clear ETA minutes)
+  pub.ws.send(lastFix({ routeVersion: 1, routeStatus: 'ROUTE_READY' })); await waitFor(cust, m => m.type === 'LOCATION_UPDATE' && m.progress?.remainingM === 1700);
+  await json('/courier/availability', { method: 'PUT', auth: courier1, body: { status: 'busy' } });
+  const disp = await json('/admin/live/couriers', { auth: owner });
+  const k1 = disp.data?.couriers?.find(k => k.id === c1id), dA = k1?.deliveries?.find(d => d.orderId === A.id);
+  check(disp.status === 200 && k1?.availability === 'busy', 'M6 courier management: availability visible to staff', JSON.stringify({ s: disp.status, a: k1?.availability }));
+  check(dA?.live?.connected === true && dA.live.position && dA.live.remainingM != null, 'M7 dispatcher: live summary (position, freshness, remaining) for the active delivery', JSON.stringify(dA?.live)?.slice(0, 200));
+  // 8 multi-stop: order + privacy of the other customer
+  const stops = await json(`/admin/couriers/${c1id}/stops`, { method: 'PUT', auth: owner, body: { orderIds: [A.id, B.id] } });
+  cust.msgs.length = 0; pub.ws.send(lastFix({ routeVersion: 1, routeStatus: 'ROUTE_READY', activeStop: false }));
+  const other = await waitFor(cust, m => m.type === 'LOCATION_UPDATE' || m.type === 'ETA_UPDATE');
+  check(stops.status === 200 && other?.position === null && other.waitingOtherStop === true && other.progress === null, 'M8 multi-stop: stop order saved; customer of a non-current stop gets no position/ETA', JSON.stringify({ s: stops.status, p: other?.position, w: other?.waitingOtherStop }));
+  pub.ws.send(lastFix({ routeVersion: 1, routeStatus: 'ROUTE_READY' }));
+  // 10 calibration (synthetic summary; field calibration not tested)
+  const ts = await json('/courier/nav/trip-summary', { method: 'POST', auth: courier1, body: { profile: 'moto', roadClass: 'mixed', period: 'day', expectedS: 600, actualS: 690, stationaryS: 30, distanceM: 2500, graphVersion: g.version } });
+  const cal = await json('/courier/nav/calibration', { auth: courier1 });
+  check(ts.data?.counted === true && cal.data?.factors?.['moto|mixed|day']?.reliable === false, 'M10 calibration: summary aggregated on staging; 1 sample → not reliable (factor unused)', JSON.stringify({ ts: ts.data, f: cal.data?.factors?.['moto|mixed|day'] }));
+  // 11 offline recovery: courier drops → SIGNAL_STALE; customer reconnects → SNAPSHOT with last position + route
+  cust.msgs.length = 0; pub.ws.close(); 
+  const st = await waitFor(cust, m => m.type === 'SIGNAL_STALE');
+  const t2 = (await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${A.accessToken}` } })).data;
+  const cust2 = await client(`/live/watch/${A.id}`, ['fayz.live.v1', t2.ticket]);
+  const snap = await waitFor(cust2, m => m.type === 'SNAPSHOT');
+  check(st?.reason === 'courier_offline' && snap?.position && snap.route?.version === 1 && snap.freshness === 'OFFLINE', 'M11 offline recovery: stale signal on disconnect; reconnect restores last position, route v1, honest OFFLINE', JSON.stringify({ r: st?.reason, f: snap?.freshness, route: snap?.route?.version }));
+  const pubR = await client(`/live/courier/${A.id}`, ['fayz.live.v1', courier1.slice(7)]);
+  const ackR = await waitFor(pubR, m => m.type === 'ACK');
+  check(ackR?.lastSeq > 0 && ackR.routeVersion === 1, 'M11 courier reconnect: ACK restores last accepted seq and route version (no history upload)', JSON.stringify(ackR));
+  // 12 security negatives on staging
+  const neg = { watchNoUpgrade: (await fetch(`${API}/live/watch/${A.id}`)).status,
+    ticketOtherOrder: (await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${B.accessToken}` } })).status,
+    ticketNoAuth: (await json(`/orders/${A.id}/live-ticket`, { method: 'POST' })).status,
+    courierDispatcher: (await json('/admin/live/couriers', { auth: courier1 })).status,
+    otherCourierFix: (await json(`/courier/deliveries/${A.id}/live-fix`, { method: 'POST', auth: await login(C2.email, C2.password), body: { at: Date.now(), lat: 41.55, lng: 60.63, acc: 9, speed: 1, heading: 0 } })).status };
+  check(neg.ticketOtherOrder === 404 && neg.ticketNoAuth === 401 && neg.courierDispatcher === 403 && neg.otherCourierFix === 404 && neg.watchNoUpgrade === 426, 'M12 security: cross-order ticket, no auth, courier→dispatcher, foreign courier fix all refused on staging', JSON.stringify(neg));
+  cust2.ws.close();
+  writeFileSync(path.join(OUT, 'staging-modules.json'), JSON.stringify({ at: new Date().toISOString(), ...ev, neg }, null, 1));
+  pub = pubR; // keep the reconnected publisher for the close-code checks below
+
   // 4408: second connection replaces the first
   const pub2 = await client(`/live/courier/${A.id}`, ['fayz.live.v1', courier1.slice(7)]); await waitFor(pub2, m => m.type === 'ACK');
   check(await waitClose(pub) === 4408, 'close code 4408 (replaced) observed by a real client', pub.closed);
@@ -101,6 +172,10 @@ try {
   await act(A.id, 'handover');
   check(!!(await waitFor(custEnd, m => m.type === 'DELIVERY_ENDED')) && await waitClose(custEnd) === 4410, 'handover → DELIVERY_ENDED and close code 4410 observed', diag(custEnd));
   check((await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${A.accessToken}` } })).status === 409, 'no ticket after handover (staging)');
+  await pause(3000);
+  const tcp = { replaced4408: pub.closed, reassigned4409: pubB.closed, signedOut4401: pubB2.closed, ended4410: custEnd.closed };
+  console.log('  [evidence] close event code seen by the client (null = TCP close not completed; the CLOSE message carried the code):', JSON.stringify(tcp));
+  writeFileSync(path.join(OUT, 'staging-close-events.json'), JSON.stringify({ at: new Date().toISOString(), tcp }, null, 1));
   await json(`/admin/orders/${B.id}/status`, { method: 'PATCH', auth: owner, body: { status: 'cancelled' } });
   await json(`/admin/products/${pid}`, { method: 'PUT', auth: owner, body: { ...productBody, active: false } }); // hidden again
 } catch (e) {

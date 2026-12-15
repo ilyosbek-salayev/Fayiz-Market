@@ -177,7 +177,7 @@ try {
   const tA2 = (await json(`/orders/${A.id}/live-ticket`, { method: 'POST', headers: { Authorization: tokA } })).data;
   const cust2 = await client(`/live/watch/${A.id}`, ['fayz.live.v1', tA2.ticket]);
   const snap2 = await waitFor(cust2, m => m.type === 'SNAPSHOT');
-  check(snap2?.position && snap2.route?.version === 1 && snap2.freshness === 'OFFLINE' || snap2?.freshness === 'LIVE', 'customer reconnect → SNAPSHOT with the last position, route v1, honest freshness', JSON.stringify({ f: snap2?.freshness, p: !!snap2?.position, r: snap2?.route?.version }));
+  check(snap2?.position && snap2.route?.version === 1 && snap2.freshness === 'OFFLINE', 'customer reconnect → SNAPSHOT with the last position, route v1, honest freshness', JSON.stringify({ f: snap2?.freshness, p: !!snap2?.position, r: snap2?.route?.version }));
   const pub2 = await client(`/live/courier/${A.id}`, ['fayz.live.v1', tokenOf(courier1)]);
   const ack2 = await waitFor(pub2, m => m.type === 'ACK');
   check(ack2?.lastSeq === lastAccepted && ack2.routeVersion === 1, 'courier reconnect → ACK restores last seq and route version (no history upload needed)', JSON.stringify(ack2));
