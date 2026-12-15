@@ -5,7 +5,7 @@ after reviewing the evidence below.
 
 | # | Prerequisite | Status |
 |---|---|---|
-| 0 | Headless UI suites pass on the final commit (LIVE-006) | BLOCKED (macOS background permission for Chrome) |
+| 0 | UI suites pass on the final code (LIVE-006) | done — 583/583 on `97c1af2` (browser, simulated GPS) |
 | 1 | Owner reviews the local commit(s) and authorizes a push of `main` | pending |
 | 2 | Phase 06 graph published to production R2 (`publish.mjs --production`), separately authorized | not done |
 | 3 | Map/navigation flags activated in order: `map_engine` → `navigation` → `navigation_eta` → `route_sync` (each needs `ready: true` in code + owner switch) | not done |

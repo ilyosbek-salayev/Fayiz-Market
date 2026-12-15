@@ -4,8 +4,8 @@
 
 | | Holat |
 |---|---|
-| Kod tayyorligi | **PARTIAL** — server va veb qismlar ishlaydi; Android xizmati yozilgan, yigʻilmagan; yakuniy commitda UI suite'lari oʻtmagan |
-| Production'ga chiqarishga tayyorlik | **TAYYOR EMAS** — telefon, dala, yuridik va UI tekshiruvlari ochiq |
+| Kod tayyorligi | **PARTIAL** — server va veb qismlar ishlaydi; Android xizmati yozilgan, yigʻilmagan; telefon va dala qismi sinalmagan |
+| Production'ga chiqarishga tayyorlik | **TAYYOR EMAS** — telefon, dala va yuridik tekshiruvlar ochiq |
 
 ## 12 modul bahosi
 
@@ -55,8 +55,8 @@
 27. **Cloudflare oʻlchovi:** lokal p50 2 ms / p95 3 ms; staging p50 107–136 ms, p95 142–1 013 ms (Mac, uy interneti). Kvota sarfi — hisob, oʻlchov emas.
 28. **Sigʻim (hisob):** kuniga 100 yetkazmada ≈ 4,8 ming, 1 000 tada ≈ 35 ming Worker soʻrovi; birinchi chegara — umumiy 100 ming/kun. Bepul tarif cheksiz kuzatuvni kafolatlamaydi. [Byudjet](LIVE_DELIVERY_RESOURCE_BUDGET.md).
 29. **Qoʻshimcha oylik xarajat:** 0 (kvota ichida); pullik xizmat yoqilmagan.
-30. **Avtomatik testlar (`50ab3d6`):** unit 222/222, `phase07-verify` 71/71 ×3, boshqa API 579/579, integratsiya 38/38. UI suite'lari — **NOT RUN** (§ pastda).
-31. **Boshidan oxirigacha:** `5cc3fd4` da 26/26 (24 tasi mazmunli); yakuniy commitda kuzatuv xaritasi qoʻlda PASS.
+30. **Avtomatik testlar (`50ab3d6`):** unit 222/222, `phase07-verify` 71/71 ×3, boshqa API 579/579, integratsiya 38/38. UI suite'lari 583/583 (`97c1af2`, § pastda).
+31. **Boshidan oxirigacha:** `phase07-ui` 31/31 (`97c1af2`, EMULATION).
 32. **Vizual audit:** PARTIAL — 5 skrinshot koʻrildi, 1 jiddiy va 3 mayda nuqson topilib tuzatildi.
 33. **Real qurilma:** BLOCKED.
 34. **Dala sinovi:** NOT TESTED.
@@ -64,7 +64,7 @@
 36. **Cheklovlar:** server yopganda TCP yopilishi mijozga kelmaydi (kod CLOSE xabari bilan yetadi, sababi toʻliq aniqlanmagan); p95 oʻzgaruvchan; telefon va mobil tarmoq sinalmagan.
 37. **Yuridik:** kuryer roziligi, mijoz ogohlantirishi, saqlash muddatlari, chegaradan tashqari qayta ishlash — ochiq.
 38. **Fayllar:** `git diff --stat 38e61ce` — asosiylari `apps/api/src/live*.ts`, `packages/shared/src/nav/`, `packages/ui/src/live-*.ts`, `maps.tsx`, `dispatcher.tsx`.
-39. **Lokal commitlar:** `64c2944`, `9111932`, `cd35dc9`, `5cc3fd4`, `50ab3d6` va shu hujjat commiti.
+39. **Lokal commitlar:** `64c2944`, `9111932`, `cd35dc9`, `5cc3fd4`, `50ab3d6`, `a14572c`, `97c1af2` va shu hujjat commiti.
 40. **Staging:** `50ab3d6`, versiya `d7be954a`, 23/23; alohida D1 va R2; sinov akkauntlari oxirida oʻchirib qoʻyiladi.
 41. **Production (faqat oʻqish):** HEALTHY, `38e61ce`, `20a86306`, sxema 0011.
 42. **Production flaglari:** xarita `legacy`, navigatsiya hammasi `false`, `/live/*` 404.
@@ -73,10 +73,10 @@
 45. **Yoqishdan oldin:** [tekshiruv roʻyxati](PHASE_07_ACTIVATION_CHECKLIST.md); egasining alohida ruxsati shart.
 46. **Phase 08:** boshlanmadi; faqat [tayyorgarlik hujjati](PHASE_08_PREPARATION.md).
 
-## UI suite'lari nega yakuniy commitda oʻtmagan
+## UI suite'lari (2026-12-16 yangilanishi)
 
-macOS fondagi Google Chrome'ni ≈ 30 soniyada yopadi (tizim jurnali: «not allowed to run background processes»). Boʻsh
-sahifada ham shunday, ilova kodiga bogʻliq emas. Bu egasining tizim sozlamasi — oʻzgartirilmadi. Ruxsat berilgach
-suite'lar `50ab3d6` da yurgiziladi (LIVE-006); ungacha push tavsiya etilmaydi.
+Koʻrinadigan Chrome oynasida, har safar yangi vaqtinchalik profilda 15 ta suite oʻtdi: **583 PASS, 0 FAIL, 0 BLOCKED**
+(`97c1af2`, ilova kodi `50ab3d6` bilan bir xil; GPS simulyatsiya). Ikki suite yugurtirish sharoitidagi xato sabab
+qaytarildi. Bu brauzer natijasi — telefon, real GPS va dala sinovi hamon ochiq.
 
 Dalillar: [LIVE_DELIVERY_QA_REPORT.md](LIVE_DELIVERY_QA_REPORT.md), [TEST_BASELINE.md](TEST_BASELINE.md).

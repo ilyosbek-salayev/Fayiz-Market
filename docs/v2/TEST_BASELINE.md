@@ -70,11 +70,11 @@ change), Android emulator (no native change), load test (quota). BLOCKED: real d
 | Other API suites (phase06 62, phase05 41, phase041 42, phase02 19, v124 31, storefront 154, real-device-fixes 85, order-abuse 15, about 26, analytics 82, webpush 22) | 579/579 | 579/579 |
 | Integration | 38/38 | 38/38 |
 | Staging `phase07-staging` | — | 23/23 |
-| `phase07-ui` | 26/26 (2 checks could not fail; replaced later) | NOT RUN |
-| UI: phase06 31, phase05 42, phase041 78, phase04 51 (1 line skipped), customer-v2 39, customer-pwa 11, admin-pwa 15, v124 22, real-device-fixes 100, pickup 4, analytics 14, v1-storefront 78, about 13, expansion 54 | all PASS | NOT RUN |
+| `phase07-ui` | 26/26 (2 checks could not fail; replaced later) | 31/31 (`97c1af2`) |
+| UI: phase06 31, phase05 42, phase041 78, phase04 51 (1 line skipped), customer-v2 39, customer-pwa 11, admin-pwa 15, v124 22, real-device-fixes 100, pickup 4, analytics 14, v1-storefront 78, about 13, expansion 54 | all PASS | all PASS, 552/552 (`97c1af2`; phase04 without the skip) |
 
-UI suites on the final commit are BLOCKED by a macOS background permission for Chrome (LIVE-006,
-[LIVE_DELIVERY_QA_REPORT.md](LIVE_DELIVERY_QA_REPORT.md) §6).
+UI suites ran on 2026-12-16 in visible Chrome windows; `97c1af2` has the same app code as `50ab3d6`. Details and the two
+repeated suites: [LIVE_DELIVERY_QA_REPORT.md](LIVE_DELIVERY_QA_REPORT.md) §6.
 
 ## Phase 06 regression (2026-12-14, fresh bundles, logs `artifacts/reports/phase06/regression/`)
 

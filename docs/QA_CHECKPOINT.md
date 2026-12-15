@@ -12,7 +12,7 @@ git-ignored `.local-qa/`.
 | Other API suites (11) + integration | 579/579 + 38/38 | scripts/v1/*, integration.mjs |
 | Isolated staging, module checks | 23/23 (entrance intelligence not covered) | scripts/v1/phase07-staging.mjs |
 | Tracking map on the final commit | PASS by hand (simulated courier) | desktop browser pane, 375 px |
-| Headless UI suites on the final commit | **BLOCKED — not run**; all passed on `64c2944`, phase06/07-ui on `5cc3fd4` | macOS ends background Chrome after ≈ 30 s (LIVE-006) |
+| All 15 UI suites on `97c1af2` (2026-12-16) | 583/583 (two suites repeated after a set-up error) | visible Chrome windows, temporary profiles, simulated GPS |
 | NOT verified | — | phones, real GPS, background location on a device, FCM receipt, field ETA, battery |
 
 ## 2026-12-14 (night) — V2.0 Phase 06 Fayz Navigation Engine V1 (flags off in production)

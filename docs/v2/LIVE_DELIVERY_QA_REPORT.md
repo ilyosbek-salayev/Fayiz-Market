@@ -82,13 +82,20 @@ OpenFreeMap/Google only in legacy mode (flags off), OSM data download at build t
 | `5cc3fd4` | typecheck, unit 218, `phase07-verify` ×3, `phase07-ui`, `phase06-ui` | 71/71 ×3 · 26/26 (24 meaningful) · 31/31 |
 | `50ab3d6` (final) | typecheck, unit 222, `phase07-verify` ×3, 11 other API suites, integration, staging | 71/71 ×3 · 579/579 · 38/38 · staging 23/23 |
 | `50ab3d6` (final) | tracking map by hand in the Claude desktop browser, 375 px, isolated Worker, simulated courier | PASS: both markers visible in 8/8 samples over 12 s, pan kept during updates, recenter, OFFLINE card, recovery, no external request; store map and address picker open |
-| `50ab3d6` (final) | all headless-Chrome UI suites, incl. the corrected `phase07-ui` | **BLOCKED — not run** (below) |
+| `97c1af2` (same app code as `50ab3d6`; test-only change) | all 15 UI suites in a **visible** Chrome window, new temporary profile per suite (simulated GPS) | 583 PASS · 0 FAIL · 0 BLOCKED after two reruns (below) |
 
-**Why the UI suites are blocked.** First seen at 23:03 on 2026-12-15 (after the 21:14 restart): macOS ends headless Google Chrome about
-30 s after launch: `loginwindow … BTM said this application is not allowed to run background processes … killing the
-process`. It happens with a blank page and no app code; `phase05-ui` stopped this way three times (TargetClosed /
-detached frame, no assertion failed). It is a system setting of the owner (System Settings → General → Login Items &
-Extensions, background activity of Google Chrome) and was not changed or worked around. After it is allowed, run
-the UI suites on the final commit (LIVE-006).
+**UI run of 2026-12-16 (owner-approved visible window).** Headless Chrome is ended by macOS after about 30 s (`loginwindow …
+not allowed to run background processes`), also with a blank page; the setting was not changed. Visible windows were
+never closed from outside (every exit «closed by the suite», up to 201 s). Suite files and assertions were not changed
+for this; only the launch mode was.
 
-Logs: `artifacts/reports/phase07/regression/`, `final/`, `final-50ab3d6/`, `phase07-staging-50ab3d6.txt` (git-ignored).
+- New measured checks in `phase07-ui` (31): route to store (both markers visible, map stays after a pan) and address
+  picker (GPS under the pin, a pan picks another point, no jump back). With the old camera behaviour put back on
+  purpose the suite fails in exactly three places (28/3), so the checks do detect bug A3.
+- First pass: 13 suites PASS, 2 FAIL, both caused by the run set-up and PASS when repeated. `real-device-fixes-ui` 0/1:
+  `apps/*/dist` still held the `v124-ui` bundle pointing at port 8841 → 100/100 with the build its header asks for.
+  `v1-storefront-ui` 77/78: a visible Chrome shows a permission prompt where headless refuses → 78/78 with the
+  ungranted location explicitly «denied», the state the test is about.
+- `phase04-ui` ran in full, including the 2-minute stale wait that earlier runs skipped.
+
+Logs: `artifacts/reports/phase07/regression/`, `final/`, `final-50ab3d6/`, `ui-visible-97c1af2/`, `phase07-staging-50ab3d6.txt` (git-ignored).
