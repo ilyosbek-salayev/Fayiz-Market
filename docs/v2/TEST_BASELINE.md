@@ -61,6 +61,21 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 07 acceptance (2026-12-15, local commits, isolated Workers and staging)
+
+| Suite | `64c2944` | `50ab3d6` (final) |
+|---|---|---|
+| Typecheck · unit | PASS · 218/218 | PASS · 222/222 |
+| `phase07-verify` (three fresh Workers) | 71/71 ×3 | 71/71 ×3 |
+| Other API suites (phase06 62, phase05 41, phase041 42, phase02 19, v124 31, storefront 154, real-device-fixes 85, order-abuse 15, about 26, analytics 82, webpush 22) | 579/579 | 579/579 |
+| Integration | 38/38 | 38/38 |
+| Staging `phase07-staging` | — | 23/23 |
+| `phase07-ui` | 26/26 (2 checks could not fail; replaced later) | NOT RUN |
+| UI: phase06 31, phase05 42, phase041 78, phase04 51 (1 line skipped), customer-v2 39, customer-pwa 11, admin-pwa 15, v124 22, real-device-fixes 100, pickup 4, analytics 14, v1-storefront 78, about 13, expansion 54 | all PASS | NOT RUN |
+
+UI suites on the final commit are BLOCKED by a macOS background permission for Chrome (LIVE-006,
+[LIVE_DELIVERY_QA_REPORT.md](LIVE_DELIVERY_QA_REPORT.md) §6).
+
 ## Phase 06 regression (2026-12-14, fresh bundles, logs `artifacts/reports/phase06/regression/`)
 
 | Suite | Result |

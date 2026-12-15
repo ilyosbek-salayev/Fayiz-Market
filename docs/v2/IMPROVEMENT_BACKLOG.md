@@ -78,4 +78,6 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | LIVE-002 | Data | Entrance pin field at checkout (additive D1 column) | customer+api | P2 | M | 08 | courier routed to the confirmed entrance | OPEN |
 | LIVE-003 | Privacy | Automated deletion of reviewed road reports (90-day proposal) | api | P3 | S | 08 | reports older than the policy are removed | OPEN (owner/legal) |
 | LIVE-004 | ETA | Per-road-class calibration (worker reports dominant class) | nav | P3 | S | 08 | buckets per class | OPEN |
-| LIVE-005 | QA | Close codes 4408/4409/4410 observed on a real client on staging; real-network latency | qa | P2 | S | 07 | evidence recorded | see LIVE_DELIVERY_QA_REPORT |
+| LIVE-005 | QA | Close codes 4408/4409/4410 observed on a real client on staging; real-network latency | qa | P2 | S | 07 | evidence recorded | PARTIAL — codes arrive by the CLOSE message; TCP close event and mobile network open |
+| LIVE-006 | QA | Run all headless UI suites (incl. corrected `phase07-ui`) on the final Phase 07 commit | qa | P1 | S | 07 | all PASS before any push | BLOCKED (macOS background permission for Chrome) |
+| LIVE-007 | QA | `check(true, …)` lines in older UI suites (about, customer-pwa, real-device-fixes, phase04 fast skip) report PASS without a measurement | qa | P3 | S | 08 | each line measures something or is reported as skipped | OPEN |

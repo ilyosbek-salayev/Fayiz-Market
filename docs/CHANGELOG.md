@@ -3,6 +3,19 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-15 — V2.0 Phase 07: Fayz Live Delivery Engine V1 (local commits + isolated staging; NOT pushed)
+
+- Realtime tracking in the existing `OrderHub` class (instance `live:<orderId>`, no new DO migration): courier WebSocket
+  with the session, customers and staff with single-use 60 s tickets, versioned events, freshness states, adaptive
+  publishing (4/8/25 s), no GPS history and no location rows in D1; data deleted at handover.
+- Apps: customer live card and map, courier publisher and availability, dispatcher, multi-stop order, notification
+  de-duplication, ETA calibration (aggregates only), Android foreground location service (source only, APK not built).
+- API (additive): `/live/*`, live tickets, `live-fix`, `/courier/stops`, `/courier/availability`,
+  `/admin/live/couriers`, `/admin/couriers/:id/stops`, trip summary/calibration. No D1 migration.
+- Acceptance fixes: explicit CLOSE message before server closes, OFFLINE at once when the publisher is gone, tracking
+  map keeps the courier in view.
+- Eight new flags, all not ready in production; preview only in staging/local QA.
+
 ## 2026-12-14 (night) — V2.0 Phase 06: Fayz Navigation Engine V1 (built, tested locally; dark in production)
 
 - Own routing engine on the device (`packages/shared/src/nav`): road graph from the raw OSM extract (`fayz-graph-1`,

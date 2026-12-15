@@ -3,6 +3,18 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-15 — V2.0 Phase 07 acceptance (local `50ab3d6` + staging `d7be954a`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 222/222 | vitest |
+| `phase07-verify` ×3 on fresh isolated Workers | 71/71 ×3 | scripts/v1/phase07-verify.mjs |
+| Other API suites (11) + integration | 579/579 + 38/38 | scripts/v1/*, integration.mjs |
+| Isolated staging, module checks | 23/23 (entrance intelligence not covered) | scripts/v1/phase07-staging.mjs |
+| Tracking map on the final commit | PASS by hand (simulated courier) | desktop browser pane, 375 px |
+| Headless UI suites on the final commit | **BLOCKED — not run**; all passed on `64c2944`, phase06/07-ui on `5cc3fd4` | macOS ends background Chrome after ≈ 30 s (LIVE-006) |
+| NOT verified | — | phones, real GPS, background location on a device, FCM receipt, field ETA, battery |
+
 ## 2026-12-14 (night) — V2.0 Phase 06 Fayz Navigation Engine V1 (flags off in production)
 
 | Check | Result | How |
