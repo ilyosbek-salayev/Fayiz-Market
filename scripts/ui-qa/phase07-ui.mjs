@@ -210,6 +210,35 @@ try {
     const st = await page.evaluate(() => document.querySelector('.route-stats')?.innerText || document.querySelector('.store-screen')?.innerText?.slice(0, 200) || '');
     check(!!(await page.$('.route-stats')) && !reqs.some(u => /\/store\/route/.test(u)) && reqs.some(u => /graph\.bin\.gz/.test(u)), 'route to store calculated on the device (graph from /maps/v1, no /store/route)', st);
     await shot(page, 'customer-390--dokonga-yol-qurilmada');
+    // Shared MapView regression: both ends of the route are inside the map, and the camera stays where the person left it.
+    const dots = () => page.evaluate(() => { const m = document.querySelector('.store-screen .map-box')?.getBoundingClientRect(); const at = k => { const e = document.querySelector(`.store-screen .map-dot-${k}`); if (!e || !m) return null; const r = e.getBoundingClientRect(), x = r.x + r.width / 2 - m.x, y = r.y + r.height / 2 - m.y; return { x: Math.round(x), y: Math.round(y), visible: x >= 0 && y >= 0 && x <= m.width && y <= m.height }; }; return { store: at('store'), user: at('user') }; });
+    const d0 = await dots();
+    check(d0.store?.visible && d0.user?.visible && Math.hypot(d0.store.x - d0.user.x, d0.store.y - d0.user.y) > 60, 'route to store: store and own position both inside the visible map', JSON.stringify(d0));
+    const c = await page.$eval('.store-screen .map-box', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 3 }; });
+    await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x - 90, c.y + 70, { steps: 8 }); await page.mouse.up(); await pause(1500);
+    const d1 = await dots(); await pause(5000); const d2 = await dots();
+    check(Math.hypot(d1.store?.x - d0.store?.x, d1.store?.y - d0.store?.y) > 40 && Math.hypot(d2.store?.x - d1.store?.x, d2.store?.y - d1.store?.y) < 3, 'route to store: the map stays where the customer moved it', JSON.stringify({ d0, d1, d2 }));
+    await ctx.close();
+  }
+
+  // ================= Address picker: GPS centres the pin, a pan picks another point and the map does not jump back =================
+  {
+    const GPS = [41.5560, 60.6250];
+    const { page, ctx } = await open('app', 390, 844, { geo: [...GPS, 10] });
+    await tab(page, 4); await pause(700);
+    await page.evaluate(() => [...document.querySelectorAll('.info-row, button')].find(x => x.offsetParent && /Manzillarim/.test(x.innerText))?.click());
+    await page.waitForSelector('.address-sheet'); const m = await waitMap(page);
+    const picked = () => page.evaluate(() => { const t = document.querySelector('.address-sheet .loc-summary'); const n = (t?.innerText.match(/(\d+[.,]\d{4,})\D+(\d+[.,]\d{4,})/) || []).slice(1).map(v => Number(v.replace(',', '.'))); return { label: t?.querySelector('strong')?.innerText || '', lat: n[0], lng: n[1], pin: !!document.querySelector('.address-sheet .map-pin') }; });
+    const metres = (a, la, ln) => Math.hypot((a.lat - la) * 111000, (a.lng - ln) * 83000);
+    await clickText(page, 'Joylashuvimni aniqlash', '.address-sheet button'); await pause(3500);
+    const g = await picked();
+    check(m.p === 'fayz' && g.pin && /GPS/.test(g.label) && metres(g, ...GPS) < 5, 'address picker: GPS position under the pin', JSON.stringify({ m, g }));
+    await page.$eval('.address-sheet .map-box', e => e.scrollIntoView({ block: 'center' })); await pause(400);
+    const b = await page.$eval('.address-sheet .map-box', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(b.x - 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 70, b.y - 30, { steps: 8 }); await page.mouse.up(); await pause(2000);
+    const p1 = await picked(); await pause(5000); const p2 = await picked();
+    check(/Xaritada belgilangan/.test(p1.label) && metres(p1, ...GPS) > 20 && metres(p2, p1.lat, p1.lng) < 1, 'address picker: panning picks another point and the map does not jump back', JSON.stringify({ g, p1, p2 }));
+    await shot(page, 'customer-390--manzil-tanlash-surilgan');
     await ctx.close();
   }
 
