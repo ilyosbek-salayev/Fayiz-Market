@@ -397,14 +397,18 @@ function App() {
   useBackClose(tab!=='home', () => go('home'));
   const closeProduct = useCallback(() => { setSelected(null); const y = listScroll.current; requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({top:y}))); },[]);
   useBackClose(!!selected, closeProduct);
-  // In a browser or an installed PWA the phone's Back is history: the product page gets one entry of its own, so Back returns to
-  // the same place in the list instead of leaving the shop. The Android app asks fayzBack() and needs none of this.
+  // In a browser or an installed PWA the phone's Back is history: one entry is added when a product is first opened, so Back returns
+  // to the same place in the list instead of leaving the shop. The app never steps back by itself: history.back() arrives late and
+  // could close a product opened meanwhile. With no product open that entry leads home. The Android app asks fayzBack() instead.
+  const backEntry = useRef(false), onPhoneBack = useRef(() => undefined as void);
+  onPhoneBack.current = () => { if(selected) closeProduct(); else if(tab!=='home') go('home'); };
   useEffect(() => {
-    if(!selected || window.FayzNative) return;
-    const bar = window.history, restore = bar.scrollRestoration; let gone = false; bar.scrollRestoration = 'manual'; bar.pushState({fayzProduct:true},'');
-    const pop = () => { gone = true; closeProduct(); }; window.addEventListener('popstate',pop);
-    return () => { window.removeEventListener('popstate',pop); if(!gone && bar.state?.fayzProduct) bar.back(); bar.scrollRestoration = restore; };
-  },[!!selected]);
+    if(window.FayzNative) return;
+    backEntry.current = !!window.history.state?.fayzProduct; // still there after a reload
+    const pop = (e:PopStateEvent) => { if(!backEntry.current || e.state?.fayzProduct) return; backEntry.current = false; onPhoneBack.current(); };
+    window.history.scrollRestoration = 'manual'; window.addEventListener('popstate',pop); return () => window.removeEventListener('popstate',pop);
+  },[]);
+  useEffect(() => { if(selected && !window.FayzNative && !backEntry.current) { backEntry.current = true; window.history.pushState({fayzProduct:true},''); } },[!!selected]);
   const toggleFav = (p:Product) => { const r = toggleFavorite(localStorage,p); setFavorites(r.list); setToast({message:r.added ? t('Sevimlilarga qoʻshildi') : t('Sevimlilardan olib tashlandi')}); };
   const isFav = (id:number) => favorites.some(f => f.id===id);
   const pickSearch = (q:string) => { setSearch(q); setHistory(rememberSearch(localStorage,q)); setSearchFocus(false); searchRef.current?.blur(); };
