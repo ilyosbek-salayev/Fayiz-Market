@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-16 — V2.0 Phase 11 money report (local `e5bc1e9`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Phase 10 last unit, two real requests | 51/51, six full runs | scripts/ui-qa/phase10-ui.mjs |
+| Typecheck · unit | PASS · 274/274 | vitest |
+| Money events, days, refunds, rights, export, 08–11 chain | 44/44 ×3; fails when a rule is broken | scripts/v1/phase11-verify.mjs |
+| Other API suites + integration | 943/943 + 38/38 | scripts/v1/*, integration.mjs |
+| `phase11-ui` + 18 earlier UI suites | 29/29 + 736/736 (one after an app fix) | visible Chrome, temporary profiles |
+| NOT verified | — | staging, phones, native downloads, Electron, Excel, Click |
+
 ## 2026-12-16 — V2.0 Phase 10 inventory (local `df77af1`; not pushed)
 
 | Check | Result | How |

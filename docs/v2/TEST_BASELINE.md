@@ -61,6 +61,20 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 11 (2026-12-16, local commits `9fce1de`, `e5bc1e9`, isolated Workers; logs `artifacts/reports/phase11/final/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 274/274 (money report 5) |
+| `phase11-verify` | 44/44 ×3 |
+| `phase10-verify` · `phase10-rollback` · `phase09-*` · `phase08-*` · `phase07-verify` · 11 other API suites · integration | 75/75 · 12/12 · 93/93 + 11/11 · 92/92 + 10/10 · 71/71 · 579/579 · 38/38 |
+| `phase11-ui` (320–1440, light/dark, contrast, taps) | 29/29, again after the fix |
+| `phase10-ui` (two customers proven by their tokens) | 51/51, six full runs |
+| 17 other UI suites | 685/685 — `phase09-ui` 17/18 first: scroll position after a tab change, fixed in the app (`e5bc1e9`), then 54/54 twice |
+
+After `e5bc1e9` phase09, phase10, phase11, phase041, phase04 and admin-pwa were run again; the customer suites were not (admin code only).
+Keep the Mac awake during the suites (`caffeinate -is`, no setting changed) and do not close the test windows.
+
 ## Phase 10 (2026-12-16, local commit `df77af1`, isolated Workers; logs `artifacts/reports/phase10/final/`)
 
 | Suite | Result |

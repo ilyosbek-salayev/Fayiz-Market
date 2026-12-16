@@ -1,6 +1,6 @@
 # Phase 11 preparation — Finance & Analytics
 
-Not started. Starts only after the owner accepts [PHASE_10_REPORT.md](PHASE_10_REPORT.md).
+Done locally on 2026-12-16 as a simple money report: [PHASE_11_REPORT.md](PHASE_11_REPORT.md). Profit stays blocked. The text below is the starting point.
 
 | Ready to reuse | Where |
 |---|---|

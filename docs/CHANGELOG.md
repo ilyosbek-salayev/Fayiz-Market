@@ -3,6 +3,13 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 11: «Savdo va tushum» (local commits only; NOT pushed, flag off)
+
+- Owner's money report: received, given back, not received yet; day / 7 / 30 days / chosen dates; the orders behind every sum; one
+  button for an XLSX file equal to the screen (CSV under «Batafsil»). No profit: the purchase price method is not chosen.
+- API (additive, owner only): `GET /admin/finance/summary`, `/orders`, `/orders/:id`, `/export`. No migration.
+- The Phase 10 last-unit test now proves two customers and checks what the refused one still owns.
+
 ## 2026-12-16 — V2.0 Phase 10: Fayz Inventory Engine (local commits only; NOT pushed, flag off)
 
 - Append-only stock journal written by database triggers; `stock` keeps its meaning for every app. Reservations, suppliers, receipts

@@ -98,3 +98,6 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | INV-002 | Inventory | Activate the warehouse: owner decisions, staging, first count, `ready: true` ([checklist](PHASE_10_ACTIVATION_CHECKLIST.md)) | all | P1 | M | 10→ | flag on with approved values, reconciliation green | OPEN (owner) |
 | INV-003 | Inventory | Reservations expire at the next checkout or by hand; add a Cron Trigger when a time is approved | api+ops | P2 | S | with INV-002 | overdue units return within a minute | OPEN |
 | INV-004 | Inventory | Camera barcode scanner; needs a real-device check (WebView, iPhone PWA) | admin+native | P3 | M | 15 | scans on both phones | OPEN |
+| FIN-001 | Finance | «Statistika → Tasdiqlangan tushum» drops refunded orders and ignores partial returns; use the Phase 11 rule after the owner accepts it | api | P2 | S | with activation | both screens give one sum | OPEN (owner) |
+| FIN-002 | Finance | Payme sandbox and real payments look alike in `payment_transactions`; store the mode with the transaction before online payments go live | api | P1 | S | 13 | sandbox money never enters the report | OPEN |
+| FIN-003 | Finance | The day of a manual refund comes from `order_events`, written just after the refund itself; write both in one transaction | api | P3 | S | 13 | no undated refund is possible | OPEN |
