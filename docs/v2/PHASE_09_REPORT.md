@@ -48,7 +48,7 @@ sof xarid 200 000 da qoldi → ikkinchi xarid 400 000 va «VIP», pul qaytarilga
 | Suite (`eb7c91e`, izolyatsiyalangan Workerlar) | Natija |
 |---|---|
 | Typecheck · unit | PASS · 256/256 |
-| `phase09-verify` | 93/93 — 14 yugurtirishdan 11 tasi toʻliq; 2 tasi skript yozilayotganda va 1 tasi uzilish bilan (QA-002) |
+| `phase09-verify` | 93/93 — 14 yugurtirishdan 12 tasi toʻliq; birinchisi 91/93 (skriptning ikki xatosi), bittasi uzilish bilan (QA-002) |
 | `phase09-rollback` (`99c6961`, `38e61ce`) | 11/11 · 11/11 |
 | `phase08-verify` · `phase08-rollback` · `phase07-verify` | 92/92 · 10/10 · 71/71 |
 | Boshqa 11 API suite · integratsiya | 579/579 · 38/38 |
