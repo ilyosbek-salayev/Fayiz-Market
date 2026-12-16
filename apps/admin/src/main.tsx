@@ -29,6 +29,7 @@ import { NavigationAdminPanel } from './navigation-admin';
 import { CommerceView, Lines, OrderReturns, type Offer, type OrderCommerce } from './commerce-admin';
 import { CrmView, OrderCase, type Cap } from './crm-admin';
 import { GoodsBack, InventoryView, type StockCap } from './inventory-admin';
+import { FinanceView } from './finance-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
 import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
@@ -40,7 +41,7 @@ declare global { interface Window { fayzDesktop?: { request: (input: { path: str
 
 const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
 registerServiceWorker();
-type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'inventory' | 'crm' | 'promos' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
+type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'finance' | 'inventory' | 'crm' | 'promos' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { id?: number; name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
@@ -56,6 +57,7 @@ const views: [View, string, IconName, string][] = [
   ['products', 'Mahsulotlar', 'box', 'Katalog, narx va qoldiq'],
   ['categories', 'Kategoriyalar', 'layers', 'Katalog boʻlimlari'],
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
+  ['finance', 'Savdo va tushum', 'wallet', 'Qancha pul tushdi, qaytarildi va hali olinmagan'],
   ['inventory', 'Ombor', 'store', 'Qoldiq, kirim, inventarizatsiya va harakatlar'],
   ['crm', 'Mijozlar', 'user', 'Xaridlar, segmentlar, murojaatlar va rozilik'],
   ['promos', 'Aksiyalar', 'tag', 'Chegirma, promokod, bonus ballar va siyosat'],
@@ -67,7 +69,7 @@ const views: [View, string, IconName, string][] = [
   ['integrations', 'Integratsiyalar', 'plug', 'Toʻlov, xarita, SMS, Telegram, push'],
 ];
 /** Which views a role may open (server checks stay authoritative; this only hides what would answer 403). */
-const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers', 'promos', 'crm', 'inventory'].includes(key) || role === 'owner' || role === 'manager');
+const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' && key !== 'finance' || role === 'owner') && (!['analytics', 'couriers', 'promos', 'crm', 'inventory'].includes(key) || role === 'owner' || role === 'manager');
 /** Phone bottom bar (mockup admin 02): the rest lives in «Barcha boʻlimlar». */
 const TABS: [View, string, IconName][] = [['dashboard', 'Panel', 'grid'], ['orders', 'Buyurtmalar', 'receipt'], ['couriers', 'Kuryer', 'courier'], ['staff', 'Xodimlar', 'users']];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
@@ -112,9 +114,11 @@ function App() {
   // Phase 09: «Mijozlar» needs the flag and at least one right the owner granted to this person.
   const crmOn = publicSettings.feature_crm === '1'; const [crmCaps, setCrmCaps] = useState<Cap[]>([]); const [offer, setOffer] = useState<Offer | null>(null);
   const crmOpen = crmOn && (crmCaps.includes('view') || crmCaps.includes('cases'));
+  // Phase 11: money figures are the owner's only.
+  const financeOpen = publicSettings.feature_finance === '1' && role === 'owner';
   // Phase 10: the same rule for «Ombor».
   const inventoryOn = publicSettings.feature_inventory === '1'; const [stockCaps, setStockCaps] = useState<StockCap[]>([]); const stockOpen = inventoryOn && stockCaps.includes('view');
-  const visibleViews = views.filter(([key]) => allowedView(key, role) && (key !== 'promos' || promotionsOn || loyaltyOn) && (key !== 'crm' || crmOpen) && (key !== 'inventory' || stockOpen));
+  const visibleViews = views.filter(([key]) => allowedView(key, role) && (key !== 'promos' || promotionsOn || loyaltyOn) && (key !== 'crm' || crmOpen) && (key !== 'inventory' || stockOpen) && (key !== 'finance' || financeOpen));
   const [orderCommerce, setOrderCommerce] = useState<OrderCommerce>({ pricing: null, returns: [] });
   const [themeMode, setThemeMode, darkTheme] = useAdminTheme();
   const brand = useBrand(publicSettings.store_name !== undefined ? { name: publicSettings.store_name || 'Fayz Market', tagline: publicSettings.brand_tagline ?? '', logoLight: publicSettings.brand_logo_light || '', logoDark: publicSettings.brand_logo_dark || '' } : null);
@@ -365,12 +369,14 @@ function App() {
         </div>
       </header>
       {error && !(view === 'settings' && loaded !== 'settings') && <div className="banner banner-error page-banner" role="alert"><Icon name={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} size={20} /><div><strong>{error === NETWORK_MESSAGE ? 'Aloqa yoʻq' : 'Amal bajarilmadi'}</strong>{error}<div className="banner-actions">{retry}</div></div></div>}
-      {notices.length > 0 && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{n.orderId && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
+      {/* «Savdo va tushum» answers at first sight: there new orders stay on the bell and the order badge. */}
+      {notices.length > 0 && view !== 'finance' && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{n.orderId && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
       <UpdateBanner request={request} />
       <div className="page-head"><div className="topbar-title"><h1>{current[1]}</h1><p>{current[3]}</p></div><span className="page-icon" aria-hidden="true"><Icon name={current[2]} size={22} /></span></div>
       <main className="view" key={view}>
 
         {view === 'dashboard' && <>
+          {financeOpen && <button type="button" className="fin-entry glass" onClick={() => changeView('finance')}><span className="row-chip" aria-hidden="true"><Icon name="wallet" size={22} /></span><span><strong>Savdo va tushum</strong><span className="t-caption">Qancha pul tushdi, qaytarildi va hali olinmagan</span></span><Icon name="chevron" size={18} /></button>}
           <DashboardOverview request={request} pending={pending} orders={orders} statusNames={statusNames} onOpenOrder={openOrder} onAllOrders={() => changeView('orders')} onStats={allowedView('analytics', role) ? () => changeView('analytics') : undefined} today={report?.today} stock={report?.inventory} awaiting={counters.awaitingPayment || 0} onFocus={focusOn} />
           <h2 className="t-h2 section-title">Savdo va ombor</h2>
           <div className="metrics">
@@ -478,6 +484,7 @@ function App() {
 
         {view === 'banners' && <BannersView request={request} upload={upload} categories={categories} settings={publicSettings} onDefaultSaved={() => void loadPublic()} />}
         {view === 'promos' && (promotionsOn || loyaltyOn ? <CommerceView request={request} categories={categories} role={role} promotions={promotionsOn} loyalty={loyaltyOn} offer={offer} onOfferDone={() => setOffer(null)} /> : <Panel><EmptyState icon="tag" title="Boʻlim yoqilmagan" text="Aksiya va ballar hozircha oʻchiq." /></Panel>)}
+        {view === 'finance' && (financeOpen ? <FinanceView request={request} version={live.info?.version} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Savdo va tushumni faqat doʻkon egasi koʻradi." /></Panel>)}
         {view === 'inventory' && (stockOpen ? <InventoryView request={request} role={role} caps={stockCaps} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Ombor boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
         {view === 'crm' && (crmOpen ? <CrmView request={request} role={role} caps={crmCaps} promotions={promotionsOn} onOpenOrder={openOrder} onOffer={(people, name) => { setOffer({ people, name }); changeView('promos'); }} onGuests={phone => { setOrderStatus(''); setPaymentFilter(''); setOrderQ(phone); changeView('orders'); }} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Mijozlar boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
         {view === 'reviews' && <ReviewsView request={request} />}

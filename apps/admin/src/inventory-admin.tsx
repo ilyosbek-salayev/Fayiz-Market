@@ -31,8 +31,8 @@ const key = (u: { productId: number; variantId: number }) => `${u.productId}:${u
 const tashkentDay = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`;
 /** The Android shell has no file saving: it can only share text (see saveText). */
-const canSaveFiles = () => { const w = window as unknown as { FayzNative?: { share?: unknown }; fayzDesktop?: unknown }; return !w.FayzNative?.share || !!w.fayzDesktop; };
-function saveBytes(name: string, bytes: Uint8Array<ArrayBuffer>) {
+export const canSaveFiles = () => { const w = window as unknown as { FayzNative?: { share?: unknown }; fayzDesktop?: unknown }; return !w.FayzNative?.share || !!w.fayzDesktop; };
+export function saveBytes(name: string, bytes: Uint8Array<ArrayBuffer>) {
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 

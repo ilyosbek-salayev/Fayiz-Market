@@ -23,7 +23,8 @@ function zip(files: [string, string][]): Uint8Array<ArrayBuffer> {
   return out;
 }
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org';
-export function toXlsx(rows: Cell[][], sheet = 'Ombor'): Uint8Array<ArrayBuffer> {
+/** `widths`: column widths in characters, so long numbers are not shown as «####». */
+export function toXlsx(rows: Cell[][], sheet = 'Ombor', widths: number[] = []): Uint8Array<ArrayBuffer> {
   const cell = (v: Cell, r: number, c: number) => {
     if (v === null || v === undefined || v === '') return '';
     const ref = `${column(c)}${r + 1}`;
@@ -34,7 +35,7 @@ export function toXlsx(rows: Cell[][], sheet = 'Ombor'): Uint8Array<ArrayBuffer>
     ['_rels/.rels', `${HEAD}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `${HEAD}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="${xml(sheet.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${HEAD}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
-    ['xl/worksheets/sheet1.xml', `${HEAD}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => cell(v, r, c)).join('')}</row>`).join('')}</sheetData></worksheet>`],
+    ['xl/worksheets/sheet1.xml', `${HEAD}<worksheet xmlns="${NS}/spreadsheetml/2006/main">${widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : ''}<sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => cell(v, r, c)).join('')}</row>`).join('')}</sheetData></worksheet>`],
   ]);
 }
 
