@@ -27,6 +27,8 @@ import { registerOrders } from './orders';
 import { registerAdminAuth } from './admin-auth';
 import { registerAdminCatalog } from './admin-catalog';
 import { registerAdminOrders } from './admin-orders';
+import { registerCommerce } from './commerce';
+import { registerCommerceAdmin } from './commerce-admin';
 
 export { OrderHub };
 
@@ -34,7 +36,7 @@ const app = new Hono<Env>();
 app.use('*', (c, next) => bodyLimit({ maxSize: c.req.path === '/admin/images' ? 5_000_000 : c.req.path === '/admin/branding/logo' ? 1_100_000 : 65_536, onError: c => c.json({ error: { code: 'BODY_TOO_LARGE', message: 'Soʻrov hajmi juda katta' } }, 413) })(c, next));
 // Realtime: after any successful change, every open dashboard is told to refresh (see realtime.ts). Sign-in and
 // code requests change no shop data and are left out.
-const QUIET = /^\/(auth|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime|analytics|admin\/analytics|live)(\/|$)|^\/(orders|admin\/orders)\/\d+\/live-ticket$|^\/courier\/(deliveries\/\d+\/route-sync|availability)$/;
+const QUIET = /^\/(auth|pricing|customer\/auth|admin\/login|admin\/bootstrap|admin\/realtime|analytics|admin\/analytics|live)(\/|$)|^\/(orders|admin\/orders)\/\d+\/live-ticket$|^\/courier\/(deliveries\/\d+\/route-sync|availability)$/;
 app.use('*', async (c, next) => {
   await next();
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS' && c.res.status < 400 && !QUIET.test(c.req.path)) { clearMicroCache(); publishSync(c.env, ctxOf(c)); }
@@ -84,5 +86,7 @@ registerPayments(app);
 registerMaps(app);
 registerNavigation(app);
 registerLive(app);
+registerCommerce(app);
+registerCommerceAdmin(app);
 
 export default app;

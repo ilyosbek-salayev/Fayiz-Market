@@ -1,5 +1,6 @@
 // Storefront configuration the owner manages without a new APK: brand (name, tagline, light/dark logo), store
 // location, home-screen banners, and the customer's route to the store. Logos and banner images live in R2.
+import { commerceView } from './commerce';
 import { mapsView } from './maps';
 import { z } from 'zod';
 import type { App, Bindings } from './lib';
@@ -50,6 +51,8 @@ async function storefrontPayload(env: Bindings) {
     // Server-managed short texts: settings rows named `text_<key>` (plain text, rendered escaped).
     texts: Object.fromEntries(Object.entries(s).filter(([k, v]) => k.startsWith('text_') && v).map(([k, v]) => [k.slice(5), v.slice(0, 500)])),
     about: aboutPublicView(s),
+    // V2.0 Phase 08: present only while promotions or loyalty are on.
+    ...(await commerceView(env, s)),
   };
 }
 

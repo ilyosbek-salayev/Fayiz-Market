@@ -12,6 +12,7 @@ import { LOW_STOCK } from './admin-catalog';
 import { ctxOf, limitFrom, pageFrom, ownerOnly } from './http';
 import { deleteRoute } from './navigation';
 import { liveAfterTransition } from './live';
+import { adminPricingView } from './commerce-admin';
 
 export function registerAdminOrders(app: Hono<Env>) {
   function orderView(row: Record<string, unknown>, items: unknown[]) { return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note, status: row.status, total: row.total, createdAt: row.created_at, items, location: row.delivery_lat != null ? { lat: row.delivery_lat, lng: row.delivery_lng, details: row.delivery_details } : null, deliveryStatus: row.delivery_status ?? null, courierName: row.courier_name ?? null, fulfillment: row.fulfillment ?? 'delivery', paymentMethod: row.payment_method ?? 'cash', paymentStatus: row.payment_status ?? 'pending', paidAt: row.paid_at ?? null, paymentNote: row.payment_note ?? '', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0), ...(row.seen !== undefined ? { seen: Boolean(row.seen) } : {}) }; }
@@ -35,7 +36,7 @@ export function registerAdminOrders(app: Hono<Env>) {
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>();
     return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total: count?.total || 0 });
   });
-  app.get('/admin/orders/:id', async c => { const id = idFrom(c.req.param('id')); const row = await c.env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first(); if (!row) fail(404, 'NOT_FOUND', 'Buyurtma topilmadi'); const items = await c.env.DB.prepare('SELECT product_id AS productId,variant_id AS variantId,variant_label AS variant,name,price,quantity FROM order_items WHERE order_id=?').bind(id).all(); const payments = await c.env.DB.prepare('SELECT p.id,p.amount,p.method,p.reference,p.note,p.created_at AS createdAt,a.name AS recordedByName,a.email AS recordedByEmail FROM payments p LEFT JOIN admins a ON a.id=p.recorded_by WHERE p.order_id=? ORDER BY p.id DESC').bind(id).all(); return c.json({ order: orderView(row!, items.results), payments: payments.results, ...(await adminPaymentView(c.env.DB, id)), ...(await adminOrderExtras(c.env.DB, id)) }); });
+  app.get('/admin/orders/:id', async c => { const id = idFrom(c.req.param('id')); const row = await c.env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first(); if (!row) fail(404, 'NOT_FOUND', 'Buyurtma topilmadi'); const items = await c.env.DB.prepare('SELECT id,product_id AS productId,variant_id AS variantId,variant_label AS variant,name,price,quantity FROM order_items WHERE order_id=? ORDER BY id').bind(id).all(); const payments = await c.env.DB.prepare('SELECT p.id,p.amount,p.method,p.reference,p.note,p.created_at AS createdAt,a.name AS recordedByName,a.email AS recordedByEmail FROM payments p LEFT JOIN admins a ON a.id=p.recorded_by WHERE p.order_id=? ORDER BY p.id DESC').bind(id).all(); return c.json({ order: orderView(row!, items.results), payments: payments.results, ...(await adminPaymentView(c.env.DB, id)), ...(await adminOrderExtras(c.env.DB, id)), ...(await adminPricingView(c.env.DB, id)) }); });
   app.patch('/admin/orders/:id/status', async c => {
     const id = idFrom(c.req.param('id')), { status } = await parse(c, statusSchema);
     const row = await c.env.DB.prepare('SELECT status FROM orders WHERE id=?').bind(id).first<{ status: string }>();
@@ -74,6 +75,8 @@ export function registerAdminOrders(app: Hono<Env>) {
     if (order!.fulfillment !== 'delivery') fail(409, 'NOT_DELIVERY', 'Olib ketish buyurtmasida yetkazish haqi boʻlmaydi');
     if (['shipped', 'delivered', 'cancelled'].includes(order!.status)) fail(409, 'ORDER_CLOSED', 'Yoʻlga chiqqan, yetkazilgan yoki bekor qilingan buyurtmaning narxi oʻzgarmaydi');
     if (order!.paid > 0 || order!.txns > 0 || order!.payment_status !== 'pending') fail(409, 'PAYMENT_STARTED', 'Toʻlov boshlangan buyurtmaning summasi oʻzgarmaydi');
+    // A promotion promised free delivery for this order (its price snapshot): the fee cannot come back later.
+    if (fee > 0 && (await c.env.DB.prepare('SELECT free_delivery FROM order_pricing WHERE order_id=?').bind(id).first<{ free_delivery: number }>())?.free_delivery) fail(409, 'FREE_DELIVERY_PROMISED', 'Bu buyurtmaga aksiya boʻyicha bepul yetkazish vaʼda qilingan');
     const total = order!.total - order!.delivery_fee + fee;
     const done = await c.env.DB.prepare("UPDATE orders SET delivery_fee=?,total=?,delivery_fee_pending=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND total=? AND payment_status='pending'").bind(fee, total, id, order!.total).run();
     if (!done.meta.changes) fail(409, 'ORDER_CHANGED', 'Buyurtma oʻzgardi, sahifani yangilang');
@@ -101,8 +104,8 @@ export function registerAdminOrders(app: Hono<Env>) {
   });
   app.get('/admin/reports/summary', async c => {
     const orders = await c.env.DB.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(CASE WHEN status!='cancelled' THEN total ELSE 0 END),0) AS ordered_total,COALESCE(SUM(CASE WHEN status='delivered' THEN total ELSE 0 END),0) AS delivered_total FROM orders").first();
-    // Money actually received: manual ledger + provider-performed transactions, minus orders marked refunded.
-    const payments = await c.env.DB.prepare("SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded') + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed') AS received_total, (SELECT COUNT(*) FROM orders WHERE payment_status='verifying') AS verifying").first();
+    // Money actually received: manual ledger + provider-performed transactions, minus orders marked refunded and partial returns.
+    const payments = await c.env.DB.prepare("SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded') + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed') - (SELECT COALESCE(SUM(r.money),0) FROM order_returns r JOIN orders o ON o.id=r.order_id WHERE o.payment_status!='refunded') AS received_total, (SELECT COUNT(*) FROM orders WHERE payment_status='verifying') AS verifying").first();
     const inventory = await c.env.DB.prepare(`SELECT COUNT(*) AS products,COALESCE(SUM(${availableStockSql}),0) AS units FROM products p WHERE p.active=1`).first();
     const daily = await c.env.DB.prepare("SELECT date(created_at) AS day,COUNT(*) AS orders,SUM(total) AS total FROM orders WHERE status!='cancelled' GROUP BY date(created_at) ORDER BY day DESC LIMIT 30").all();
     // V2.0 Phase 04.1 (additive fields): today in Tashkent (UTC+5, no DST) and low/out-of-stock counts.

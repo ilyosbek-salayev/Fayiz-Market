@@ -12,7 +12,10 @@ const TTL_MS = 15_000, MAX_ENTRIES = 300, MAX_BYTES = 512 * 1024;
 const CACHEABLE = /^\/(storefront|categories|settings|products)$/;
 type Entry = { at: number; body: ArrayBuffer; type: string; etag: string | null; cacheControl: string | null };
 const entries = new Map<string, Entry>();
-export const clearMicroCache = () => entries.clear();
+const listeners: (() => void)[] = [];
+/** Other per-isolate copies of shop data (commerce.ts) that must go when anything is written. */
+export const onCacheClear = (fn: () => void) => { listeners.push(fn); };
+export const clearMicroCache = () => { entries.clear(); listeners.forEach(fn => fn()); };
 
 export const microCache: MiddlewareHandler<Env> = async (c, next) => {
   if (c.req.method !== 'GET' || !CACHEABLE.test(c.req.path)) return next();

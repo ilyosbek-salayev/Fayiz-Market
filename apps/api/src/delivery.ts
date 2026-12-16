@@ -33,7 +33,8 @@ export async function customerOrderView(db: D1Database, row: OrderRow) {
   const [lineItems, delivery, reviews, rating] = await Promise.all([
     items(db, row.id), getDelivery(db, row.id),
     db.prepare('SELECT product_id AS productId,rating FROM product_reviews WHERE order_id=?').bind(row.id).all<{ productId: number; rating: number }>().then(r => r.results),
-    db.prepare('SELECT rating FROM courier_ratings WHERE order_id=?').bind(row.id).first<{ rating: number }>(),
+    // One read for the courier rating and the Phase 08 price snapshot (null for orders without one).
+    db.prepare('SELECT (SELECT rating FROM courier_ratings WHERE order_id=?) AS rating,(SELECT detail FROM order_pricing WHERE order_id=?) AS pricing').bind(row.id, row.id).first<{ rating: number | null; pricing: string | null }>(),
   ]);
   const showCourier = delivery && ['accepted', 'picked_up', 'on_the_way', 'arrived', 'handed_over'].includes(delivery.status);
   const confirmed = row.status === 'delivered';
@@ -50,8 +51,10 @@ export async function customerOrderView(db: D1Database, row: OrderRow) {
     } : null,
     canConfirm: delivery?.status === 'handed_over' && row.status === 'shipped',
     canReview: confirmed,
-    reviewed: { products: reviews.map(r => r.productId), courier: !!rating, courierRatable: confirmed && !!delivery },
+    reviewed: { products: reviews.map(r => r.productId), courier: !!rating?.rating, courierRatable: confirmed && !!delivery },
     fulfillment: row.fulfillment ?? 'delivery', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0),
+    // V2.0 Phase 08 (additive): what was applied at checkout. Delivery fee and total above stay authoritative.
+    ...(rating?.pricing ? { pricing: JSON.parse(rating.pricing) } : {}),
     payment: customerPaymentView({ ...row, payment_method: method, payment_status: row.payment_status ?? 'pending' }, { bank_transfer_details: bank?.value || '' }),
   };
 }

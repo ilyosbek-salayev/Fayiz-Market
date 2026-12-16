@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { fail, type Env } from './lib';
 import { productSelect, relatedProducts, rowProduct, withVariants, availableStockSql } from './catalog';
 import { limitFrom, pageFrom } from './http';
+import { promotedWhere, withPromotions } from './commerce';
 
 export function registerPublicCatalog(app: Hono<Env>) {
   app.get('/settings', async c => {
@@ -32,21 +33,23 @@ export function registerPublicCatalog(app: Hono<Env>) {
     if (Number.isSafeInteger(minPrice) && minPrice > 0) { where.push('p.price>=?'); values.push(minPrice); }
     if (Number.isSafeInteger(maxPrice) && maxPrice > 0) { where.push('p.price<=?'); values.push(maxPrice); }
     if (c.req.query('inStock') === '1') where.push(`${availableStockSql}>0`);
+    if (c.req.query('promo') === '1') { const promoted = await promotedWhere(c.env); where.push(promoted.sql); values.push(...promoted.values); }
     const sqlWhere = where.join(' AND ');
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id=p.category_id WHERE ${sqlWhere}`).bind(...values).first<{ total: number }>();
     const rows = await c.env.DB.prepare(`${productSelect} WHERE ${sqlWhere} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...values, limit, (page - 1) * limit).all();
-    return c.json({ products: rows.results.map(rowProduct), page, limit, total: count?.total || 0 });
+    return c.json({ products: await withPromotions(c.env, rows.results.map(rowProduct)), page, limit, total: count?.total || 0 });
   });
   app.get('/products/:slug', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();
     if (!row) fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
-    return c.json({ product: await withVariants(c.env.DB, rowProduct(row!)) });
+    const [product] = await withPromotions(c.env, [await withVariants(c.env.DB, rowProduct(row!))]);
+    return c.json({ product });
   });
   app.get('/products/:slug/related', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();
     if (!row) fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     const product = rowProduct(row!);
-    return c.json({ products: await relatedProducts(c.env.DB, { id: Number(product.id), categoryId: Number(product.categoryId), attributes: product.attributes }, Math.min(12, Math.max(1, Number(c.req.query('limit')) || 8))) });
+    return c.json({ products: await withPromotions(c.env, await relatedProducts(c.env.DB, { id: Number(product.id), categoryId: Number(product.categoryId), attributes: product.attributes }, Math.min(12, Math.max(1, Number(c.req.query('limit')) || 8)))) });
   });
   app.get('/p/:slug', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();
