@@ -287,7 +287,7 @@ export function ImagePicker({ disabled, upload }: { disabled?: boolean; upload: 
 }
 
 // ---------------------------------------------------------------- Notifications
-export type Notice = { id: number; kind: string; title: string; body: string; orderId: number | null; createdAt: string };
+export type Notice = { id: number; kind: string; title: string; body: string; orderId: number | null; /** Phase 12: a customer's case */ caseId?: number | null; createdAt: string };
 /**
  * New entries of the staff/courier feed become system notifications. Driven by the live sync (`latestNotice`), so
  * it fires as soon as the server signals a change instead of every 20 s. The first sync on a device only sets the

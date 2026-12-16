@@ -9,6 +9,7 @@ import { EmptyState, Modal } from './components';
 import { NotificationSettings, WebPushSettings } from './notification-settings';
 import type { Notice, Request } from './expansion';
 import { NotificationHistory } from './admin-ops';
+import { NoticeCenter } from './notice-center';
 import { DispatcherPanel } from './dispatcher';
 import { useMapsConfig } from '../../../packages/ui/src/maps';
 
@@ -112,12 +113,12 @@ export function SettingsIndex({ items }: { items: [string, IconName, string, str
 }
 
 /** Bildirishnomalar (mockups admin 19, delivery 09/10): the notices this app already has + device permission. */
-export function NotificationsModal({ notices, onOpenOrder, onClear, onClose, webPush, request, staffKey }: { notices: Notice[]; onOpenOrder: (id: number) => void; onClear: () => void; onClose: () => void; webPush: boolean; request: Request; staffKey: string }) {
+export function NotificationsModal({ notices, onOpenOrder, onClear, onClose, webPush, request, staffKey, centre, onOpenCase }: { /** Phase 12: the server keeps the list and the read state; the number changes with every new notice. */ centre?: number; onOpenCase?: (id: number) => void; notices: Notice[]; onOpenOrder: (id: number) => void; onClear: () => void; onClose: () => void; webPush: boolean; request: Request; staffKey: string }) {
   return <Modal title="Bildirishnomalar" subtitle="Yangi xabarlar, tarix va shu qurilmadagi ruxsat" onClose={onClose}>
     <div className="form-stack">
-      {notices.length > 0 && <><h3 className="t-h2">Yangi xabarlar</h3><div className="row-list">{notices.map(n => <NavRow key={n.id} icon="receipt" title={n.title} caption={n.body} onClick={n.orderId ? () => { onClose(); onOpenOrder(n.orderId!); } : undefined} end={<span className="unseen-dot" aria-label="Yangi" />} />)}</div>
+      {centre !== undefined ? <NoticeCenter request={request} tick={centre} onOpen={n => { onClose(); if (n.caseId) onOpenCase?.(n.caseId); else if (n.orderId) onOpenOrder(n.orderId); }} /> : <>{notices.length > 0 && <><h3 className="t-h2">Yangi xabarlar</h3><div className="row-list">{notices.map(n => <NavRow key={n.id} icon="receipt" title={n.title} caption={n.body} onClick={n.orderId ? () => { onClose(); onOpenOrder(n.orderId!); } : undefined} end={<span className="unseen-dot" aria-label="Yangi" />} />)}</div>
         <button type="button" className="btn btn-quiet btn-block" onClick={onClear}>Hammasini oʻqildi deb belgilash</button></>}
-      <NotificationHistory request={request} staffKey={staffKey} onOpenOrder={onOpenOrder} onClose={onClose} />
+      <NotificationHistory request={request} staffKey={staffKey} onOpenOrder={onOpenOrder} onClose={onClose} /></>}
       <NotificationSettings />
       {webPush && <WebPushSettings request={request} />}
     </div>

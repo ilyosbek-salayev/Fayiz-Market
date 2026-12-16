@@ -950,3 +950,12 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
   .fin-row { grid-template-columns: minmax(0, 1fr) auto; } .fin-tags { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 345px) { .fin-presets { gap: 4px; } .fin-presets .chip { padding: 0 5px; font-size: 13px; } }
+
+/* V2.0 Phase 12: messages of a customer's case */
+.msg-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.msg { display: grid; gap: 4px; justify-items: start; }
+.msg.mine { justify-items: end; }
+.msg p { margin: 0; max-width: 85%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px 16px 16px 6px; background: var(--surface); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.msg.mine p { border-color: transparent; border-radius: 16px 16px 6px 16px; background: var(--accent); color: var(--on-accent); }
+.notice-center .section-row .link-btn { color: var(--text); }
+.case-inner { margin: 8px 0 0; font-size: 14px; }

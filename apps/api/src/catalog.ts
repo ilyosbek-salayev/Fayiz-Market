@@ -33,6 +33,8 @@ export function rowProduct(row: Record<string, unknown>) {
     variantCount, priceFrom: variantCount ? Number(row.variant_min) : Number(row.price), priceTo: variantCount ? Number(row.variant_max) : Number(row.price),
   };
 }
+/** The words customers see in a variant's options ({"Rang":"Qora"}) or in characteristics ([{name,value}]). */
+export const productOptionValues = (raw: string): string[] => { const v = parseJson<Record<string, string> | ProductAttribute[]>(raw, []); return (Array.isArray(v) ? v.map(a => a.value) : Object.values(v)).map(String); };
 const variantView = (v: VariantRow, axes: ProductOption[]) => {
   const options = parseJson<Record<string, string>>(v.options, {});
   return { id: v.id, options, label: variantLabel(options, axes), price: v.price, comparePrice: v.compare_price, stock: v.stock, image: v.image_url, active: v.active === 1 };

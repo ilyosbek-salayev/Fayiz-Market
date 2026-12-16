@@ -26,7 +26,7 @@ const sql = command => { try { return JSON.parse(execFileSync('npx', ['wrangler'
 const code = r => r.data?.error?.code, today = new Date().toISOString().slice(0, 10);
 let exitCode = 0;
 try {
-  const health = await get('/health'); check(up && health.data?.schema?.applied === '0014_inventory.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0014', health.data);
+  const health = await get('/health'); check(up && health.data?.schema?.applied >= '0014_inventory.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0014', health.data);
   const pw = 'Phase10Check-2026-local', mail = r => `p10-${r}@example.invalid`; await post('/admin/bootstrap', { email: mail('owner'), password: pw });
   const login = async r => 'Bearer ' + (await post('/admin/login', { email: mail(r), password: pw })).data?.token, owner = await login('owner'), staff = {};
   for (const [name, role] of [['manager', 'manager'], ['limited', 'manager'], ['courier', 'courier']]) staff[name] = (await post('/admin/users', { email: mail(name), password: pw, role, name, phone: '+998901112233' }, owner)).data.id;

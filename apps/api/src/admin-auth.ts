@@ -20,7 +20,7 @@ export function registerAdminAuth(app: Hono<Env>) {
     c.set('admin', row); await next();
   }
   /** Couriers share the admin app but may only reach their own account endpoints under /admin. */
-  const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/push-token', '/admin/sync', '/admin/web-push', '/admin/web-push/key', '/admin/web-push/test', '/admin/app-release']);
+  const COURIER_ADMIN_PATHS = new Set(['/admin/me', '/admin/logout', '/admin/password', '/admin/notifications', '/admin/notifications/feed', '/admin/notifications/read', '/admin/push-token', '/admin/sync', '/admin/web-push', '/admin/web-push/key', '/admin/web-push/test', '/admin/app-release']);
   async function confineCourier(c: any, next: () => Promise<void>) {
     if (c.get('admin').role === 'courier' && !COURIER_ADMIN_PATHS.has(c.req.path)) fail(403, 'FORBIDDEN', 'Kuryer uchun ruxsat yoʻq');
     await next();

@@ -74,9 +74,9 @@ export function logNotice(s: Store, notice: Notice): Notice[] {
 }
 
 // ---------- Filters ----------
-export type Filters = { minPrice: number; maxPrice: number; inStock: boolean; /** only goods in a running promotion (Phase 08) */ promo?: boolean };
+export type Filters = { minPrice: number; maxPrice: number; inStock: boolean; /** only goods in a running promotion (Phase 08) */ promo?: boolean; /** variant values: {Rang:'Qora'} (Phase 12) */ options?: Record<string, string> };
 export const NO_FILTERS: Filters = { minPrice: 0, maxPrice: 0, inStock: false };
-export const activeFilterCount = (f: Filters) => (f.minPrice > 0 ? 1 : 0) + (f.maxPrice > 0 ? 1 : 0) + (f.inStock ? 1 : 0) + (f.promo ? 1 : 0);
+export const activeFilterCount = (f: Filters) => (f.minPrice > 0 ? 1 : 0) + (f.maxPrice > 0 ? 1 : 0) + (f.inStock ? 1 : 0) + (f.promo ? 1 : 0) + Object.keys(f.options || {}).length;
 /** Query parameters understood by GET /products (older servers ignore them, so results are then unfiltered). */
 export function filterParams(f: Filters): Record<string, string> {
   const out: Record<string, string> = {};
@@ -87,3 +87,5 @@ export function filterParams(f: Filters): Record<string, string> {
   if (f.promo) out.promo = '1';
   return out;
 }
+/** One `option=Rang:Qora` per chosen variant value (several may have the same parameter name). */
+export const optionParams = (f: Filters): [string, string][] => Object.entries(f.options || {}).map(([name, value]) => ['option', `${name}:${value}`]);

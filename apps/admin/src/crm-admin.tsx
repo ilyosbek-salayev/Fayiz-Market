@@ -1,6 +1,6 @@
 // Admin → Mijozlar (V2.0 Phase 09): customer list and card, segments, staff notes, cases, consent state and the owner's
 // settings. The server checks every right again; this screen only leaves out what would answer 403.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { money } from '@fayz/shared';
 import type { CrmPolicy } from '@fayz/shared/src/segments';
 import { Icon } from '../../../packages/ui/src/Icon';
@@ -25,7 +25,7 @@ type Card = {
   offers: { id: number; name: string; code: string | null; state: string; endsAt: string | null }[];
 };
 type Purchase = { id: number; orderNumber: string; status: string; paymentStatus: string; total: number; deliveryFee: number; returned: number; net: number; counted: boolean; createdAt: string; promoCode: string; discount: number; bonusPoints: number; bonusAmount: number };
-type Case = { id: number; customerId: number | null; orderId: number | null; orderNumber: string | null; customerName: string; kind: string; subject: string; status: 'open' | 'in_progress' | 'closed'; assignedTo: number | null; assignee: string | null; version: number; createdAt: string; updatedAt: string };
+type Case = { id: number; customerId: number | null; orderId: number | null; orderNumber: string | null; customerName: string; kind: string; subject: string; status: 'open' | 'in_progress' | 'closed'; assignedTo: number | null; assignee: string | null; version: number; createdAt: string; updatedAt: string; /** Phase 12 */ origin?: 'staff' | 'customer'; unread?: number };
 type CaseEvent = { id: number; body: string; status: string | null; assignee: string | null; author: string; createdAt: string };
 
 const CHANNEL: Record<Channel, string> = { push: 'Ilova bildirishnomasi', sms: 'SMS', telegram: 'Telegram', email: 'Email' };
@@ -118,9 +118,11 @@ function CustomerCard({ request, id, promotions, onClose, onOrder, onOffer, onGu
 }
 
 // ---------- Cases ----------
+/** Set by main.tsx from the server flag `chat`: without it a case looks exactly as in Phase 09. */
+let chatOn = false; export const setCaseChat = (on: boolean) => { chatOn = on; };
 const CaseList = ({ cases, onOpen }: { cases: Case[]; onOpen: (id: number) => void }) => <div className="crm-list">{cases.map(k => <button key={k.id} type="button" className="crm-row crm-case" onClick={() => onOpen(k.id)}>
   <span className="crm-who"><strong>{k.subject || 'Matn oʻchirilgan'}</strong><span className="t-caption num">{KIND[k.kind]} · {k.customerId || k.orderId ? k.customerName || 'mijoz hisobini oʻchirgan' : ''}{k.orderNumber ? ` · ${k.orderNumber}` : ''}{k.customerId ? '' : ' · mehmon'}</span></span>
-  <span className="crm-sum"><span className={`badge ${CASE_STATUS[k.status][1]}`}>{CASE_STATUS[k.status][0]}</span><span className="t-caption num">{k.assignee || 'Masʼul yoʻq'} · {day(k.updatedAt)}</span></span></button>)}</div>;
+  <span className="crm-sum">{k.origin === 'customer' && <span className={`badge${k.unread ? ' badge-new' : ''} num`}>{k.unread ? `${k.unread} ta yangi xabar` : 'Mijoz yozgan'}</span>}<span className={`badge ${CASE_STATUS[k.status][1]}`}>{CASE_STATUS[k.status][0]}</span><span className="t-caption num">{k.assignee || 'Masʼul yoʻq'} · {day(k.updatedAt)}</span></span></button>)}</div>;
 
 function CaseForm({ request, customerId, orderId, orders = [], onClose, onSaved }: { request: Request; customerId?: number; orderId?: number; orders?: Purchase[]; onClose: () => void; onSaved: (id: number) => void }) {
   const [kind, setKind] = useState('question'), [subject, setSubject] = useState(''), [body, setBody] = useState(''), [order, setOrder] = useState(orderId || 0), [to, setTo] = useState(0), [staff, setStaff] = useState<{ id: number; name: string }[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -135,6 +137,27 @@ function CaseForm({ request, customerId, orderId, orders = [], onClose, onSaved 
       <Field label="Masʼul xodim"><select className="input" value={to} onChange={e => setTo(Number(e.target.value))}><option value={0}>Keyin tanlanadi</option>{staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field></div>
   </Modal>;
 }
+type CaseMessage = { id: number; author: 'customer' | 'staff'; body: string; createdAt: string; name: string | null };
+/** Phase 12: what the customer and the shop wrote to each other. Staff comments below it stay internal. */
+function Conversation({ request, id, closed }: { request: Request; id: number; closed: boolean }) {
+  const [list, setList] = useState<CaseMessage[] | null>(null), [older, setOlder] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const last = useRef(0), sendKey = useRef(crypto.randomUUID()), path = `/admin/crm/cases/${id}/messages`;
+  const add = (rows: CaseMessage[]) => setList(old => [...(old || []), ...rows.filter(m => !(old || []).some(o => o.id === m.id))].sort((a, b) => a.id - b.id));
+  const load = async () => {
+    const first = !last.current, r = await request<{ messages: CaseMessage[]; more: boolean }>(`${path}${first ? '' : `?after=${last.current}`}`); add(r.messages); if (first) setOlder(r.more); setError(''); if (!r.messages.length) return;
+    last.current = Math.max(last.current, r.messages.at(-1)!.id); if (r.messages.some(m => m.author === 'customer') && document.visibilityState === 'visible') await request(`/admin/crm/cases/${id}/read`, post({ upTo: last.current }));
+  };
+  const refresh = () => load().catch(e => setError(friendlyError(e)));
+  useEffect(() => { void refresh(); const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 8000); return () => clearInterval(timer); }, [id, closed]);
+  const before = () => request<{ messages: CaseMessage[]; more: boolean }>(`${path}?before=${list![0].id}`).then(r => { add(r.messages); setOlder(r.more); }).catch(e => setError(friendlyError(e)));
+  // The key changes only after the server has the answer: «Qayta urinish» can never send it twice.
+  const send = async () => { setBusy(true); setError(''); try { await request(path, post({ body: text.trim(), sendKey: sendKey.current })); sendKey.current = crypto.randomUUID(); setText(''); await load(); } catch (e) { setError(`Yuborilmadi: ${friendlyError(e)}`); } finally { setBusy(false); } };
+  return <section className="od-block case-chat"><h4>Mijoz bilan yozishma</h4>{!list && !error && <Loading />}
+    {older && <button type="button" className="btn btn-sm btn-secondary" onClick={() => void before()}>Oldingi xabarlar</button>}
+    {list && <ul className="msg-list" aria-live="polite">{list.map(m => <li key={m.id} className={`msg${m.author === 'staff' ? ' mine' : ''}`}><p>{m.body || 'Matn oʻchirilgan'}</p><span className="t-caption num">{m.author === 'staff' ? m.name || 'Xodim' : 'Mijoz'} · {formatDateTime(m.createdAt)}</span></li>)}</ul>}
+    <ErrorBox text={error} />
+    {closed ? <p className="t-caption">Murojaat yopilgan. Javob yozish uchun uni qayta oching.</p> : <form className="crm-note" onSubmit={e => { e.preventDefault(); void send(); }}><Field label="Mijozga javob" hint="Mijoz buni ilovasida koʻradi. Ismingiz koʻrsatilmaydi"><textarea className="input" rows={3} maxLength={1000} value={text} onChange={e => setText(e.target.value)} /></Field><button className="btn btn-primary" disabled={busy || !text.trim()}>{error && text.trim() ? 'Qayta urinish' : 'Javob yuborish'}</button></form>}</section>;
+}
 function CaseDetail({ request, id, onClose }: { request: Request; id: number; onClose: () => void }) {
   const [d, setD] = useState<{ case: Case; events: CaseEvent[]; staff?: { id: number; name: string }[] } | null>(null), [comment, setComment] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const load = () => request<NonNullable<typeof d>>(`/admin/crm/cases/${id}`).then(setD);
@@ -143,17 +166,18 @@ function CaseDetail({ request, id, onClose }: { request: Request; id: number; on
   const k = d?.case;
   return <Modal title={k ? k.subject || 'Matn oʻchirilgan' : 'Murojaat'} badge={k && <span className={`badge ${CASE_STATUS[k.status][1]}`}>{CASE_STATUS[k.status][0]}</span>} subtitle={k ? `${KIND[k.kind]} · ${k.customerName || 'mijoz hisobini oʻchirgan'}${k.orderNumber ? ` · ${k.orderNumber}` : ''}` : undefined} onClose={onClose}>
     <div className="form-stack"><ErrorBox text={error} />{!d && !error && <Loading />}
-      {d && k && <><ul className="line-items">{d.events.map(e => <li key={e.id}><span className="li-name">{e.body || (e.status ? `Holat: ${CASE_STATUS[e.status][0]}` : e.assignee ? `Masʼul: ${e.assignee}` : 'Masʼul olib tashlandi')}<br /><span className="t-caption num">{e.author} · {formatDateTime(e.createdAt)}{e.body && e.status ? ` · ${CASE_STATUS[e.status][0]}` : ''}{e.body && e.assignee ? ` · masʼul: ${e.assignee}` : ''}</span></span></li>)}</ul>
+      {d && k && k.origin === 'customer' && chatOn && <Conversation request={request} id={id} closed={k.status === 'closed'} />}
+      {d && k && <>{k.origin === 'customer' && <h4 className="case-inner">Ichki ish (mijoz koʻrmaydi)</h4>}<ul className="line-items">{d.events.map(e => <li key={e.id}><span className="li-name">{e.body || (e.status ? `Holat: ${CASE_STATUS[e.status][0]}` : e.assignee ? `Masʼul: ${e.assignee}` : 'Masʼul olib tashlandi')}<br /><span className="t-caption num">{e.author} · {formatDateTime(e.createdAt)}{e.body && e.status ? ` · ${CASE_STATUS[e.status][0]}` : ''}{e.body && e.assignee ? ` · masʼul: ${e.assignee}` : ''}</span></span></li>)}</ul>
         <Field label="Masʼul xodim"><select className="input" disabled={busy} value={k.assignedTo || 0} onChange={e => void save({ assignedTo: Number(e.target.value) || null })}><option value={0}>Biriktirilmagan</option>{d.staff?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label={k.status === 'closed' ? 'Izoh' : 'Izoh yoki natija'} hint={k.status === 'closed' ? undefined : 'Yopish uchun natijani yozing'}><textarea className="input" rows={3} maxLength={1000} value={comment} onChange={e => setComment(e.target.value)} /></Field>
         <div className="form-actions crm-actions"><button type="button" className="btn btn-secondary" disabled={busy || !comment.trim()} onClick={() => void save({})}>Izoh qoʻshish</button>{k.status === 'open' && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void save({ status: 'in_progress' })}>Ishga olish</button>}{k.status === 'closed' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void save({ status: 'in_progress' })}>Qayta ochish</button> : <button type="button" className="btn btn-primary" disabled={busy || comment.trim().length < 3} onClick={() => void save({ status: 'closed' })}>Yopish</button>}</div></>}
     </div>
   </Modal>;
 }
-function Cases({ request }: { request: Request }) {
-  const [filter, setFilter] = useState('active'), [page, setPage] = useState(1), [data, setData] = useState<{ cases: Case[]; total: number; limit: number } | null>(null), [error, setError] = useState(''), [open, setOpen] = useState<number | null>(null);
+function Cases({ request, tick, start }: { request: Request; tick: number; start?: number }) {
+  const [filter, setFilter] = useState('active'), [page, setPage] = useState(1), [data, setData] = useState<{ cases: Case[]; total: number; limit: number } | null>(null), [error, setError] = useState(''), [open, setOpen] = useState<number | null>(start ?? null);
   const load = () => request<NonNullable<typeof data>>(`/admin/crm/cases?page=${page}&${filter === 'mine' ? 'status=active&mine=1' : `status=${filter}`}`).then(r => { setData(r); setError(''); }).catch(e => setError(friendlyError(e)));
-  useEffect(() => { void load(); }, [filter, page]);
+  useEffect(() => { void load(); }, [filter, page, tick]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
   return <><div className="seg-chips" role="group" aria-label="Filtr">{[['active', 'Ochiq'], ['mine', 'Menga biriktirilgan'], ['closed', 'Yopilgan']].map(([k, l]) => <button key={k} type="button" className={`chip${filter === k ? ' active' : ''}`} aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>{l}</button>)}</div>
     <ErrorBox text={error} />{!data && !error && <Loading />}
@@ -216,10 +240,10 @@ function SettingsView({ request }: { request: Request }) {
   </>;
 }
 
-export function CrmView({ request, role, caps, promotions, onOpenOrder, onOffer, onGuests }: { request: Request; role: string; caps: Cap[]; promotions: boolean; onOpenOrder: (id: number) => void; onOffer: (people: Person[], name: string) => void; onGuests: (phone: string) => void }) {
+export function CrmView({ request, role, caps, promotions, onOpenOrder, onOffer, onGuests, tick = 0, startCase }: { /** Phase 12: a new notice refreshes the case list; `startCase` opens the case a notice points to. */ tick?: number; startCase?: number; request: Request; role: string; caps: Cap[]; promotions: boolean; onOpenOrder: (id: number) => void; onOffer: (people: Person[], name: string) => void; onGuests: (phone: string) => void }) {
   const tabs = [...(caps.includes('view') ? [['list', 'Mijozlar']] : []), ...(caps.includes('cases') ? [['cases', 'Murojaatlar']] : []), ...(role === 'owner' ? [['settings', 'Sozlamalar']] : [])];
-  const [tab, setTab] = useState(tabs[0]?.[0]), [open, setOpen] = useState<number | null>(null);
+  const [tab, setTab] = useState(startCase ? 'cases' : tabs[0]?.[0]), [open, setOpen] = useState<number | null>(null);
   return <><div className="seg-chips crm-segments" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}>{l}</button>)}</div>
-    {tab === 'list' ? <Customers request={request} caps={caps} promotions={promotions} onOpen={setOpen} onOffer={onOffer} /> : tab === 'cases' ? <Cases request={request} /> : tab === 'settings' ? <SettingsView request={request} /> : null}
+    {tab === 'list' ? <Customers request={request} caps={caps} promotions={promotions} onOpen={setOpen} onOffer={onOffer} /> : tab === 'cases' ? <Cases request={request} tick={tick} start={startCase} /> : tab === 'settings' ? <SettingsView request={request} /> : null}
     {open && <CustomerCard request={request} id={open} promotions={promotions} onClose={() => setOpen(null)} onOrder={onOpenOrder} onOffer={(people, name) => { setOpen(null); onOffer(people, name); }} onGuests={phone => { setOpen(null); onGuests(phone); }} />}</>;
 }

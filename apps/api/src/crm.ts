@@ -109,12 +109,13 @@ async function consentsOf(db: D1Database, customerId: number) {
 
 // ---------- Text typed by staff ----------
 /** Card numbers, PINFL and passport numbers have no place in a note. */
-const plainText = (min: number, max: number) => z.string().trim().min(min).max(max)
+export const plainText = (min: number, max: number) => z.string().trim().min(min).max(max)
   .refine(v => !/(?:\d[ -]?){13,19}/.test(v) && !/\b[A-Z]{2}\s?\d{7}\b/i.test(v), 'Karta, pasport yoki JSHSHIR raqamini yozmang');
 const caseInput = z.object({ customerId: z.number().int().positive().optional(), orderId: z.number().int().positive().optional(), kind: z.enum(['question', 'complaint', 'return', 'other']), subject: plainText(3, 120), body: plainText(0, 1000).default(''), assignedTo: z.number().int().positive().nullable().default(null) }).strict()
   .refine(v => v.customerId || v.orderId, 'Mijoz yoki buyurtmani koʻrsating');
 const casePatch = z.object({ version: z.number().int(), status: z.enum(['open', 'in_progress', 'closed']).optional(), assignedTo: z.number().int().positive().nullable().optional(), comment: plainText(0, 1000).default('') }).strict();
 const CASE_COLUMNS = `k.id,k.customer_id AS customerId,k.order_id AS orderId,k.kind,k.subject,k.status,k.assigned_to AS assignedTo,k.version,k.created_at AS createdAt,k.updated_at AS updatedAt,k.closed_at AS closedAt,
+  k.origin,(SELECT COUNT(*) FROM case_messages m WHERE m.case_id=k.id AND m.author='customer' AND m.id>k.staff_read_id) AS unread,
   o.order_number AS orderNumber,COALESCE(c.name,o.customer_name,'') AS customerName,COALESCE(NULLIF(a.name,''),a.email) AS assignee`;
 const CASE_FROM = 'FROM crm_cases k LEFT JOIN customers c ON c.id=k.customer_id LEFT JOIN orders o ON o.id=k.order_id LEFT JOIN admins a ON a.id=k.assigned_to';
 type CaseRow = { id: number; customerId: number | null; status: string; version: number; createdAt: string; updatedAt: string; closedAt: string | null; assignedTo: number | null };

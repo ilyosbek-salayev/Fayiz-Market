@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { App, Bindings } from './lib';
 import { fail, idFrom, parse, putSettings, settingsMap, sha256, staffOnly, audit } from './lib';
 import { isFeatureEnabled, type FeatureKey } from './features';
+import { onCacheClear } from './microcache';
 import { authorizedOrder, getDelivery } from './delivery';
 import { ACTIVE, type DeliveryStatus } from './lifecycle';
 import { navRegions } from './navigation';
@@ -23,6 +24,7 @@ export const liveHub = (env: Bindings, orderId: number) => env.HUB?.getByName(`l
 export const epochOf = (d: { courier_id: number; assigned_at: string }) => `${d.courier_id}-${String(d.assigned_at || '').replace(/\D/g, '')}`;
 
 const flagCache = new Map<FeatureKey, { at: number; on: boolean }>();
+onCacheClear(() => flagCache.clear()); // a switch changed here works at once in this isolate, elsewhere within 30 s
 export async function liveFlag(env: Bindings, key: FeatureKey = 'live_delivery') {
   const hit = flagCache.get(key);
   if (hit && Date.now() - hit.at < 30_000) return hit.on;

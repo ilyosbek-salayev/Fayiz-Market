@@ -11,6 +11,8 @@ import { activeFilterCount, NO_FILTERS } from './prefs';
 import type { OrderView } from './account';
 import { DiscountLines } from './commerce';
 
+/** Phase 12: offered (and chosen by itself) only while there is a search text. */
+export const RELEVANCE: [string, string] = ['relevance', t('Moslik boʻyicha')];
 export const SORTS: [string, string][] = [['newest', t('Yangi')], ['price_asc', t('Arzonroq')], ['price_desc', t('Qimmatroq')], ['name', t('Nomi boʻyicha')]];
 
 /** Toolbar under the search field: sort + filter buttons (48 px) and the result count. */
@@ -19,21 +21,24 @@ export function CatalogToolbar({ total, loading, sort, filters, onSort, onFilter
   return <div className="cat-toolbar">
     <span className="t-label num cat-count" aria-live="polite">{loading && !total ? t('Yuklanmoqda...') : t('{0} ta mahsulot', total)}</span>
     <div className="cat-tool-btns">
-      <button type="button" className="tool-btn" onClick={onSort} aria-haspopup="dialog"><Icon name="sort" size={18} /><span>{SORTS.find(s => s[0] === sort)?.[1] || t('Saralash')}</span></button>
+      <button type="button" className="tool-btn" onClick={onSort} aria-haspopup="dialog"><Icon name="sort" size={18} /><span>{[RELEVANCE, ...SORTS].find(s => s[0] === sort)?.[1] || t('Saralash')}</span></button>
       <button type="button" className={`tool-btn${count ? ' on' : ''}`} onClick={onFilters} aria-haspopup="dialog"><Icon name="filter" size={18} /><span>{t('Filtr')}</span>{count > 0 && <span className="tool-badge num" aria-label={t('{0} ta filtr faol', count)}>{count}</span>}</button>
     </div>
   </div>;
 }
 
-export function SortSheet({ sort, onPick, onClose }: { sort: string; onPick: (s: string) => void; onClose: () => void }) {
+export function SortSheet({ sort, relevance, onPick, onClose }: { sort: string; relevance?: boolean; onPick: (s: string) => void; onClose: () => void }) {
   return <Sheet title={t('Saralash')} onClose={onClose}>
-    <div className="choice-list" role="radiogroup" aria-label={t('Saralash')}>{SORTS.map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={sort === key} className="choice" onClick={() => { onPick(key); onClose(); }}><span className="choice-body"><strong>{label}</strong></span><span className="choice-radio" aria-hidden="true" /></button>)}</div>
+    <div className="choice-list" role="radiogroup" aria-label={t('Saralash')}>{(relevance ? [RELEVANCE, ...SORTS] : SORTS).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={sort === key} className="choice" onClick={() => { onPick(key); onClose(); }}><span className="choice-body"><strong>{label}</strong></span><span className="choice-radio" aria-hidden="true" /></button>)}</div>
   </Sheet>;
 }
 
 const digits = (v: string) => Number(v.replace(/\D/g, '').slice(0, 10)) || 0;
-export function FilterSheet({ filters, onApply, onClose }: { filters: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
-  const [draft, setDraft] = useState(filters);
+export type VariantOptions = { name: string; values: string[] }[];
+export function FilterSheet({ filters, onApply, onClose, loadOptions }: { filters: Filters; onApply: (f: Filters) => void; onClose: () => void; loadOptions?: () => Promise<VariantOptions> }) {
+  const [draft, setDraft] = useState(filters); const [options, setOptions] = useState<VariantOptions>([]);
+  useEffect(() => { if (loadOptions) void loadOptions().then(setOptions).catch(() => undefined); }, []);
+  const choose = (name: string, value: string) => setDraft(d => { const next = { ...d.options }; if (next[name] === value) delete next[name]; else next[name] = value; return { ...d, options: next }; });
   const invalid = draft.minPrice > 0 && draft.maxPrice > 0 && draft.maxPrice < draft.minPrice;
   return <Sheet title={t('Filtr')} onClose={onClose} footer={<><button type="button" className="btn btn-primary btn-lg btn-block" disabled={invalid} onClick={() => { onApply(draft); onClose(); }}>{t('Natijalarni koʻrsatish')}</button><button type="button" className="btn btn-quiet btn-block" onClick={() => { onApply(NO_FILTERS); onClose(); }}>{t('Hammasini tozalash')}</button></>}>
     <div className="form-stack">
@@ -44,14 +49,15 @@ export function FilterSheet({ filters, onApply, onClose }: { filters: Filters; o
       </div>
       {invalid && <span className="field-error" role="alert">{t('Maksimal narx minimal narxdan kichik boʻlmasin')}</span>}
       <label className="info-row as-btn toggle-row"><Icon name="check" size={20} /><div><span>{t('Faqat sotuvda borlari')}</span><span className="t-caption">{t('Qoldigʻi tugagan mahsulotlarni yashirish')}</span></div><input type="checkbox" checked={draft.inStock} onChange={e => setDraft({ ...draft, inStock: e.target.checked })} /></label>
+      {options.map(o => <div key={o.name} className="form-stack filter-options"><h3 className="t-h2">{o.name}</h3><div className="chips-wrap" role="group" aria-label={o.name}>{o.values.map(v => <button key={v} type="button" className={`chip${draft.options?.[o.name] === v ? ' active' : ''}`} aria-pressed={draft.options?.[o.name] === v} onClick={() => choose(o.name, v)}>{v}</button>)}</div></div>)}
     </div>
   </Sheet>;
 }
 
 /** Removable chips for every active filter + “clear all”. */
-export function ActiveFilters({ category, categoryName, search, filters, onClearCategory, onClearSearch, onChange, onClearAll }: {
+export function ActiveFilters({ category, categoryName, search, filters, onClearCategory, onClearSearch, onChange, onClearAll, onClearFilters }: {
   category: string; categoryName?: string; search: string; filters: Filters;
-  onClearCategory: () => void; onClearSearch: () => void; onChange: (f: Filters) => void; onClearAll: () => void;
+  onClearCategory: () => void; onClearSearch: () => void; onChange: (f: Filters) => void; onClearAll: () => void; /** Phase 12: removes the filters and keeps the search text. */ onClearFilters?: () => void;
 }) {
   const chips: [string, () => void][] = [];
   if (search.trim()) chips.push([`«${search.trim()}»`, onClearSearch]);
@@ -60,10 +66,12 @@ export function ActiveFilters({ category, categoryName, search, filters, onClear
   if (filters.maxPrice) chips.push([t('{0} gacha', money(filters.maxPrice)), () => onChange({ ...filters, maxPrice: 0 })]);
   if (filters.promo) chips.push([t('Aksiyada'), () => onChange({ ...filters, promo: false })]);
   if (filters.inStock) chips.push([t('Sotuvda bor'), () => onChange({ ...filters, inStock: false })]);
+  for (const [name, value] of Object.entries(filters.options || {})) chips.push([`${name}: ${value}`, () => { const rest = { ...filters.options }; delete rest[name]; onChange({ ...filters, options: rest }); }]);
   if (!chips.length) return null;
   return <div className="active-filters" role="group" aria-label={t('Faol filtrlar')}>
     {chips.map(([label, remove]) => <button key={label} type="button" className="chip active removable" onClick={remove} aria-label={t('{0} — olib tashlash', label)}><span>{label}</span><Icon name="close" size={14} /></button>)}
-    {chips.length > 1 && <button type="button" className="link-btn clear-all" onClick={onClearAll}>{t('Hammasini tozalash')}</button>}
+    {onClearFilters ? (category || activeFilterCount(filters) > 0) && <button type="button" className="link-btn clear-all" onClick={onClearFilters}>{t('Filtrlarni tozalash')}</button>
+      : chips.length > 1 && <button type="button" className="link-btn clear-all" onClick={onClearAll}>{t('Hammasini tozalash')}</button>}
   </div>;
 }
 
@@ -132,7 +140,7 @@ export function OrderTimeline({ order }: { order: OrderView }) {
 }
 
 /** Order details: progress, items, money, delivery and payment — all from the API, nothing estimated. */
-export function OrderSheet({ order, onClose, onRepeat }: { order: OrderView; onClose: () => void; onRepeat: (o: OrderView) => void }) {
+export function OrderSheet({ order, onClose, onRepeat, onAsk }: { order: OrderView; onClose: () => void; onRepeat: (o: OrderView) => void; /** Phase 12: write to the shop about this order. */ onAsk?: () => void }) {
   const [busy, setBusy] = useState(false);
   const pickup = order.fulfillment === 'pickup';
   const canRepeat = order.items.some(i => i.slug);
@@ -149,6 +157,7 @@ export function OrderSheet({ order, onClose, onRepeat }: { order: OrderView; onC
     <div className="form-stack"><h3 className="t-h2">{pickup ? t('Olib ketish manzili') : t('Yetkazish manzili')}</h3><p className="t-body">{order.address}</p>{order.location?.details && <p className="t-caption">{order.location.details}</p>}
       {order.delivery?.courier && <p className="t-caption">{t('Kuryer')}: {order.delivery.courier.name}</p>}
     </div>
+    {onAsk && <button type="button" className="btn btn-secondary btn-block" onClick={onAsk}><Icon name="mail" size={20} />{t('Shu buyurtma haqida yozish')}</button>}
   </Sheet>;
 }
 

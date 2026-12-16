@@ -27,7 +27,7 @@ import { configureMaps, type MapsConfig } from '../../../packages/ui/src/maps';
 import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { NavigationAdminPanel } from './navigation-admin';
 import { CommerceView, Lines, OrderReturns, type Offer, type OrderCommerce } from './commerce-admin';
-import { CrmView, OrderCase, type Cap } from './crm-admin';
+import { CrmView, OrderCase, setCaseChat, type Cap } from './crm-admin';
 import { GoodsBack, InventoryView, type StockCap } from './inventory-admin';
 import { FinanceView } from './finance-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
@@ -112,6 +112,7 @@ function App() {
   // Phase 08: the «Aksiyalar» section exists only while one of its modules is switched on (the server answers 404 otherwise).
   const promotionsOn = publicSettings.feature_promotions === '1', loyaltyOn = publicSettings.feature_loyalty === '1';
   // Phase 09: «Mijozlar» needs the flag and at least one right the owner granted to this person.
+  setCaseChat(publicSettings.feature_chat === '1');
   const crmOn = publicSettings.feature_crm === '1'; const [crmCaps, setCrmCaps] = useState<Cap[]>([]); const [offer, setOffer] = useState<Offer | null>(null);
   const crmOpen = crmOn && (crmCaps.includes('view') || crmCaps.includes('cases'));
   // Phase 11: money figures are the owner's only.
@@ -148,6 +149,9 @@ function App() {
   // Live: the server signals every change; the open screen, the open order and the badges refresh by themselves.
   const live = useLiveSync(request, API, token, !!me && !locked, () => { void refreshQuietly(); });
   const counters = live.info?.counters || {};
+  // Phase 12: with the notification centre on, the bell shows the server's unread number (same on every device of this person).
+  const centreOn = publicSettings.feature_notification_center === '1' && counters.notices !== undefined, bell = centreOn ? counters.notices : notices.length;
+  const [caseOpen, setCaseOpen] = useState({ id: 0, n: 0 }); const openCase = (id: number) => { changeView('crm'); setCaseOpen(old => ({ id, n: old.n + 1 })); };
   const pending = me && me.role !== 'courier' ? counters.pending || 0 : 0, unread = me && me.role !== 'courier' ? counters.unread || 0 : 0;
   useEffect(() => { if ((PWA || IOS_SHELL) && live.info) setBadge(me?.role === 'courier' ? (counters.assigned || 0) : unread); }, [unread, counters.assigned, !!live.info]);
   useNotifications(request, me ? `staff-${me.id}` : 'staff', me && me.role !== 'courier' ? live.info?.latestNotice : undefined, fresh => setNotices(old => [...fresh, ...old].slice(0, 5)));
@@ -206,7 +210,7 @@ function App() {
   useEffect(() => { if (!crmOn || !me || me.role === 'courier') { setCrmCaps([]); return; } request<{ caps: Cap[] }>('/admin/crm/me').then(r => setCrmCaps(r.caps)).catch(() => setCrmCaps([])); }, [crmOn, me]);
   useEffect(() => { if (!undo) return; const timer = setTimeout(() => setUndo(null), 8000); return () => clearTimeout(timer); }, [undo]);
   useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(''), 3200); return () => clearTimeout(timer); }, [message]);
-  const changeView = (next: View) => { setPage(1); setView(next); setError(''); setMessage(''); setMenuOpen(false); setLoaded(''); setSelected([]); window.scrollTo({ top: 0 }); };
+  const changeView = (next: View) => { setCaseOpen(old => (old.id ? { id: 0, n: old.n } : old)); setPage(1); setView(next); setError(''); setMessage(''); setMenuOpen(false); setLoaded(''); setSelected([]); window.scrollTo({ top: 0 }); };
   /** Dashboard «Diqqat talab qiladi» → the matching filtered list. */
   const focusOn = (f: Focus) => { if (f === 'new' || f === 'unpaid') { setOrderStatus(f === 'new' ? 'new' : ''); setPaymentFilter(f === 'unpaid' ? 'pending' : ''); setOrderQ(''); changeView('orders'); } else { setProductFilter(f); setProductQ(''); changeView('products'); } };
   const login = (event: React.FormEvent) => {
@@ -329,7 +333,7 @@ function App() {
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
-  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} /></>;
+  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
       <div className="login-brand"><BrandMark size={56} brand={brand} dark={darkTheme} /><div><h1>{brand.name}</h1><p>Boshqaruv paneliga kirish</p></div></div>
@@ -364,13 +368,13 @@ function App() {
           <HintButton hint="Qidirish" hintText="Buyurtma, mijoz, telefon, mahsulot yoki boʻlim (Ctrl/⌘ K)" className="icon-btn search-btn" onClick={() => setSearchOpen(true)}><Icon name="search" size={20} /></HintButton>
           <HintButton hint="Klaviatura yorliqlari" hintText="Tezkor tugmalar roʻyxati (?)" className="icon-btn desktop-only keys-btn" onClick={() => setKeysOpen(true)}><Icon name="key" size={20} /></HintButton>
           {(view === 'dashboard' || view === 'orders') && <HintButton hint="Yangilash" hintText="Roʻyxatni serverdan qayta oladi" className="icon-btn" onClick={() => execute(() => load(view, page), '')} disabled={busy}><Icon name="refresh" size={20} /></HintButton>}
-          <HintButton hint="Bildirishnomalar" hintText="Yangi buyurtma xabarlari va qurilma ruxsati" className="icon-btn bell-btn" onClick={() => setBellOpen(true)}><Icon name="bell" size={22} />{notices.length > 0 && <span className="count-badge on-icon unread" aria-hidden="true">{badgeText(notices.length)}</span>}</HintButton>
+          <HintButton hint="Bildirishnomalar" hintText="Yangi buyurtma xabarlari va qurilma ruxsati" className="icon-btn bell-btn" onClick={() => setBellOpen(true)}><Icon name="bell" size={22} />{bell > 0 && <span className="count-badge on-icon unread" aria-hidden="true">{badgeText(bell)}</span>}</HintButton>
           <HintButton hint="Barcha boʻlimlar" hintText="Statistika, mahsulotlar, sozlamalar va boshqalar" className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label={pending ? `Menyu: ${pending} ta tasdiqlanmagan buyurtma` : 'Menyu'} aria-expanded={menuOpen}><Icon name="menu" />{pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</HintButton>
         </div>
       </header>
       {error && !(view === 'settings' && loaded !== 'settings') && <div className="banner banner-error page-banner" role="alert"><Icon name={error === NETWORK_MESSAGE ? 'wifiOff' : 'alert'} size={20} /><div><strong>{error === NETWORK_MESSAGE ? 'Aloqa yoʻq' : 'Amal bajarilmadi'}</strong>{error}<div className="banner-actions">{retry}</div></div></div>}
       {/* «Savdo va tushum» answers at first sight: there new orders stay on the bell and the order badge. */}
-      {notices.length > 0 && view !== 'finance' && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{n.orderId && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
+      {notices.length > 0 && view !== 'finance' && <div className="notice-stack">{notices.slice(0, 3).map(n => <div key={n.id} className="banner banner-info notice" role="status"><Icon name="bell" size={20} /><div><strong>{n.title}</strong>{n.body}<div className="banner-actions">{(n.orderId || n.caseId) && <button className="btn btn-sm btn-primary" onClick={() => { setNotices(old => old.filter(x => x.id !== n.id)); if (centreOn) void request('/admin/notifications/read', { method: 'POST', body: JSON.stringify({ id: n.id }) }).catch(() => undefined); if (n.caseId) openCase(n.caseId); else openOrder(n.orderId!); }}>Ochish</button>}<button className="btn btn-sm btn-secondary" onClick={() => setNotices(old => old.filter(x => x.id !== n.id))}>Yopish</button></div></div></div>)}</div>}
       <UpdateBanner request={request} />
       <div className="page-head"><div className="topbar-title"><h1>{current[1]}</h1><p>{current[3]}</p></div><span className="page-icon" aria-hidden="true"><Icon name={current[2]} size={22} /></span></div>
       <main className="view" key={view}>
@@ -486,7 +490,7 @@ function App() {
         {view === 'promos' && (promotionsOn || loyaltyOn ? <CommerceView request={request} categories={categories} role={role} promotions={promotionsOn} loyalty={loyaltyOn} offer={offer} onOfferDone={() => setOffer(null)} /> : <Panel><EmptyState icon="tag" title="Boʻlim yoqilmagan" text="Aksiya va ballar hozircha oʻchiq." /></Panel>)}
         {view === 'finance' && (financeOpen ? <FinanceView request={request} version={live.info?.version} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Savdo va tushumni faqat doʻkon egasi koʻradi." /></Panel>)}
         {view === 'inventory' && (stockOpen ? <InventoryView request={request} role={role} caps={stockCaps} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Ombor boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
-        {view === 'crm' && (crmOpen ? <CrmView request={request} role={role} caps={crmCaps} promotions={promotionsOn} onOpenOrder={openOrder} onOffer={(people, name) => { setOffer({ people, name }); changeView('promos'); }} onGuests={phone => { setOrderStatus(''); setPaymentFilter(''); setOrderQ(phone); changeView('orders'); }} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Mijozlar boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
+        {view === 'crm' && (crmOpen ? <CrmView key={caseOpen.n} startCase={caseOpen.id || undefined} tick={live.info?.latestNotice} request={request} role={role} caps={crmCaps} promotions={promotionsOn} onOpenOrder={openOrder} onOffer={(people, name) => { setOffer({ people, name }); changeView('promos'); }} onGuests={phone => { setOrderStatus(''); setPaymentFilter(''); setOrderQ(phone); changeView('orders'); }} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Mijozlar boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
         {view === 'reviews' && <ReviewsView request={request} />}
         {view === 'couriers' && (allowedView('couriers', role) ? <CouriersView request={request} orders={orders} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Kuryerlar boʻlimi doʻkon egasi va admin uchun." /></Panel>)}
         {view === 'staff' && (role === 'owner' ? <StaffPanel request={request} meId={me?.id} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Xodimlarni faqat doʻkon egasi boshqaradi." /></Panel>)}
@@ -586,7 +590,7 @@ function App() {
 
     {/* Phone bottom bar (mockup admin 02–15): only the sections this role may open. */}
     <nav className="adm-tabs glass" aria-label="Asosiy boʻlimlar">{TABS.filter(([key]) => allowedView(key, role)).map(([key, label, icon]) => <button key={key} type="button" className={view === key ? 'current' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)}><span className="tab-ico"><Icon name={icon} size={22} />{key === 'orders' && pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</span><span className="tab-label">{label}</span></button>)}</nav>
-    {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} staffKey={`staff-${me?.id || 0}`} />}
+    {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} centre={centreOn ? live.info?.latestNotice || 0 : undefined} onOpenCase={openCase} staffKey={`staff-${me?.id || 0}`} />}
     {searchOpen && <GlobalSearch request={request} sections={visibleViews} canOrders canProducts onClose={() => setSearchOpen(false)} onSection={key => { setSearchOpen(false); changeView(key as View); }} onOrder={id => { setSearchOpen(false); openOrder(id); }} onProduct={p => { setSearchOpen(false); if (view !== 'products') changeView('products'); openProduct(p); }} />}
     {keysOpen && <ShortcutsModal onClose={() => setKeysOpen(false)} />}
     {importOpen && <ImportModal request={request} onClose={() => setImportOpen(false)} onDone={text => { setMessage(text); void load('products'); }} />}

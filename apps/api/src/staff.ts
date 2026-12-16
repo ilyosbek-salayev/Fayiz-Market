@@ -9,6 +9,7 @@ import { emailStatus, testEmail } from './email';
 import { passwordHash, verifyPassword } from './password';
 import { smsStatus, testSms } from './otp';
 import { googleAccessToken } from './push';
+import { noticeScope } from './notices';
 
 const ownerOnly = (c: any) => { if (c.get('admin').role !== 'owner') fail(403, 'FORBIDDEN', 'Faqat doʻkon egasi (super admin) ruxsat etilgan'); };
 const phoneish = z.string().trim().max(40).default('');
@@ -217,12 +218,10 @@ export function registerStaff(app: App) {
 
   // ---------- Notification feed (polled by admin/courier apps) ----------
   app.get('/admin/notifications', async c => {
-    const me = c.get('admin');
     const after = Number(c.req.query('after') || 0);
-    const where = me.role === 'courier' ? "audience='courier' AND recipient_id=?" : "audience='staff'";
-    const binds = me.role === 'courier' ? [me.id] : [];
-    const latest = (await c.env.DB.prepare(`SELECT COALESCE(MAX(id),0) AS id FROM notifications WHERE ${where}`).bind(...binds).first<{ id: number }>())!.id;
-    const rows = await c.env.DB.prepare(`SELECT id,kind,title,body,order_id AS orderId,created_at AS createdAt FROM notifications WHERE ${where} AND id>? ORDER BY id DESC LIMIT 30`).bind(...binds, Number.isSafeInteger(after) && after > 0 ? after : 0).all();
+    const { sql: where, binds } = await noticeScope(c);
+    const latest = (await c.env.DB.prepare(`SELECT COALESCE(MAX(id),0) AS id FROM notifications n WHERE ${where}`).bind(...binds).first<{ id: number }>())!.id;
+    const rows = await c.env.DB.prepare(`SELECT id,kind,title,body,order_id AS orderId,case_id AS caseId,created_at AS createdAt FROM notifications n WHERE ${where} AND id>? ORDER BY id DESC LIMIT 30`).bind(...binds, Number.isSafeInteger(after) && after > 0 ? after : 0).all();
     return c.json({ latest, notifications: rows.results });
   });
   app.delete('/admin/push-token', async c => {

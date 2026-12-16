@@ -46,13 +46,13 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
 }) {
   const axes = product.options || [], variants = product.variants || [];
   const [selection, setSelection] = useState<Record<string, string>>(() => initialSelection(product));
-  const [related, setRelated] = useState<Product[]>([]);
+  const [related, setRelated] = useState<Product[]>([]); const [similar, setSimilar] = useState(false);
   const [viewer, setViewer] = useState(-1); const [want, setWant] = useState(1);
   useEffect(() => { setSelection(initialSelection(product)); }, [product.id, variants.length]);
   useEffect(() => { setWant(1); }, [product.id, selection]);
   useEffect(() => {
     let live = true; setRelated([]);
-    api<{ products: Product[] }>(`/products/${encodeURIComponent(product.slug)}/related?limit=8`).then(r => { if (live) setRelated(r.products); }).catch(() => undefined);
+    api<{ products: Product[]; similar?: boolean }>(`/products/${encodeURIComponent(product.slug)}/related?limit=8`).then(r => { if (live) { setRelated(r.products); setSimilar(!!r.similar); } }).catch(() => undefined);
     return () => { live = false; };
   }, [product.slug]);
   const variantMode = axes.length > 0 && variants.length > 0;
@@ -98,7 +98,7 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
       </dl></div> : null}
       {product.description && <Description key={product.id} text={product.description} />}
       <ProductReviews api={api} slug={product.slug} />
-      {related.length > 0 && <section className="block related"><SectionHeader title={t('Sizga ham yoqishi mumkin')} /><div className="rail products-rail">{related.map(p => <ProductCard key={p.id} product={p} rail inCart={inCart(p.id)} onOpen={() => onOpen(p)} onAdd={() => onQuickAdd(p)} />)}</div></section>}
+      {related.length > 0 && <section className="block related"><SectionHeader title={similar ? t('Oʻxshash mahsulotlar') : t('Sizga ham yoqishi mumkin')} /><div className="rail products-rail">{related.map(p => <ProductCard key={p.id} product={p} rail inCart={inCart(p.id)} onOpen={() => onOpen(p)} onAdd={() => onQuickAdd(p)} />)}</div></section>}
     </div>
     <div className="action-bar">
       {stock > qty && !missing.length && stock - qty > 1 && <QtyPicker value={Math.min(want, stock - qty)} max={stock - qty} onChange={setWant} />}

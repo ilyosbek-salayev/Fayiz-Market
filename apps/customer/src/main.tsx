@@ -24,10 +24,11 @@ import '../../../packages/ui/src/tokens.css';
 import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
 import './style.css';
-import { activeFilterCount, clearHistory, filterParams, loadCatalog, loadFavorites, loadHistory, loadNotices, logNotice, NO_FILTERS, rememberSearch, saveCatalog, suggest, toggleFavorite, type Filters, type Notice, type FavItem } from './prefs';
+import { CasesSheet, NoticesSheet, useNotices, type CaseTarget, type ServerNotice } from './messages';
+import { activeFilterCount, clearHistory, filterParams, fold, optionParams, loadCatalog, loadFavorites, loadHistory, loadNotices, logNotice, NO_FILTERS, rememberSearch, saveCatalog, suggest, toggleFavorite, type Filters, type Notice, type FavItem } from './prefs';
 import { LANGS, lang } from '../../../packages/ui/src/i18n';
 import { HintButton } from '../../../packages/ui/src/hint';
-import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderDiscounts, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
+import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderDiscounts, OrderSheet, Row, SearchPanel, SortSheet, type VariantOptions } from './ux';
 import { t } from '../../../packages/ui/src/i18n';
 import { MarketingSheet } from './marketing';
 import { BonusField, LoyaltySheet, PromoCodeField, QuoteSummary, useQuote, type Quote } from './commerce';
@@ -102,7 +103,7 @@ function App() {
   const [featured,setFeatured] = useState<Product[]>([]);
   const [categories,setCategories] = useState<Category[]>([]);
   const [settings,setSettings] = useState<Record<string,string>>({});
-  const [search,setSearch] = useState(''); const [category,setCategory] = useState(''); const [sort,setSort] = useState('newest');
+  const [search,setSearch] = useState(''); const [category,setCategory] = useState(''); const [sort,setSort] = useState('auto');
   const [page,setPage] = useState(1); const [total,setTotal] = useState(0); const [loading,setLoading] = useState(true); const [error,setError] = useState(''); const [offline,setOffline] = useState(false);
   const [selected,setSelected] = useState<Product|null>(null);
   // Customer Experience 2.0 (Phase 03): filters, sort/filter sheets, search history, favourites, notices, offline cache.
@@ -145,6 +146,9 @@ function App() {
   useEffect(() => { configureMaps(API, storefront?.maps); },[JSON.stringify(storefront?.maps)]);
   const [offlineMapsOpen,setOfflineMapsOpen] = useState(false);
   const brand = useBrand(storefront?.brand);
+  // Phase 12, each behind its server flag: ranked search, messages to the shop, notifications kept on the server.
+  const smart = !!storefront?.features?.smart_search, chatOn = !!storefront?.features?.chat && !!customer, centreOn = !!storefront?.features?.notification_center && !!customer;
+  const centre = useNotices(api,centreOn,customer?.id || 0); const [caseTarget,setCaseTarget] = useState<CaseTarget|null>(null);
   const [userLocation,setUserLocation] = useUserLocation();
   const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false); const [deleteAsk,setDeleteAsk] = useState(false); const [deleting,setDeleting] = useState(false); const [statsOff,setStatsOff] = useState(analyticsOptedOut());
   const [online,setOnline] = useState(() => navigator.onLine);
@@ -207,26 +211,33 @@ function App() {
     setCategories(cats.categories); setSettings(config.settings); setFeatured(top.products); metaLoaded.current = true;
     return { categories: cats.categories, featured: top.products };
   },[]);
-  const loadSeq = useRef(0);
+  const smartRef = useRef(smart); smartRef.current = smart; // read when needed: the flag arriving must not load the list twice
+  const loadSeq = useRef(0); const loadAbort = useRef<AbortController|null>(null); const [approx,setApprox] = useState(false); const [answered,setAnswered] = useState('');
+  // With a search text the best match comes first unless the customer chose another order.
+  const sortBy = sort==='auto' ? (smart && search.trim() ? 'relevance' : 'newest') : sort;
   const load = useCallback(async (nextPage=1, append=false) => {
     const seq = ++loadSeq.current; // a slower, older answer must not overwrite a newer search
+    loadAbort.current?.abort(); const stop = loadAbort.current = new AbortController();
     setLoading(true); setError(''); setOffline(false);
     try {
-      const query = new URLSearchParams({ page:String(nextPage),limit:'20',sort,...filterParams(filters) });
+      const query = new URLSearchParams({ page:String(nextPage),limit:'20',sort:sortBy,...filterParams(filters) }); for (const [k,v] of optionParams(filters)) query.append(k,v);
       if (search.trim()) query.set('q',search.trim()); if (category) query.set('category',category);
-      const [catalog,meta] = await Promise.all([api<{products:Product[];total:number}>('/products?'+query), metaLoaded.current ? null : loadMeta()]);
+      const [catalog,meta] = await Promise.all([api<{products:Product[];total:number;approx?:boolean}>('/products?'+query,{signal:stop.signal}), metaLoaded.current ? null : loadMeta()]);
       if (seq !== loadSeq.current) return;
-      setProducts(old => append ? [...old,...catalog.products] : catalog.products); setTotal(catalog.total); setPage(nextPage); setCachedAt(0);
-      if (meta && nextPage===1 && !search.trim() && !category && !activeFilterCount(filters) && sort==='newest') saveCatalog(localStorage,{products:catalog.products,total:catalog.total,featured:meta.featured,categories:meta.categories});
+      setProducts(old => append ? [...old,...catalog.products] : catalog.products); setTotal(catalog.total); setPage(nextPage); setCachedAt(0); setApprox(!!catalog.approx); setAnswered(search.trim());
+      if (meta && nextPage===1 && !search.trim() && !category && !activeFilterCount(filters) && sortBy==='newest') saveCatalog(localStorage,{products:catalog.products,total:catalog.total,featured:meta.featured,categories:meta.categories});
     } catch(e) {
       if (seq !== loadSeq.current) return;
       const net = isNetworkFailure(e), cache = net && !append ? loadCatalog(localStorage) : null;
       // Offline: show the last saved catalogue read-only (prices are re-checked by the server at checkout).
-      if (cache && !products.length) { setProducts(cache.products); setTotal(cache.products.length); setFeatured(cache.featured); setCategories(cache.categories); setCachedAt(cache.at); setOffline(true); }
+      // With a search text the saved list is searched by name, so unrelated goods are never shown as an answer.
+      const saved = cache && (smartRef.current && search.trim() ? cache.products.filter(p => fold(search.trim()).split(/\s+/).every(w => fold(p.name).includes(w))) : cache.products);
+      if (cache && saved && !products.length) { setProducts(saved); setTotal(saved.length); setFeatured(cache.featured); setCategories(cache.categories); setCachedAt(cache.at); setOffline(true); }
       else { setError(friendlyError(e)); setOffline(net); }
     } finally { if (seq === loadSeq.current) setLoading(false); }
-  },[search,category,sort,filters,loadMeta]);
-  useEffect(() => { const timer=setTimeout(() => load(),search ? 350 : 0); return () => clearTimeout(timer); },[load]);
+  },[search,category,sortBy,filters,loadMeta]);
+  // A new text, filter or order also makes the answer still on its way void, not only the next one.
+  useEffect(() => { const timer=setTimeout(() => load(),search ? 350 : 0); return () => { clearTimeout(timer); loadSeq.current++; loadAbort.current?.abort(); }; },[load]);
   // Back online after showing the cached catalogue: refresh quietly.
   useEffect(() => { if(online && cachedAt) void load(); },[online]);
   const openSlug = useCallback(async (slug:string) => { try { const result=await api<{product:Product}>('/products/'+encodeURIComponent(slug)); setSelected(result.product); setTab('catalog'); window.scrollTo({top:0}); } catch(e) { setToast({message:friendlyError(e)}); } },[]);
@@ -386,11 +397,28 @@ function App() {
   useBackClose(tab!=='home', () => go('home'));
   const closeProduct = useCallback(() => { setSelected(null); const y = listScroll.current; requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({top:y}))); },[]);
   useBackClose(!!selected, closeProduct);
+  // In a browser or an installed PWA the phone's Back is history: the product page gets one entry of its own, so Back returns to
+  // the same place in the list instead of leaving the shop. The Android app asks fayzBack() and needs none of this.
+  useEffect(() => {
+    if(!selected || window.FayzNative) return;
+    const bar = window.history, restore = bar.scrollRestoration; let gone = false; bar.scrollRestoration = 'manual'; bar.pushState({fayzProduct:true},'');
+    const pop = () => { gone = true; closeProduct(); }; window.addEventListener('popstate',pop);
+    return () => { window.removeEventListener('popstate',pop); if(!gone && bar.state?.fayzProduct) bar.back(); bar.scrollRestoration = restore; };
+  },[!!selected]);
   const toggleFav = (p:Product) => { const r = toggleFavorite(localStorage,p); setFavorites(r.list); setToast({message:r.added ? t('Sevimlilarga qoʻshildi') : t('Sevimlilardan olib tashlandi')}); };
   const isFav = (id:number) => favorites.some(f => f.id===id);
   const pickSearch = (q:string) => { setSearch(q); setHistory(rememberSearch(localStorage,q)); setSearchFocus(false); searchRef.current?.blur(); };
-  const suggestions = useMemo(() => searchFocus ? suggest(search,[...products,...featured,...Object.values(cartProducts)].map(p => p.name).concat(categories.map(c => c.name)).concat(favorites.map(f => f.name))) : [],[searchFocus,search,products,featured,categories,favorites,cartProducts]);
-  const clearAll = () => { setSearch(''); setCategory(''); setFilters(NO_FILTERS); };
+  // Phase 12: suggestions are the server's own answer to this text (no extra request, nothing hidden or stale from the device).
+  const suggestions = useMemo(() => searchFocus && smart ? [...new Set([...(answered===search.trim() && search.trim().length>1 ? products.slice(0,5).map(p => p.name) : []),...suggest(search,categories.map(c => c.name),2)])].filter(n => n!==search.trim()).slice(0,6) : searchFocus ? suggest(search,[...products,...featured,...Object.values(cartProducts)].map(p => p.name).concat(categories.map(c => c.name)).concat(favorites.map(f => f.name))) : [],[searchFocus,search,products,featured,categories,favorites,cartProducts,smart,answered]);
+  const clearAll = () => { setSearch(''); setCategory(''); setFilters(NO_FILTERS); }; const clearFilters = () => { setCategory(''); setFilters(NO_FILTERS); };
+  const filtered = !!category || activeFilterCount(filters)>0;
+  /** A notice is only a pointer: the order is asked from the server again, which checks that it is this customer's. */
+  const openNotice = async (n:ServerNotice) => {
+    if(!n.read) void centre.mark({id:n.id});
+    if(n.caseId) { setNoticeOpen(false); if(chatOn) setCaseTarget({caseId:n.caseId}); return; }
+    if(!n.orderId) return;
+    try { const r = await api<{order:OrderDetail}>(`/orders/${n.orderId}`); setOrders(old => ({...old,[r.order.id]:r.order})); setNoticeOpen(false); go('orders'); setOrderOpen(r.order.id); } catch(e) { setToast({message:friendlyError(e)}); }
+  };
   // Remember a search once results arrived for it (not every keystroke).
   useEffect(() => { const q = search.trim(); if(q.length<2 || loading || error) return; const timer = setTimeout(() => setHistory(rememberSearch(localStorage,q)),2000); return () => clearTimeout(timer); },[search,loading,error]);
   // Incremental loading: the next page loads when the end of the list scrolls into view (button stays as fallback).
@@ -429,7 +457,7 @@ function App() {
   const productGrid = <>
     {errorState}
     {!error && <div className="grid" aria-busy={loading}>{products.map(p => card(p))}{loading && !products.length && Array.from({length:6},(_,i) => <ProductSkeleton key={i} />)}</div>}
-    {!loading && !error && !products.length && <EmptyState icon="search" title={t('Mahsulot topilmadi')} text={search||category||activeFilterCount(filters)?t('Boshqa soʻz bilan qidirib koʻring yoki filtrni tozalang.'):t('Katalog hozircha boʻsh.')} action={(search||category||activeFilterCount(filters)) ? <button className="btn btn-secondary" onClick={clearAll}>{t('Filtrni tozalash')}</button> : undefined} />}
+    {!loading && !error && !products.length && <EmptyState icon="search" title={t('Mahsulot topilmadi')} text={search||category||activeFilterCount(filters)?t('Boshqa soʻz bilan qidirib koʻring yoki filtrni tozalang.'):t('Katalog hozircha boʻsh.')} action={smart && search.trim() && filtered ? <button className="btn btn-secondary" onClick={clearFilters}>{t('Filtrlarni tozalash')}</button> : (search||category||activeFilterCount(filters)) ? <button className="btn btn-secondary" onClick={clearAll}>{smart && !filtered ? t('Qidiruvni tozalash') : t('Filtrni tozalash')}</button> : undefined} />}
     {products.length<total && !error && !cachedAt && <button ref={moreRef} className="btn btn-secondary btn-block load-more" onClick={() => load(page+1,true)} disabled={loading}>{loading ? <><span className="spinner" />{t('Yuklanmoqda...')}</> : t('Yana koʻrish')}</button>}
   </>;
   const profileFields = (inSheet:boolean, withAddress=true) => <>
@@ -461,13 +489,14 @@ function App() {
     </div>;
   } else if (tab==='catalog') {
     screen = <div className="screen">
-      <div className="catalog-tools">
+      <div className={`catalog-tools${smart && searchFocus && (suggestions.length>0 || (!search.trim() && history.length>0)) ? ' searching' : ''}`}>
         <div className="page-title"><h1 className="t-h1">{t('Katalog')}</h1><p className="t-caption">{t('Doʻkonda mavjud mahsulotlar')}</p></div>
         <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">{t('Mahsulot qidirish')}</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false),150)} onKeyDown={e => { if(e.key==='Enter') pickSearch(search); }} placeholder={t('Mahsulot qidirish')} enterKeyHint="search" autoComplete="off" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('Qidiruvni tozalash')}><Icon name="close" size={18} /></button>}</label>
         <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{commerce?.promotions && <button className={`chip${filters.promo?' active':''}`} aria-pressed={!!filters.promo} onClick={() => setFilters(f => ({...f,promo:!f.promo}))}>{t('Aksiyada')}</button>}{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
         {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(localStorage))} />}
-        <CatalogToolbar total={total} loading={loading} sort={sort} filters={filters} onSort={() => setSortOpen(true)} onFilters={() => setFilterOpen(true)} />
-        <ActiveFilters category={category} categoryName={categories.find(c => c.slug===category)?.name} search={search} filters={filters} onClearCategory={() => setCategory('')} onClearSearch={() => setSearch('')} onChange={setFilters} onClearAll={clearAll} />
+        <CatalogToolbar total={total} loading={loading} sort={sortBy} filters={filters} onSort={() => setSortOpen(true)} onFilters={() => setFilterOpen(true)} />
+        <ActiveFilters category={category} categoryName={categories.find(c => c.slug===category)?.name} search={search} filters={filters} onClearCategory={() => setCategory('')} onClearSearch={() => setSearch('')} onChange={setFilters} onClearAll={clearAll} onClearFilters={smart ? clearFilters : undefined} />
+        {approx && !loading && products.length>0 && <p className="t-caption approx-note" role="status">{t('«{0}» aynan topilmadi. Yaqin mahsulotlar koʻrsatilmoqda.', answered)}</p>}
       </div>
       {productGrid}
     </div>;
@@ -494,7 +523,7 @@ function App() {
       {confirmation && <div className="banner banner-success" role="status"><Icon name="check" size={20} stroke={2.2} /><div><strong>{t('Buyurtma qabul qilindi')}</strong>{t('Raqami:')}{" "}<span className="num">{confirmation}</span>{t('. Holati va toʻlovini shu yerda kuzatishingiz mumkin.')}</div></div>}
       {orderError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{orderError}<br /><button className="btn btn-sm btn-secondary" onClick={() => refreshOrders()}>{t('Qayta urinish')}</button></div></div>}
       {!orderList.length && <EmptyState icon="receipt" title={t('Hali buyurtma yoʻq')} text={t('Birinchi buyurtmangizni bering — holati shu yerda koʻrinadi.')} action={<button className="btn btn-primary" onClick={() => go('catalog')}>{t('Katalogga oʻtish')}</button>} />}
-      <NoticeList notices={notices} onOpen={id => setOrderOpen(id)} />
+      {!centreOn && <NoticeList notices={notices} onOpen={id => setOrderOpen(id)} />}
       <div className="order-list">{orderList.map(({id,order,saved}) => { const stage=order?.stage||order?.status; const trackable=order && ['assigned','courier_accepted','picked_up','on_the_way','arrived','delivered_pending_confirmation','disputed'].includes(order.stage); const reviewable=order && order.canReview && (order.items.some(i => !order.reviewed.products.includes(i.productId)) || (order.reviewed.courierRatable && !order.reviewed.courier)); return <article className="order-card" key={id} onClick={e => { if(order && !(e.target as HTMLElement).closest('button,a,textarea,input')) setOrderOpen(id); }}>
         <div className="order-top"><div><span className="t-caption">{t('Buyurtma')}{order?.fulfillment==='pickup' ? t(' · olib ketish') : ''}</span><strong className="num order-no">{order?.orderNumber||saved?.orderNumber}</strong></div>{order && stage ? <span className={`badge badge-${order.fulfillment==='pickup' ? (order.status==='shipped' ? 'confirmed' : order.status) : stageBadge[stage]||order.status}`}>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[stage]||statusNames[order.status]||order.status}</span> : orderError && !ordersLoading ? <span className="t-caption">{t('Yuklanmadi')}</span> : <span className="skeleton" style={{width:84,height:24,borderRadius:99}} />}</div>
         {order ? <>
@@ -530,7 +559,8 @@ function App() {
         {commerce?.loyalty && customer && <Row icon="star" title={t('Bonus ballar')} caption={t('Balans, daraja va tarix')} onClick={() => setLoyaltyOpen(true)} />}
         <Row icon="pin" title={t('Manzillarim')} caption={addresses.list.length ? t('Saqlangan manzillar: {0} ta', addresses.list.length) : t('Saqlangan manzillar')} onClick={() => setAddressSheet({for:'profile'})} />
         <Row icon="palette" title={t('Til va koʻrinish')} caption={`${LANGS.find(l => l.code===lang())?.label} · ${themes[theme]?.label || ''}`} onClick={() => setLookOpen(true)} />
-        <Row icon="bell" title={t('Bildirishnomalar')} caption={t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
+        <Row icon="bell" title={t('Bildirishnomalar')} caption={centreOn ? (centre.unread ? t('{0} ta oʻqilmagan', centre.unread>99 ? '99+' : centre.unread) : t('Hammasi oʻqilgan')) : t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
+        {chatOn && <Row icon="mail" title={t('Murojaatlar')} caption={t('Doʻkonga savol va javoblar')} onClick={() => setCaseTarget({})} />}
         {storefront?.features?.crm && customer && <Row icon="send" title={t('Reklama xabarlari')} caption={t('Aksiya va yangiliklar: rozilik va bekor qilish')} onClick={() => setMarketingOpen(true)} />}
         {storefront?.maps?.engine==='fayz' && storefront.maps.offline && <Row icon="map" title={t('Oflayn xarita')} caption={t('Hudud xaritasini qurilmaga yuklash')} onClick={() => setOfflineMapsOpen(true)} />}
         {hasAbout(storefront?.about) && <Row icon="store" title={t('Biz haqimizda')} caption={t('Kompaniya, ijtimoiy tarmoqlar, aloqa')} onClick={() => setAboutOpen(true)} />}
@@ -571,7 +601,7 @@ function App() {
   const navItems: [Tab,string,'home'|'grid'|'bag'|'receipt'|'user'][] = [['home',t('Bosh sahifa'),'home'],['catalog',t('Katalog'),'grid'],['cart',t('Savat'),'bag'],['orders',t('Buyurtmalar'),'receipt'],['profile',t('Profil'),'user']];
   const showHeader = !selected; // glass header card on every main screen (mockups customer 01–25)
   return <div className={`app${selected||(tab==='cart'&&cartItems.length)?' has-action':''}`}>
-    {showHeader && <header className="app-header glass"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><span className="header-acts"><HintButton hint={t('Doʻkonga yoʻl — xaritada')} hintText={t('Doʻkon manzili va yoʻnalish')} className="icon-btn header-go" onClick={() => setStoreOpen(true)}><Icon name="directions" size={22} /></HintButton><HintButton hint={t('Mahsulot qidirish')} hintText={t('Katalogdan nom boʻyicha qidirish')} className="icon-btn header-search" onClick={openSearch}><Icon name="search" size={22} /></HintButton></span></header>}
+    {showHeader && <header className="app-header glass"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><span className="header-acts">{centreOn && <button type="button" className="icon-btn header-bell" onClick={() => setNoticeOpen(true)} aria-label={centre.unread ? t('Bildirishnomalar, {0} ta oʻqilmagan', centre.unread>99 ? '99+' : centre.unread) : t('Bildirishnomalar')}><Icon name="bell" size={22} />{centre.unread>0 && <span className="tab-badge num" aria-hidden="true">{centre.unread>99 ? '99+' : centre.unread}</span>}</button>}<HintButton hint={t('Doʻkonga yoʻl — xaritada')} hintText={t('Doʻkon manzili va yoʻnalish')} className="icon-btn header-go" onClick={() => setStoreOpen(true)}><Icon name="directions" size={22} /></HintButton><HintButton hint={t('Mahsulot qidirish')} hintText={t('Katalogdan nom boʻyicha qidirish')} className="icon-btn header-search" onClick={openSearch}><Icon name="search" size={22} /></HintButton></span></header>}
     <main key={selected ? 'p'+selected.id : tab} className="main">{screen}</main>
     <nav className="tabbar" aria-label={t('Asosiy menyu')}><div className="tabbar-inner">{navItems.map(([key,label,icon]) => { const current = tab===key && !selected; return <button key={key} className={current?'current':''} aria-current={current?'page':undefined} aria-label={key==='cart' ? t('Savat, {0} ta mahsulot', cartCount) : undefined} onClick={() => go(key)}><span className="tab-icon"><Icon name={icon} size={22} stroke={current?2:1.8} />{key==='cart' && cartCount>0 && <span className="tab-badge num">{cartCount>99?'99+':cartCount}</span>}</span><span className="tab-label">{label}</span></button>; })}</div></nav>
     {checkout && <Sheet title={t('Buyurtmani rasmiylashtirish')} onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting || (quote.active && !quote.ready)}>{submitting ? <><span className="spinner" />{t('Yuborilmoqda...')}</> : <>{t('Buyurtmani yuborish')}<span className="btn-total num">{quote.active ? (quote.quote ? `${money(quote.quote.total)}${quote.quote.delivery.pending ? ' +' : ''}` : '…') : `${money(cartTotal+feeFor(pickup))}${feePending(pickup) ? ' +' : ''}`}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>{t('Bekor qilish')}</button></>}>
@@ -622,17 +652,19 @@ function App() {
         : <button className="btn btn-primary btn-lg btn-block" onClick={() => { setLocked(false); setAuthSheet('login'); }}>{t('Parol bilan kirish')}</button>}
       <button className="link-btn" onClick={() => setLocked(false)}>{t('Hisobsiz davom etish')}</button>
     </div>}
-    {sortOpen && <SortSheet sort={sort} onPick={setSort} onClose={() => setSortOpen(false)} />}
-    {filterOpen && <FilterSheet filters={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} />}
+    {sortOpen && <SortSheet sort={sortBy} relevance={smart && !!search.trim()} onPick={s => setSort(s==='relevance' || (s==='newest' && !search.trim()) ? 'auto' : s)} onClose={() => setSortOpen(false)} />}
+    {filterOpen && <FilterSheet filters={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} loadOptions={smart ? () => api<{options:VariantOptions}>('/search/options').then(r => r.options) : undefined} />}
     {favOpen && <Sheet title={t('Sevimlilar')} onClose={() => setFavOpen(false)}>{favorites.length ? <div className="fav-list">{favorites.map(f => <div key={f.id} className="fav-row"><button type="button" className="fav-open" onClick={() => { setFavOpen(false); void openSlug(f.slug); }}><span className="cart-thumb"><ProductImage src={f.image} /></span><span className="fav-text"><span className="cart-name">{f.name}</span><span className="t-caption num">{money(f.price)}</span></span></button><button type="button" className="icon-btn" aria-label={t('{0} — olib tashlash', f.name)} onClick={() => setFavorites(toggleFavorite(localStorage,{id:f.id} as Product).list)}><Icon name="trash" size={18} /></button></div>)}</div> : <EmptyState icon="star" title={t('Hali sevimli mahsulot yoʻq')} text={t('Mahsulot kartasidagi yurakchani bosing — u shu yerda saqlanadi.')} />}</Sheet>}
-    {orderOpen>0 && orders[orderOpen] && <OrderSheet order={orders[orderOpen]} onClose={() => setOrderOpen(0)} onRepeat={repeatOrder} />}
+    {orderOpen>0 && orders[orderOpen] && <OrderSheet order={orders[orderOpen]} onClose={() => setOrderOpen(0)} onRepeat={repeatOrder} onAsk={chatOn && accountOrders.some(o => o.id===orderOpen) ? () => { const o=orders[orderOpen]; setOrderOpen(0); setCaseTarget({order:{id:o.id,orderNumber:o.orderNumber}}); } : undefined} />}
+    {caseTarget && chatOn && <CasesSheet key={caseTarget.caseId || caseTarget.order?.id || 0} api={api} target={caseTarget} onClose={() => setCaseTarget(null)} onRead={() => { if(centreOn) void centre.refresh(); }} />}
     {lookOpen && <Sheet title={t('Til va koʻrinish')} onClose={() => setLookOpen(false)}><div className="form-stack">
       <h3 className="t-h2">{t('Ilova tili')}</h3><LanguagePicker />
       <h3 className="t-h2">{t('Koʻrinish')}</h3>
       <div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div>
     </div></Sheet>}
     {offlineMapsOpen && <Sheet title={t('Oflayn xarita')} onClose={() => setOfflineMapsOpen(false)}><OfflineMapsPanel /></Sheet>}
-    {noticeOpen && <Sheet title={t('Bildirishnomalar')} onClose={() => setNoticeOpen(false)}><div className="form-stack">
+    {noticeOpen && centreOn && <NoticesSheet notices={centre} onOpen={n => void openNotice(n)} onClose={() => setNoticeOpen(false)} />}
+    {noticeOpen && !centreOn && <Sheet title={t('Bildirishnomalar')} onClose={() => setNoticeOpen(false)}><div className="form-stack">
       <p className="t-caption">{t('Shu telefonda koʻrilgan buyurtma holatlari. Bu push xizmati tarixi emas.')}</p>
       {notices.length ? <NoticeList notices={notices} onOpen={id => { setNoticeOpen(false); go('orders'); setOrderOpen(id); }} /> : <EmptyState icon="bell" title={t('Hali bildirishnoma yoʻq')} text={t('Mavjud yangiliklar shu yerda koʻrinadi.')} />}
     </div></Sheet>}

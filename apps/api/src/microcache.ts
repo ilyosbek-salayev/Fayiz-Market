@@ -33,7 +33,7 @@ export const microCache: MiddlewareHandler<Env> = async (c, next) => {
     return c.body(hit.body.slice(0), 200);
   }
   await next();
-  if (c.res.status !== 200) return;
+  if (c.res.status !== 200 || c.res.headers.get('Cache-Control')?.includes('no-store')) return;
   const body = await c.res.clone().arrayBuffer();
   if (body.byteLength > MAX_BYTES) return;
   if (entries.size >= MAX_ENTRIES) entries.delete(entries.keys().next().value!);

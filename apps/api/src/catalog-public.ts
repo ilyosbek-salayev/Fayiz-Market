@@ -5,6 +5,8 @@ import { fail, type Env } from './lib';
 import { productSelect, relatedProducts, rowProduct, withVariants, availableStockSql } from './catalog';
 import { limitFrom, pageFrom } from './http';
 import { promotedWhere, withPromotions } from './commerce';
+import { liveFlag } from './live';
+import { searchProducts, similarIds } from './search';
 
 export function registerPublicCatalog(app: Hono<Env>) {
   app.get('/settings', async c => {
@@ -22,10 +24,16 @@ export function registerPublicCatalog(app: Hono<Env>) {
     const category = c.req.query('category');
     const featured = c.req.query('featured');
     const sort = c.req.query('sort') || 'newest';
-    const order = ({ newest: 'p.created_at DESC,p.id DESC', price_asc: 'p.price ASC,p.id DESC', price_desc: 'p.price DESC,p.id DESC', name: 'p.name ASC,p.id DESC' } as Record<string, string>)[sort];
+    const order = ({ newest: 'p.created_at DESC,p.id DESC', relevance: 'p.created_at DESC,p.id DESC', price_asc: 'p.price ASC,p.id DESC', price_desc: 'p.price DESC,p.id DESC', name: 'p.name ASC,p.id DESC' } as Record<string, string>)[sort];
     if (!order) fail(400, 'INVALID_SORT', 'Saralash notoʻgʻri');
     const where = [`p.active=1`]; const values: (string | number)[] = [];
-    if (search) { const like = `%${search.replace(/[\\%_]/g, ch => '\\' + ch)}%`; where.push("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')"); values.push(like, like); }
+    // Phase 12 (flag smart_search): ranked ids first, every filter below is still read from the live tables. A text without
+    // letters or digits («%») and an index that is still being built use the previous plain search.
+    const smart = await liveFlag(c.env, 'smart_search'), found = search && smart ? await searchProducts(c.env.DB, search) : null;
+    if (search && smart) c.header('Cache-Control', 'no-store'); // not kept in the isolate (microcache.ts): a hidden product leaves a search at once
+    if (found) { where.push('p.id IN (SELECT value FROM json_each(?))'); values.push(JSON.stringify(found.ids)); }
+    // D1 refuses LIKE patterns over 50 bytes; a longer text is compared the same way (ASCII case ignored) without a pattern.
+    else if (search) { const like = `%${search.replace(/[\\%_]/g, ch => '\\' + ch)}%`, short = new TextEncoder().encode(like).length <= 50; where.push(short ? "(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')" : '(instr(lower(p.name),lower(?))>0 OR instr(lower(p.description),lower(?))>0)'); values.push(...(short ? [like, like] : [search, search])); }
     if (category) { where.push('c.slug=?'); values.push(category); }
     if (featured === '1') where.push('p.featured=1');
     // V2.0 Phase 03 filters (additive; older apps never send them): price range in soʻm and «in stock only».
@@ -33,11 +41,23 @@ export function registerPublicCatalog(app: Hono<Env>) {
     if (Number.isSafeInteger(minPrice) && minPrice > 0) { where.push('p.price>=?'); values.push(minPrice); }
     if (Number.isSafeInteger(maxPrice) && maxPrice > 0) { where.push('p.price<=?'); values.push(maxPrice); }
     if (c.req.query('inStock') === '1') where.push(`${availableStockSql}>0`);
+    // «Rang:Qora» (repeatable): one and the same variant has every chosen value — and is in stock when that is asked too.
+    const picked = smart ? (c.req.queries('option') || []).slice(0, 5).map(o => [o.slice(0, o.indexOf(':')), o.slice(o.indexOf(':') + 1)]).filter(([k, v]) => k && v) : [];
+    if (picked.length) { where.push(`EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id=p.id AND v.active=1${c.req.query('inStock') === '1' ? ' AND v.stock>0' : ''}${picked.map(() => ' AND EXISTS(SELECT 1 FROM json_each(v.options) o WHERE o.key=? AND o.value=?)').join('')})`); values.push(...picked.flat()); }
     if (c.req.query('promo') === '1') { const promoted = await promotedWhere(c.env); where.push(promoted.sql); values.push(...promoted.values); }
     const sqlWhere = where.join(' AND ');
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id=p.category_id WHERE ${sqlWhere}`).bind(...values).first<{ total: number }>();
-    const rows = await c.env.DB.prepare(`${productSelect} WHERE ${sqlWhere} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...values, limit, (page - 1) * limit).all();
-    return c.json({ products: await withPromotions(c.env, rows.results.map(rowProduct)), page, limit, total: count?.total || 0 });
+    const ranked = found && sort === 'relevance' ? `(SELECT j.key FROM json_each(?) j WHERE j.value=p.id)` : '';
+    const rows = await c.env.DB.prepare(`${productSelect} WHERE ${sqlWhere} ORDER BY ${ranked || order} LIMIT ? OFFSET ?`).bind(...values, ...(ranked ? [JSON.stringify(found!.ids)] : []), limit, (page - 1) * limit).all();
+    return c.json({ products: await withPromotions(c.env, rows.results.map(rowProduct)), page, limit, total: count?.total || 0, ...(found?.approx ? { approx: true } : {}) });
+  });
+  /** Variant values customers can filter by: only of products on sale (read once when the filter sheet opens). */
+  app.get('/search/options', async c => {
+    if (!await liveFlag(c.env, 'smart_search')) fail(404, 'FEATURE_DISABLED', 'Bu boʻlim hozircha yoqilmagan');
+    const rows = (await c.env.DB.prepare(`SELECT o.key AS name,o.value AS value,COUNT(DISTINCT v.product_id) AS products FROM product_variants v JOIN products p ON p.id=v.product_id AND p.active=1 JOIN json_each(v.options) o WHERE v.active=1 GROUP BY 1,2 ORDER BY 1,3 DESC,2 LIMIT 200`).all<{ name: string; value: string; products: number }>()).results;
+    const names = [...new Set(rows.map(r => r.name))].slice(0, 8);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ options: names.map(name => ({ name, values: rows.filter(r => r.name === name).map(r => r.value).slice(0, 30) })) });
   });
   app.get('/products/:slug', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();
@@ -48,8 +68,14 @@ export function registerPublicCatalog(app: Hono<Env>) {
   app.get('/products/:slug/related', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();
     if (!row) fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
-    const product = rowProduct(row!);
-    return c.json({ products: await withPromotions(c.env, await relatedProducts(c.env.DB, { id: Number(product.id), categoryId: Number(product.categoryId), attributes: product.attributes }, Math.min(12, Math.max(1, Number(c.req.query('limit')) || 8)))) });
+    const product = rowProduct(row!), limit = Math.min(12, Math.max(1, Number(c.req.query('limit')) || 8));
+    if (await liveFlag(c.env, 'smart_search')) {
+      c.header('Cache-Control', 'no-store');
+      const ids = await similarIds(c.env.DB, { id: Number(product.id), name: String(product.name), categoryId: Number(product.categoryId) }, availableStockSql, limit);
+      const rows = (await c.env.DB.prepare(`${productSelect} WHERE p.active=1 AND p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all()).results.map(rowProduct);
+      return c.json({ products: await withPromotions(c.env, rows.sort((a, b) => ids.indexOf(Number(a.id)) - ids.indexOf(Number(b.id)))), similar: true });
+    }
+    return c.json({ products: await withPromotions(c.env, await relatedProducts(c.env.DB, { id: Number(product.id), categoryId: Number(product.categoryId), attributes: product.attributes }, limit)) });
   });
   app.get('/p/:slug', async c => {
     const row = await c.env.DB.prepare(`${productSelect} WHERE p.slug=? AND p.active=1`).bind(c.req.param('slug')).first();

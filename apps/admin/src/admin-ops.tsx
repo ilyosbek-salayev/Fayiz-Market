@@ -187,11 +187,11 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   </Modal>;
 }
 
-const KIND_GROUP: Record<string, 'order' | 'courier' | 'other'> = { new_order: 'order', cancelled: 'order', delivery_confirmed: 'order', delivery_disputed: 'order', courier_declined: 'courier', assigned: 'courier', accepted: 'courier', handed_over: 'courier', courier: 'courier' };
+export const KIND_GROUP: Record<string, 'order' | 'courier' | 'other'> = { new_order: 'order', cancelled: 'order', delivery_confirmed: 'order', delivery_disputed: 'order', courier_declined: 'courier', assigned: 'courier', accepted: 'courier', handed_over: 'courier', courier: 'courier' };
 /**
  * Notification history: the last 30 staff notifications kept by the server (`GET /admin/notifications?after=0`),
  * read/unread per person on this device. A server-side read state, search and archive need the future notification
- * engine (Phase 05+); nothing here pretends to have them.
+ * engine (Phase 05+); nothing here pretends to have them. Phase 12: shown only while `notification_center` is off.
  */
 export function NotificationHistory({ request, staffKey, onOpenOrder, onClose }: { request: Request; staffKey: string; onOpenOrder: (id: number) => void; onClose: () => void }) {
   const storeKey = `fayz_notice_read_${staffKey}`;
