@@ -61,6 +61,18 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 12 (2026-12-16, local commits `90b1e25`, `ce8a05b`; logs `artifacts/reports/phase12/{final,final-ui}/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 281/281 (search 7) |
+| `phase12-verify` · `phase12-rollback` (8fb29b7, 38e61ce) | 63/63 ×3 · 11/11, 10/10 |
+| 19 other API runs · integration | 987/987 · 38/38 |
+| `phase12-ui` | 47/47, 15 full runs in a row; one earlier failure unexplained (QA-003) |
+| 19 other UI suites | 765/765 on `ce8a05b` |
+
+The browser suite emulates page focus: another window in front closes the search suggestions. Keep one log per run.
+
 ## Phase 11 (2026-12-16, local commits `9fce1de`, `e5bc1e9`, isolated Workers; logs `artifacts/reports/phase11/final/`)
 
 | Suite | Result |

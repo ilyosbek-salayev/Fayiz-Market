@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 12: search, similar products, messages, notification centre (local commits only; NOT pushed, flags off)
+
+- Search: Uzbek Latin / Cyrillic / Russian, any apostrophe, word starts, typos, synonyms, SKU and barcode, variant filter, best match
+  first. Index = plain table `search_docs` (migration 0015), not FTS5: that breaks the D1 backup export.
+- «Oʻxshash mahsulotlar» from category, name and characteristics; in stock only.
+- Customers write to the shop inside a Phase 09 case; staff with the right answer. Notices: one row per business event, read state on
+  the server for customers, staff and couriers.
+- Fixed for every version: a search text over 50 bytes (about 24 Cyrillic letters) answered with a server error. In a browser or PWA
+  the phone's Back now returns from a product to the same place in the list.
+
 ## 2026-12-16 — V2.0 Phase 11: «Savdo va tushum» (local commits only; NOT pushed, flag off)
 
 - Owner's money report: received, given back, not received yet; day / 7 / 30 days / chosen dates; the orders behind every sum; one

@@ -1,6 +1,6 @@
 # Phase 12 preparation — Search, Recommendations & Communication
 
-Not started. Starts only after the owner accepts [PHASE_11_REPORT.md](PHASE_11_REPORT.md).
+Done locally: [PHASE_12_REPORT.md](PHASE_12_REPORT.md).
 
 | Ready to reuse | Where |
 |---|---|

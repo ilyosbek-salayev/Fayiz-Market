@@ -32,6 +32,9 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `crm.ts` (Phase 09) | CRM: rights (`needCap`, `crmGate`), list/card/history, segments policy, notes, cases, consent text and journal, campaign candidates (no sender). Segment rules: `packages/shared/src/segments.ts` | `/admin/crm/*`, `/customer/marketing` (flag `crm`) |
 | `inventory.ts` (Phase 10) | Warehouse: rights, units, journal, codes, receipts, counts, damage, goods returned, import plan, reservation expiry, reconciliation. Stock itself changes only in D1 triggers (0009, 0014) | `/admin/inventory/*` (flag `inventory`); used by `orders.ts`, `admin-catalog.ts` |
 | `finance.ts` (Phase 11) | Money report, read only: events of `payments`, `payment_transactions`, `order_returns`, refunds. Rules: docs/v2/MONEY_REPORT_RULES.md | `/admin/finance/*` (flag `finance`, owner) |
+| `search.ts` (Phase 12) | Word folding, synonyms, typos, ranking, index refresh, similar products. docs/v2/SEARCH.md | `/products?q=`, `/search/options`, `/products/:slug/related` (flag `smart_search`) |
+| `case-messages.ts` (Phase 12) | Customer ↔ shop messages in a CRM case. docs/v2/MESSAGES_AND_NOTICES.md | `/customer/cases*`, `/admin/crm/cases/:id/messages` (flag `chat`, needs `crm`) |
+| `notices.ts` (Phase 12) | Notification centre lists and read state; rows and event keys are written in `push.ts` | `/customer/notices*`, `/admin/notifications/feed`, `/read` (flag `notification_center`) |
 | `orders.ts` | idempotent checkout + abuse guard, customer order view | `POST /orders`, `/orders/:id` |
 | `abuse.ts` | order rate limits without D1 writes: in-isolate window + Workers Rate Limiting bindings `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` | — |
 | `admin-auth.ts` | staff login/bootstrap, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
@@ -148,6 +151,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Phase 09 CRM (rights, net purchases, segments, consent, deletion, rollback) | `npx vitest run packages/shared/src/segments.test.ts apps/api/src/crm.test.ts` · `node scripts/v1/phase09-verify.mjs` · `ROLLBACK_COMMIT=<sha> node scripts/v1/phase09-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase09-ui.mjs` |
 | Phase 10 inventory (last unit, expiry, payment race, returns, import, journal, migration, rollback) | `npx vitest run apps/api/src/inventory.test.ts apps/admin/xlsx.test.ts` · `node scripts/v1/phase10-verify.mjs` · `ROLLBACK_COMMIT=<sha> node scripts/v1/phase10-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase10-ui.mjs` |
 | Phase 11 money report (events, days, refunds, export, rights, 08–11 chain) | `npx vitest run apps/api/src/finance.test.ts` · `node scripts/v1/phase11-verify.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase11-ui.mjs` |
+| Phase 12 search, messages, notices | `npx vitest run apps/api/src/search.test.ts` · `node scripts/v1/phase12-verify.mjs` · `node scripts/v1/phase12-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase12-ui.mjs` |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |

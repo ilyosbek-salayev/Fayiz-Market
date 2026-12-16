@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-16 — V2.0 Phase 12 search, messages, notices (local; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 281/281 | vitest |
+| Spelling, typos, hidden goods, rights, repeats, read state, consent, 08–12 chain | 63/63 ×3; fails when a rule is broken | scripts/v1/phase12-verify.mjs |
+| Migration 0015 and the previous Worker on it | 11/11 · 10/10 | scripts/v1/phase12-rollback.mjs |
+| Customer, operator, courier screens | 47/47 ×15 | scripts/ui-qa/phase12-ui.mjs |
+| Other API + integration · other UI | 987/987 + 38/38 · 765/765 | scripts/v1/*, scripts/ui-qa/* |
+| NOT verified | — | staging, phones, real push, D1 rows read |
+
 ## 2026-12-16 — V2.0 Phase 11 money report (local `e5bc1e9`; not pushed)
 
 | Check | Result | How |
