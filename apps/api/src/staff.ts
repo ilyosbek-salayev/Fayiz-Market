@@ -9,7 +9,7 @@ import { emailStatus, testEmail } from './email';
 import { passwordHash, verifyPassword } from './password';
 import { smsStatus, testSms } from './otp';
 import { googleAccessToken } from './push';
-import { noticeScope } from './notices';
+import { newestNotice, noticeScope } from './notices';
 import { closeOthers, requireFresh } from './security';
 
 const ownerOnly = (c: any) => { if (c.get('admin').role !== 'owner') fail(403, 'FORBIDDEN', 'Faqat doʻkon egasi (super admin) ruxsat etilgan'); };
@@ -221,7 +221,7 @@ export function registerStaff(app: App) {
   app.get('/admin/notifications', async c => {
     const after = Number(c.req.query('after') || 0);
     const { sql: where, binds } = await noticeScope(c);
-    const latest = (await c.env.DB.prepare(`SELECT COALESCE(MAX(id),0) AS id FROM notifications n WHERE ${where}`).bind(...binds).first<{ id: number }>())!.id;
+    const latest = (await newestNotice(c.env.DB, { sql: where, binds }).first<{ v: number }>())!.v;
     const rows = await c.env.DB.prepare(`SELECT id,kind,title,body,order_id AS orderId,case_id AS caseId,created_at AS createdAt FROM notifications n WHERE ${where} AND id>? ORDER BY id DESC LIMIT 30`).bind(...binds, Number.isSafeInteger(after) && after > 0 ? after : 0).all();
     return c.json({ latest, notifications: rows.results });
   });

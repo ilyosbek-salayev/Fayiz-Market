@@ -16,7 +16,7 @@ import { AuthSheet, ConfirmDelivery, LinkPhoneSheet, PhoneLoginSheet, ReviewShee
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, openExternal, systemNotify } from '../../../packages/ui/src/native';
 import { formatCoords } from '../../../packages/ui/src/maps';
 import { stageBadge, stageNames } from '../../../packages/ui/src/stages';
-import { loadOrderHistory } from './order-history';
+import { loadOrderHistory, stillOpen } from './order-history';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { ProductDetail, discountPercent, hasVariants, lineKey } from './product';
 import { AddressSheet, addressTitle, hasPoint, useAddresses, type SavedAddress } from './address';
@@ -280,19 +280,26 @@ function App() {
     if(delta<0 && before>0 && before+delta<=0) setToast({message:t('Savatdan olib tashlandi'),action:t('Qaytarish'),onAction:() => setCart(old => ({...old,[key]:before}))});
   }
   const orderHeaders = useCallback((id:number):Record<string,string> => { const saved=savedOrders.find(o => o.id===id); return saved ? {Authorization:`Order ${saved.accessToken}`} : {}; },[savedOrders]);
-  const refreshOrders = useCallback(async (quiet=false) => {
+  const ordersNow = useRef({orders,accountOrders}); ordersNow.current = {orders,accountOrders};
+  /** `watch`: only what can still change is asked for — 'tick' while the app is open, 'back' when the customer returns to it. */
+  const refreshOrders = useCallback(async (quiet=false, watch:''|'tick'|'back'='') => {
+    const known = ordersNow.current.orders, stages = read<Record<string,string>>('fayz_stage_seen',{}), open = (id:number) => stillOpen(known[id],stages[id]);
+    const askAccount = !!customerToken && (watch!=='tick' || ordersNow.current.accountOrders.some(o => open(o.id)));
+    const guests = watch ? savedOrders.filter(saved => open(saved.id)) : savedOrders;
+    if(watch && !askAccount && !guests.length) return;
     if(!quiet) { setOrderError(''); setOrdersLoading(true); }
     try {
       const sessionAtStart = customerToken;
-      const result = await loadOrderHistory(
-        savedOrders.map(saved => async () => (await api<{order:OrderDetail}>(`/orders/${saved.id}`,{headers:{Authorization:`Order ${saved.accessToken}`}})).order),
-        () => customerToken ? api<{orders:OrderView[]}>('/customer/orders').then(r => r.orders) : Promise.resolve([] as OrderView[]),
+      const result = await loadOrderHistory<OrderView>(
+        account => guests.filter(saved => !account.some(o => o.id===saved.id)).map(saved => async () => (await api<{order:OrderDetail}>(`/orders/${saved.id}`,{headers:{Authorization:`Order ${saved.accessToken}`}})).order),
+        () => askAccount ? api<{orders:OrderView[]}>('/customer/orders').then(r => r.orders) : Promise.resolve([] as OrderView[]),
       );
       if (customerToken !== sessionAtStart) return;
       const guest = result.guests, mine = result.account.ok ? result.account.orders : [];
       const all = [...mine,...guest];
-      if(result.account.ok) setAccountOrders(mine);
-      setOrders(Object.fromEntries(all.map(order => [order.id,order])));
+      if(result.account.ok && askAccount) setAccountOrders(mine);
+      const fresh = Object.fromEntries(all.map(order => [order.id,order]));
+      setOrders(old => watch ? {...old,...fresh} : fresh);
       setOrderError(result.failedGuests || !result.account.ok ? t('Ayrim buyurtmalar yuklanmadi. Qolgan buyurtmalar koʻrsatilmoqda. Qayta urinib koʻring.') : '');
       // Status-change notices: compare with the last stage this device has seen (first sight never notifies).
       const seen = read<Record<string,string>>('fayz_stage_seen',{});
@@ -304,7 +311,7 @@ function App() {
   // While the app is open, active orders are re-checked every 30 s (customer notices + confirmation prompt).
   // Every 30 s while visible, and at once when the customer comes back to the app (the courier at the door has just
   // marked the hand-over: the confirmation must not wait for the next 30-second tick).
-  useEffect(() => { if(!savedOrders.length && !customer) return; void refreshOrders(true); const t=setInterval(() => { if(document.visibilityState==='visible') void refreshOrders(true); },30000); const back=() => { if(document.visibilityState==='visible') void refreshOrders(true); }; document.addEventListener('visibilitychange',back); window.addEventListener('online',back); window.addEventListener('focus',back); return () => { clearInterval(t); document.removeEventListener('visibilitychange',back); window.removeEventListener('online',back); window.removeEventListener('focus',back); }; },[savedOrders.length,customer]);
+  useEffect(() => { if(!savedOrders.length && !customer) return; void refreshOrders(true,'back'); const t=setInterval(() => { if(document.visibilityState==='visible') void refreshOrders(true,'tick'); },30000); const back=() => { if(document.visibilityState==='visible') void refreshOrders(true,'back'); }; document.addEventListener('visibilitychange',back); window.addEventListener('online',back); window.addEventListener('focus',back); return () => { clearInterval(t); document.removeEventListener('visibilitychange',back); window.removeEventListener('online',back); window.removeEventListener('focus',back); }; },[savedOrders.length,customer]);
   // Notification tap (e.g. «Buyurtmangiz yoʻlda»): open Orders and, when that order is being delivered, its tracking.
   const ordersRef = useRef(orders); ordersRef.current = orders;
   useEffect(() => { const open=(e: Event) => { setSelected(null); setTab('orders'); const o=ordersRef.current[Number((e as CustomEvent).detail)]; if(o && ['picked_up','on_the_way','arrived'].includes(o.stage)) setTracking(o); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);

@@ -9,6 +9,7 @@ import { EmptyState, Field, Modal } from './components';
 import { ErrorBox, num } from './commerce-admin';
 import { toCsv, type Cell } from './csv';
 import type { Request } from './expansion';
+import { useCalm } from './live';
 import { canSaveFiles, saveBytes } from './inventory-admin';
 import { toXlsx } from './xlsx';
 
@@ -49,7 +50,9 @@ function Card({ icon, title, value, note, extra, active, tone, onClick }: { icon
   return <button type="button" className={`fin-card ${tone}${active ? ' active' : ''}`} aria-pressed={active} onClick={onClick}><span className="fin-title"><Icon name={icon} size={20} />{title}</span>{value === null ? <span className="skeleton" style={{ height: 34, width: '70%' }} /> : <strong className="num">{value}</strong>}<span className="fin-note">{note}</span>{extra && <span className="fin-note">{extra}</span>}</button>;
 }
 
-export function FinanceView({ request, version, onOpenOrder }: { request: Request; version?: unknown; onOpenOrder: (id: number) => void }) {
+export function FinanceView({ request, version: newest, onOpenOrder }: { request: Request; version?: unknown; onOpenOrder: (id: number) => void }) {
+  // Every figure here is a pass over the period's orders: the first change while the section is open shows at once, then once a minute.
+  const version = useCalm(newest, 60_000);
   const [preset, setPreset] = useState<'today' | 'week' | 'month' | 'custom'>('today'), [from, setFrom] = useState(today()), [to, setTo] = useState(today()), [filter, setFilter] = useState<Filter>('all'), [page, setPage] = useState(1), [tick, setTick] = useState(0);
   const [s, setS] = useState<Summary | null>(null), [list, setList] = useState<{ key: string; rows: Row[]; total: number } | null>(null), [error, setError] = useState(''), [listError, setListError] = useState(''), [open, setOpen] = useState<number | null>(null), [saving, setSaving] = useState(false), [saved, setSaved] = useState('');
   const ready = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to, period = `from=${from}&to=${to}`, key = `${period}&filter=${filter}`;

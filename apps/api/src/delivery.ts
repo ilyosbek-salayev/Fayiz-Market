@@ -28,18 +28,32 @@ const storeLocation = async (db: D1Database) => {
 };
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Kuryer';
 
-/** Customer-facing order: original fields plus stage, location, delivery and review eligibility. */
-export async function customerOrderView(db: D1Database, row: OrderRow) {
-  const [lineItems, delivery, reviews, rating] = await Promise.all([
-    items(db, row.id), getDelivery(db, row.id),
-    db.prepare('SELECT product_id AS productId,rating FROM product_reviews WHERE order_id=?').bind(row.id).all<{ productId: number; rating: number }>().then(r => r.results),
-    // One read for the courier rating and the Phase 08 price snapshot (null for orders without one).
-    db.prepare('SELECT (SELECT rating FROM courier_ratings WHERE order_id=?) AS rating,(SELECT detail FROM order_pricing WHERE order_id=?) AS pricing,(SELECT expires_at FROM stock_reservations WHERE order_id=? AND state=\'active\') AS reserved').bind(row.id, row.id, row.id).first<{ rating: number | null; pricing: string | null; reserved: string | null }>(),
+type Line = { orderId: number; productId: number; name: string; price: number; quantity: number };
+type Extra = { orderId: number; rating: number | null; pricing: string | null; reserved: string | null };
+export const customerOrderView = async (db: D1Database, row: OrderRow) => (await customerOrderViews(db, [row]))[0];
+/**
+ * Customer-facing orders: original fields plus stage, location, delivery and review eligibility. Five reads for any number of
+ * orders: one set of reads per order came to 202 statements for 50 orders, and D1 allows 50 per request on the Free plan.
+ */
+export async function customerOrderViews(db: D1Database, rows: OrderRow[]) {
+  if (!rows.length) return [];
+  const ids = JSON.stringify(rows.map(r => r.id)), mine = 'IN (SELECT value FROM json_each(?))';
+  const [lines, deliveries, reviewed, extras, bank] = await db.batch([
+    db.prepare(`SELECT oi.order_id AS orderId,oi.product_id AS productId,oi.variant_id AS variantId,oi.variant_label AS variant,oi.name,oi.price,oi.quantity,p.slug AS slug FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id ${mine} ORDER BY oi.id`).bind(ids),
+    db.prepare(`SELECT d.*,a.name AS courier_name,a.phone AS courier_phone FROM deliveries d JOIN admins a ON a.id=d.courier_id WHERE d.order_id ${mine}`).bind(ids),
+    db.prepare(`SELECT order_id AS orderId,product_id AS productId FROM product_reviews WHERE order_id ${mine}`).bind(ids),
+    // The courier rating, the Phase 08 price snapshot and the reservation (null for orders without them).
+    db.prepare(`SELECT value AS orderId,(SELECT rating FROM courier_ratings WHERE order_id=value) AS rating,(SELECT detail FROM order_pricing WHERE order_id=value) AS pricing,(SELECT expires_at FROM stock_reservations WHERE order_id=value AND state='active') AS reserved FROM json_each(?)`).bind(ids),
+    db.prepare("SELECT value FROM settings WHERE key='bank_transfer_details'"),
   ]);
+  const of = <T extends { orderId: number }>(r: D1Result, id: number) => (r.results as T[]).filter(x => x.orderId === id), details = (bank.results[0] as { value: string } | undefined)?.value || '';
+  return rows.map(row => orderView(row, of<Line>(lines, row.id).map(({ orderId: _, ...line }) => line), (deliveries.results as DeliveryRow[]).find(d => d.order_id === row.id) ?? null,
+    of<{ orderId: number; productId: number }>(reviewed, row.id), of<Extra>(extras, row.id)[0], row.payment_method === 'bank_transfer' ? details : ''));
+}
+function orderView(row: OrderRow, lineItems: Omit<Line, 'orderId'>[], delivery: DeliveryRow | null, reviews: { productId: number }[], rating: Extra | undefined, bankDetails: string) {
   const showCourier = delivery && ['accepted', 'picked_up', 'on_the_way', 'arrived', 'handed_over'].includes(delivery.status);
   const confirmed = row.status === 'delivered';
   const method = row.payment_method ?? 'cash';
-  const bank = method === 'bank_transfer' ? await db.prepare("SELECT value FROM settings WHERE key='bank_transfer_details'").first<{ value: string }>() : null;
   return {
     id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note,
     status: row.status, total: row.total, createdAt: row.created_at, items: lineItems,
@@ -57,7 +71,7 @@ export async function customerOrderView(db: D1Database, row: OrderRow) {
     ...(rating?.pricing ? { pricing: JSON.parse(rating.pricing) } : {}),
     // V2.0 Phase 10 (additive): until when an unpaid order keeps its goods; absent without the owner's reservation policy.
     ...(rating?.reserved && row.status === 'new' && ['pending', 'failed'].includes(row.payment_status ?? 'pending') ? { reservedUntil: rating.reserved.replace(' ', 'T') + 'Z' } : {}),
-    payment: customerPaymentView({ ...row, payment_method: method, payment_status: row.payment_status ?? 'pending' }, { bank_transfer_details: bank?.value || '' }),
+    payment: customerPaymentView({ ...row, payment_method: method, payment_status: row.payment_status ?? 'pending' }, { bank_transfer_details: bankDetails }),
   };
 }
 
@@ -214,7 +228,9 @@ export function registerDelivery(app: App) {
     const rows = await c.env.DB.prepare(`SELECT d.order_id AS id,d.status,d.version,d.assigned_at AS assignedAt,d.updated_at AS updatedAt,o.order_number AS orderNumber,o.total,o.status AS orderStatus,
       CASE WHEN d.status IN ('assigned','accepted','picked_up','on_the_way','arrived') THEN o.address ELSE '' END AS address,
       (SELECT COUNT(*) FROM order_items i WHERE i.order_id=o.id) AS itemCount
-      FROM deliveries d JOIN orders o ON o.id=d.order_id WHERE d.courier_id=? ORDER BY CASE WHEN d.status IN ('assigned','accepted','picked_up','on_the_way','arrived') THEN 0 ELSE 1 END, d.updated_at DESC LIMIT 100`).bind(me.id).all();
+      FROM (SELECT order_id FROM deliveries WHERE courier_id=?1 AND status IN ('assigned','accepted','picked_up','on_the_way','arrived')
+        UNION SELECT order_id FROM (SELECT order_id FROM deliveries WHERE courier_id=?1 ORDER BY updated_at DESC,order_id DESC LIMIT 100)) k
+      CROSS JOIN deliveries d ON d.order_id=k.order_id JOIN orders o ON o.id=d.order_id ORDER BY CASE WHEN d.status IN ('assigned','accepted','picked_up','on_the_way','arrived') THEN 0 ELSE 1 END, d.updated_at DESC, d.order_id DESC LIMIT 100`).bind(me.id).all();
     return c.json({ deliveries: rows.results });
   });
 

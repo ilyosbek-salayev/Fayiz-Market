@@ -63,7 +63,7 @@ async function summary(db: D1Database, p: Period) {
     // What customers ordered in the period (not money): goods − discounts − points + delivery = total.
     db.prepare(`SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total,COALESCE(SUM(goods),0) AS goods,COALESCE(SUM(discount),0) AS discount,COALESCE(SUM(bonus),0) AS bonus,COALESCE(SUM(delivery_fee),0) AS delivery FROM (SELECT o.total,o.delivery_fee,(SELECT COALESCE(SUM(price*quantity),0) FROM order_items i WHERE i.order_id=o.id) AS goods,COALESCE(x.product_discount+x.cart_discount+x.promo_discount,0) AS discount,COALESCE(x.bonus_amount,0) AS bonus
       FROM orders o LEFT JOIN order_pricing x ON x.order_id=o.id WHERE o.status!='cancelled' AND ${within('o.created_at')})`).bind(...range).first<Record<'orders' | 'total' | 'goods' | 'discount' | 'bonus' | 'delivery', number>>(),
-    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE o.payment_status='paid' AND ${within('o.created_at')} AND ${DUE}>0`).bind(...range).first<{ n: number }>(),
+    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE +o.payment_status='paid' AND ${within('o.created_at')} AND ${DUE}>0`).bind(...range).first<{ n: number }>(),
   ]);
   const modes = await db.prepare(MODES).bind(...range).first<{ test: number; testCount: number; unknownCount: number }>();
   const sum = received.reduce((a, r) => a + r.amount, 0), orders = (await db.prepare(`SELECT COUNT(DISTINCT order_id) AS n FROM (${MONEY_IN}) WHERE ${within('at')}`).bind(...range).first<{ n: number }>())!.n;

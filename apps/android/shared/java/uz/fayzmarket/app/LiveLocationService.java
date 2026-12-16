@@ -31,6 +31,7 @@ import org.json.JSONObject;
  *  • A visible foreground service of type "location", started only from the open app for the courier's ACTIVE
  *    deliveries (a user-visible delivery action). It uses the platform LocationManager — no Google Play Services.
  *  • Only the latest position is posted (POST /courier/deliveries/:id/live-fix); nothing is stored on the device.
+ *  • Sends only while the app cannot: LiveSendRule keeps it silent as long as the open app publishes over its socket.
  *  • Stops itself when every delivery ended / was reassigned (404/409) or the session ended (401), when location
  *    permission or location services are gone, and from the notification's «To'xtatish» action.
  *  • START_NOT_STICKY: after a force-stop or a process kill it is NOT restarted silently; the session token lives
@@ -41,6 +42,9 @@ public class LiveLocationService extends Service implements LocationListener {
   static final int NOTIFICATION_ID = 7307;
   static final String ACTION_STOP = "uz.fayzmarket.app.LIVE_STOP";
   private static volatile boolean running;
+  /** Told by MainActivity: the app is in front, and when its own live socket last sent a position (LiveSendRule). */
+  static volatile boolean onScreen;
+  static volatile long socketSentAt;
   private String api, token;
   private long[] orders = new long[0];
   private long lastSent, lastFixTime;
@@ -105,18 +109,13 @@ public class LiveLocationService extends Service implements LocationListener {
     else startForeground(NOTIFICATION_ID, b.build());
   }
 
-  /** Adaptive: ≈5 s moving, ≈10 s slow, ≈25 s stationary (battery), never faster than the platform delivers fixes. */
-  private long interval(Location l) {
-    float v = l.hasSpeed() ? l.getSpeed() : 0f;
-    return v > 3f ? 5000L : v > 0.8f ? 10000L : 25000L;
-  }
 
   @Override public void onLocationChanged(Location l) {
     if (l == null || (l.hasAccuracy() && l.getAccuracy() > 500f)) return;
     if (last != null && LocationManager.NETWORK_PROVIDER.equals(l.getProvider()) && LocationManager.GPS_PROVIDER.equals(last.getProvider()) && l.getTime() - last.getTime() < 30000L) return; // prefer GPS
     last = l;
     long now = System.currentTimeMillis();
-    if (now - lastSent < interval(l) || l.getTime() <= lastFixTime) return;
+    if (l.getTime() <= lastFixTime || !LiveSendRule.due(now, lastSent, l.hasSpeed() ? l.getSpeed() : 0f, onScreen, socketSentAt)) return;
     lastSent = now; lastFixTime = l.getTime();
     final JSONObject body = new JSONObject();
     try {

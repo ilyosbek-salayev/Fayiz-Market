@@ -9,7 +9,7 @@ import { ctxOf } from './http';
 import { codeEmail, emailStatus, sendEmail } from './email';
 import { DUMMY_PASSWORD_HASH, passwordHash, randomToken, safeEqual, verifyPassword } from './password';
 import { botIdFromToken, verifyTelegramLogin } from './telegram';
-import { customerOrderView } from './delivery';
+import { customerOrderViews } from './delivery';
 
 const SESSION_DAYS = 30;
 type CustomerRow = { id: number; phone: string | null; phone_verified_at: string | null; email: string | null; email_verified_at: string | null; name: string; password_hash: string | null; telegram_id: string | null; telegram_username: string };
@@ -301,7 +301,7 @@ export function registerCustomers(app: App) {
   app.get('/customer/orders', async c => {
     const me = requireCustomer(c);
     const rows = await c.env.DB.prepare('SELECT * FROM orders WHERE customer_id=? ORDER BY id DESC LIMIT 50').bind(me.id).all<any>();
-    return c.json({ orders: await Promise.all(rows.results.map(row => customerOrderView(c.env.DB, row))) });
+    return c.json({ orders: await customerOrderViews(c.env.DB, rows.results) });
   });
 
   /** Registers this device for push messages (used once FCM is configured in the Android shell). */

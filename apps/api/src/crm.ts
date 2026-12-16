@@ -83,7 +83,8 @@ async function crmState(env: Bindings) {
 
 // ---------- Purchases ----------
 /** A completed purchase: delivered, paid, and at least one unit kept. Cancelled, unpaid and refunded orders never count. */
-const PURCHASE = `o.status='delivered' AND o.payment_status='paid' AND (NOT EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=o.id)
+// `+`: read along the customer's own orders; the status indexes would read every finished order of the shop.
+const PURCHASE = `+o.status='delivered' AND +o.payment_status='paid' AND (NOT EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=o.id)
   OR (SELECT SUM(x.quantity) FROM order_return_items x JOIN order_returns r ON r.id=x.return_id WHERE r.order_id=o.id)<(SELECT SUM(i.quantity) FROM order_items i WHERE i.order_id=o.id))`;
 const RETURNED = '(SELECT COALESCE(SUM(money),0) FROM order_returns r WHERE r.order_id=o.id)';
 /** Same base as the Phase 08 level (`goodsSpent`): money paid for goods, without delivery, minus what was given back. */

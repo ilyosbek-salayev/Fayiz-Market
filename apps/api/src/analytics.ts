@@ -156,7 +156,7 @@ async function kpis(db: D1Database, from: string, to: string) {
     db.prepare(`SELECT COUNT(*) AS orders, SUM(CASE WHEN status IN ('confirmed','preparing','shipped','delivered') THEN 1 ELSE 0 END) AS confirmedOrders,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelledOrders, COALESCE(SUM(CASE WHEN status!='cancelled' THEN total ELSE 0 END),0) AS orderedTotal
       FROM orders WHERE created_at>=? AND created_at<?`).bind(r.start, r.end),
-    db.prepare("SELECT COUNT(*) AS paidOrders FROM orders WHERE payment_status='paid' AND paid_at>=? AND paid_at<?").bind(r.start, r.end),
+    db.prepare("SELECT COUNT(*) AS paidOrders FROM orders WHERE +payment_status='paid' AND paid_at>=? AND paid_at<?").bind(r.start, r.end),
     // Received money only: staff-recorded ledger (orders not refunded) + provider-performed transactions. Pending is never revenue.
     db.prepare(`SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded' AND p.created_at>=?1 AND p.created_at<?2)
       + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND mode!='test' AND performed_ms>=?3 AND performed_ms<?4) AS revenue`).bind(r.start, r.end, r.startMs, r.endMs),

@@ -73,7 +73,7 @@ try {
   check(/Maxfiylik/.test(await text(shop)) && /Anonim statistika/.test(await text(shop)) && /Maxfiylik siyosati/.test(await text(shop)), 'Profil shows Maxfiylik: statistics switch + privacy policy');
   await shop.screenshot({ path: path.join(out, 'customer-profile-privacy.png'), fullPage: true });
   await shop.evaluate(() => { const l = [...document.querySelectorAll('label')].find(x => x.textContent.includes('Anonim statistika')); l.querySelector('input').click(); });
-  const before = sent.length; await click(shop, 'Bosh', '.tabbar button').catch(() => undefined); await pause(21000);
+  const before = sent.length; await click(shop, 'Bosh', '.tabbar button').catch(() => undefined); await pause(62000); // longer than the 60 s between two batches
   check(sent.length === before, 'after opt-out the app sends nothing', `${before} → ${sent.length}`);
 
   // 2. Owner opens Analitika.

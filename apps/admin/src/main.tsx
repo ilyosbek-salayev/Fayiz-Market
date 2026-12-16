@@ -195,10 +195,19 @@ function App() {
     return data;
   }
   async function execute(task: () => Promise<unknown>, success = 'Saqlandi') { setBusy(true); setError(''); setMessage(''); try { await task(); setMessage(success); } catch (e) { setError(friendlyError(e)); } finally { setBusy(false); } }
+  /** A change made by somebody else: only the figures that move with an order. The all-time totals (a pass over every order)
+   *  follow at most every ten minutes, and at once when the section is opened or the person does something here. */
+  const totalsAt = useRef(0);
+  async function loadChanged(target: View) {
+    if (target === 'orders') { const data = await request<{ orders: Order[]; total: number }>(`/admin/orders?${orderParams(page)}`); setOrders(data.orders); setTotal(data.total); return; }
+    if (Date.now() - totalsAt.current > 10 * 60_000) return load(target, page);
+    const [now, recent] = await Promise.all([request<Report & { part?: string }>('/admin/reports/summary?part=live'), request<{ orders: Order[] }>('/admin/orders?page=1')]);
+    setReport(old => (now.part === 'live' && old ? { ...old, today: now.today, payments: { ...old.payments, ...now.payments } } : now.part === 'live' ? old : now)); setOrders(recent.orders);
+  }
   async function load(target: View = view, p = page) {
     const [cats, me] = await Promise.all([request<{ categories: Category[] }>('/categories'), request<{ admin: { role: string } }>('/admin/me')]); setCategories(cats.categories); setRole(me.admin.role);
     // Panel: the summary + the first page of orders for «Soʻnggi buyurtmalar»; Kuryer: the same list (delivery fields).
-    if (target === 'dashboard') { const [summary, recent] = await Promise.all([request<Report>('/admin/reports/summary'), request<{ orders: Order[]; total: number }>('/admin/orders?page=1')]); setReport(summary); setOrders(recent.orders); }
+    if (target === 'dashboard') { const [summary, recent] = await Promise.all([request<Report>('/admin/reports/summary'), request<{ orders: Order[]; total: number }>('/admin/orders?page=1')]); setReport(summary); totalsAt.current = Date.now(); setOrders(recent.orders); }
     if (target === 'couriers') { const recent = await request<{ orders: Order[]; total: number }>('/admin/orders?page=1'); setOrders(recent.orders); }
     if (target === 'products') { const data = await request<{ products: Product[]; total: number }>(`/admin/products?${productParams(p)}`); setProducts(data.products); setTotal(data.total); setSelected(ids => ids.filter(id => data.products.some(x => x.id === id))); }
     if (target === 'orders') { const data = await request<{ orders: Order[]; total: number }>(`/admin/orders?${orderParams(p)}`); setOrders(data.orders); setTotal(data.total); }
@@ -284,9 +293,14 @@ function App() {
   // Opening an order marks it seen for this person (badge «unread», synced to their other devices).
   const openOrder = (id: number) => execute(async () => { await fetchOrder(id); void request(`/admin/orders/${id}/view`, { method: 'POST' }).catch(() => undefined); }, '');
   /** A change arrived from the server: reload what is on screen without spinners or messages. */
+  const missed = useRef(false), quietly = useRef(refreshQuietly); quietly.current = refreshQuietly;
+  useEffect(() => { const shown = () => { if (missed.current) void quietly.current(); }; document.addEventListener('visibilitychange', shown); return () => document.removeEventListener('visibilitychange', shown); }, []);
   async function refreshQuietly() {
     if (!me || me.role === 'courier') return;
-    try { if (view === 'dashboard' || view === 'orders') await load(view, page); if (selectedOrder) await fetchOrder(selectedOrder.id); } catch { /* next signal retries */ }
+    // Nobody is looking at a hidden window: the badges are already right, the screen follows when the window is opened again.
+    if (document.visibilityState !== 'visible') { missed.current = true; return; }
+    missed.current = false;
+    try { if (view === 'dashboard' || view === 'orders') await loadChanged(view); if (selectedOrder) await fetchOrder(selectedOrder.id); } catch { /* next signal retries */ }
   }
   const quickStatus = (order: Order, next: string) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await load(view, page); }, next === 'confirmed' ? 'Buyurtma tasdiqlandi' : `${order.orderNumber}: ${(order.fulfillment === 'pickup' && pickupStatusNames[next]) || statusNames[next] || next}`);
   const applyStatus = (order: Order, next: string) => execute(async () => { await request(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await openOrder(order.id); await load('orders'); });
@@ -353,7 +367,7 @@ function App() {
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
-  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
+  if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} connected={live.connected} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
   if (!token && challenge) return <main className="login-page"><SecondStep send={secondStep} onCancel={() => { setChallenge(''); setError(''); }} /></main>;
   if (!token && recovering) return <main className="login-page"><RecoverOwner request={request} onBack={text => { setRecovering(false); setError(''); setMessage(text); }} /></main>;
   if (!token) return <main className="login-page">

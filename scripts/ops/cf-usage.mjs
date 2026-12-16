@@ -6,7 +6,7 @@
 //
 // MEASURED here (Cloudflare API via the logged-in Wrangler session, a handful of calls per run):
 //   D1 rows read/written and queries in the last 24 h (per database; Free limits are per ACCOUNT, so both databases
-//   are summed), D1 size, R2 object count and size.
+//   are summed — every database of the account, other projects included), D1 size, R2 object count and size.
 // NOT measured here: Worker requests/day and CPU per request (dashboard → Workers & Pages → Metrics, or
 //   `npx wrangler tail <worker> --format json` which reports cpuTime per request), R2 Class A/B operations,
 //   Durable Object requests/duration (dashboard). They are listed as "dashboard" so nobody mistakes them for zero.
@@ -33,7 +33,12 @@ const sources = {
   r2Staging: wrangler('r2', 'bucket', 'info', 'fayz-market-images-staging', '--json'),
 };
 const missing = Object.entries(sources).filter(([, v]) => !v).map(([k]) => k);
-const d1 = [sources.production, sources.staging].filter(Boolean);
+// The Free allowance belongs to the ACCOUNT: databases of other projects in it use up the same 5 M / 100 k rows.
+const all = spawnSync('npx', ['wrangler', 'd1', 'list', '--json'], { cwd: api, encoding: 'utf8', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', CI: '1' } });
+const others = (() => { try { return JSON.parse(all.stdout.slice(all.stdout.indexOf('['))).map(d => d.name).filter(n => !['fayz-market', 'fayz-market-staging'].includes(n)); } catch { return null; } })();
+if (!others) missing.push('other databases of the account');
+const foreign = (others || []).map(name => ({ name, ...(wrangler('d1', 'info', name, '--env', 'production', '--json') || {}) }));
+const d1 = [sources.production, sources.staging, ...foreign].filter(Boolean);
 const sum = key => d1.reduce((a, d) => a + Number(d[key] || 0), 0);
 
 const rows = [
@@ -47,7 +52,7 @@ const rows = [
   { metric: 'Durable Object requests (24 h)', value: null, limit: FREE_LIMITS.doRequestsPerDay, unit: 'requests', source: 'dashboard' },
 ].map(r => ({ ...r, percent: r.value == null ? null : Math.round((r.value / r.limit) * 1000) / 10, level: r.value == null ? 'n/a' : level(r.value, r.limit) }));
 
-const report = { at: new Date().toISOString(), limitsCheckedOn: FREE_LIMITS.checkedOn, missingSources: missing, d1Queries24h: { read: sum('read_queries_24h'), write: sum('write_queries_24h') }, r2Objects: Number(sources.r2?.object_count || 0), rows };
+const report = { at: new Date().toISOString(), limitsCheckedOn: FREE_LIMITS.checkedOn, otherDatabases: foreign.map(d => ({ name: d.name, rowsRead24h: d.rows_read_24h ?? null, rowsWritten24h: d.rows_written_24h ?? null, bytes: d.database_size ?? null })), missingSources: missing, d1Queries24h: { read: sum('read_queries_24h'), write: sum('write_queries_24h') }, r2Objects: Number(sources.r2?.object_count || 0), rows };
 mkdirSync(join(root, 'artifacts/reports/usage'), { recursive: true });
 writeFileSync(join(root, 'artifacts/reports/usage', `${report.at.slice(0, 10)}.json`), JSON.stringify(report, null, 2));
 if (jsonOnly) console.log(JSON.stringify(report, null, 2));

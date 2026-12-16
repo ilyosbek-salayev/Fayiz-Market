@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { categorySchema, productExtrasSchema, productSchema } from '@fayz/shared';
 import { audit, fail, idFrom, parse, type Env } from './lib';
-import { availableStockSql, productSelect, rowProduct, saveVariants, withVariants } from './catalog';
+import { availableStockSql, productPage, productSelect, rowProduct, saveVariants, withVariants } from './catalog';
 import { isOwnImageUrl } from './lib';
 import { limitFrom, pageFrom, ownerOnly } from './http';
 import { adjustGate } from './inventory';
@@ -28,7 +28,7 @@ export function registerAdminCatalog(app: Hono<Env>) {
       binds.push(like, like, ...(/^\d{1,9}$/.test(q) ? [Number(q)] : []));
     }
     const sqlWhere = where.length ? ` WHERE ${where.join(' AND ')}` : '';
-    const rows = await c.env.DB.prepare(`${productSelect}${sqlWhere} ORDER BY ${orders[sort]} LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit).all();
+    const rows = await c.env.DB.prepare(productPage('products p', where.join(' AND '), orders[sort])).bind(...binds, limit, (page - 1) * limit).all();
     const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM products p${sqlWhere}`).bind(...binds).first<{ total: number }>();
     return c.json({ products: rows.results.map(rowProduct), page, total: count?.total || 0 });
   });

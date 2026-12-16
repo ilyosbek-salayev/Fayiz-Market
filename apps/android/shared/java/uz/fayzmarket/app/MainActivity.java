@@ -251,7 +251,8 @@ public final class MainActivity extends Activity {
       web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fayz-push-token',{detail:" + org.json.JSONObject.quote(token) + "}))", null);
     });
   }
-  @Override protected void onStop() { StoreUpdates.onBackground(); super.onStop(); }
+  @Override protected void onStart() { super.onStart(); LiveLocationService.onScreen = true; }
+  @Override protected void onStop() { LiveLocationService.onScreen = false; StoreUpdates.onBackground(); super.onStop(); }
   @Override protected void onDestroy() { Push.detach(); super.onDestroy(); }
 
   // ---------- Menu / debug API address ----------
@@ -364,6 +365,8 @@ public final class MainActivity extends Activity {
         LiveLocationService.start(MainActivity.this, apiUrl(), token, java.util.Arrays.copyOf(ids, n));
       });
     }
+    /** The page sent a position over its live socket: the service stays silent for a while (LiveSendRule). */
+    @JavascriptInterface public void liveLocationSent() { LiveLocationService.socketSentAt = System.currentTimeMillis(); }
     @JavascriptInterface public void liveLocationStop() { runOnUiThread(() -> LiveLocationService.stop(MainActivity.this)); }
     @JavascriptInterface public void requestNotifications() { runOnUiThread(MainActivity.this::askNotificationPermissionOnce); }
     @JavascriptInterface public boolean notificationsEnabled() { return Notifier.enabled(MainActivity.this); }

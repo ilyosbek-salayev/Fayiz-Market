@@ -14,16 +14,19 @@ import { liveFlag } from './live';
 import { crmCaps } from './crm';
 import { isoUtc } from './commerce';
 
-/** Case notices reach only staff with the «cases» right (crm_access); couriers see only their own rows. */
+/** The feed runs along the row ids (newest first), so a page reads a page. `+` keeps SQLite from the audience index: it would
+ *  read every staff notice ever written and sort them. Couriers have their own index (audience, recipient, id).
+ *  Case notices reach only staff with the «cases» right (crm_access); couriers see only their own rows. */
 export async function noticeScope(c: { env: Bindings; get: (k: 'admin') => Staff }): Promise<{ sql: string; binds: number[] }> {
   const me = c.get('admin');
   if (me.role === 'courier') return { sql: "n.audience='courier' AND n.recipient_id=?", binds: [me.id] };
   const cases = me.role === 'owner' || !(await liveFlag(c.env, 'chat')) || (await crmCaps(c)).has('cases');
-  return { sql: `n.audience='staff'${cases ? '' : ' AND n.case_id IS NULL'}`, binds: [] };
+  return { sql: `+n.audience='staff'${cases ? '' : ' AND n.case_id IS NULL'}`, binds: [] };
 }
 /** Unread = after the person's mark and not opened one by one. Someone hired later starts with what came after that day. */
-const UNREAD = `n.id>COALESCE((SELECT upto_id FROM notification_marks WHERE admin_id=?),(SELECT MAX(o.id) FROM notifications o WHERE o.created_at<(SELECT created_at FROM admins WHERE id=?)),0)
+const UNREAD = `n.id>COALESCE((SELECT upto_id FROM notification_marks WHERE admin_id=?),(SELECT o.id FROM notifications o WHERE o.created_at<(SELECT created_at FROM admins WHERE id=?) ORDER BY o.created_at DESC,o.id DESC LIMIT 1),0)
   AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.admin_id=? AND r.notification_id=n.id)`;
+export const newestNotice = (db: D1Database, scope: { sql: string; binds: number[] }) => db.prepare(`SELECT COALESCE((SELECT n.id FROM notifications n WHERE ${scope.sql} ORDER BY n.id DESC LIMIT 1),0) AS v`).bind(...scope.binds);
 export const unreadNotices = (db: D1Database, me: number, scope: { sql: string; binds: number[] }) =>
   db.prepare(`SELECT COUNT(*) AS v FROM (SELECT 1 FROM notifications n WHERE ${scope.sql} AND ${UNREAD} LIMIT 100)`).bind(...scope.binds, me, me, me);
 

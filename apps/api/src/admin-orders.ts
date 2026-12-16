@@ -14,6 +14,14 @@ import { deleteRoute } from './navigation';
 import { liveAfterTransition } from './live';
 import { adminPricingView } from './commerce-admin';
 
+// Orders are never deleted, so the number up to a row never changes: each request counts only what is newer.
+let counted = { upTo: 0, total: 0 };
+async function ordersTotal(db: D1Database): Promise<number> {
+  const from = counted, r = (await db.prepare('SELECT COUNT(*) AS n,COALESCE(MAX(id),0) AS upTo FROM orders WHERE id>?').bind(from.upTo).first<{ n: number; upTo: number }>())!;
+  const total = from.total + r.n; if (r.upTo > counted.upTo) counted = { upTo: r.upTo, total };
+  return total;
+}
+
 export function registerAdminOrders(app: Hono<Env>) {
   function orderView(row: Record<string, unknown>, items: unknown[]) { return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, phone: row.phone, address: row.address, note: row.note, status: row.status, total: row.total, createdAt: row.created_at, items, location: row.delivery_lat != null ? { lat: row.delivery_lat, lng: row.delivery_lng, details: row.delivery_details } : null, deliveryStatus: row.delivery_status ?? null, courierName: row.courier_name ?? null, fulfillment: row.fulfillment ?? 'delivery', paymentMethod: row.payment_method ?? 'cash', paymentStatus: row.payment_status ?? 'pending', paidAt: row.paid_at ?? null, paymentNote: row.payment_note ?? '', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0), ...(row.seen !== undefined ? { seen: Boolean(row.seen) } : {}) }; }
   app.get('/admin/orders', async c => {
@@ -33,8 +41,8 @@ export function registerAdminOrders(app: Hono<Env>) {
     }
     const sqlWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id ${sort === 'oldest' ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
-    const count = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>();
-    return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total: count?.total || 0 });
+    const total = where.length ? (await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>())?.total || 0 : await ordersTotal(c.env.DB);
+    return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total });
   });
   app.get('/admin/orders/:id', async c => { const id = idFrom(c.req.param('id')); const row = await c.env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first(); if (!row) fail(404, 'NOT_FOUND', 'Buyurtma topilmadi'); const items = await c.env.DB.prepare('SELECT id,product_id AS productId,variant_id AS variantId,variant_label AS variant,name,price,quantity FROM order_items WHERE order_id=? ORDER BY id').bind(id).all(); const payments = await c.env.DB.prepare('SELECT p.id,p.amount,p.method,p.reference,p.note,p.created_at AS createdAt,a.name AS recordedByName,a.email AS recordedByEmail FROM payments p LEFT JOIN admins a ON a.id=p.recorded_by WHERE p.order_id=? ORDER BY p.id DESC').bind(id).all(); return c.json({ order: orderView(row!, items.results), payments: payments.results, ...(await adminPaymentView(c.env.DB, id)), ...(await adminOrderExtras(c.env.DB, id)), ...(await adminPricingView(c.env.DB, id)) }); });
   app.patch('/admin/orders/:id/status', async c => {
@@ -102,16 +110,29 @@ export function registerAdminOrders(app: Hono<Env>) {
     await audit(c.env.DB, me.id, 'payment.record', `order:${id}`, { amount: input.amount, method: input.method, reference: input.reference ? 'set' : '' });
     return c.json({ id: (row.results as { id: number }[])[0]?.id }, 201);
   });
+  /**
+   * Figures of the dashboard. `?part=live` is what may change with every order (today, waiting for a check) and reads only
+   * today's orders; a screen that is told about a change asks for it and reads the all-time totals again only now and then.
+   */
   app.get('/admin/reports/summary', async c => {
-    const orders = await c.env.DB.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(CASE WHEN status!='cancelled' THEN total ELSE 0 END),0) AS ordered_total,COALESCE(SUM(CASE WHEN status='delivered' THEN total ELSE 0 END),0) AS delivered_total FROM orders").first();
-    // Money actually received: manual ledger + provider-performed transactions, minus orders marked refunded and partial returns.
-    const payments = await c.env.DB.prepare("SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded') + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND mode!='test') - (SELECT COALESCE(SUM(r.money),0) FROM order_returns r JOIN orders o ON o.id=r.order_id WHERE o.payment_status!='refunded') AS received_total, (SELECT COUNT(*) FROM orders WHERE payment_status='verifying') AS verifying").first();
-    const inventory = await c.env.DB.prepare(`SELECT COUNT(*) AS products,COALESCE(SUM(${availableStockSql}),0) AS units FROM products p WHERE p.active=1`).first();
-    const daily = await c.env.DB.prepare("SELECT date(created_at) AS day,COUNT(*) AS orders,SUM(total) AS total FROM orders WHERE status!='cancelled' GROUP BY date(created_at) ORDER BY day DESC LIMIT 30").all();
+    const db = c.env.DB;
     // V2.0 Phase 04.1 (additive fields): today in Tashkent (UTC+5, no DST) and low/out-of-stock counts.
-    const today = await c.env.DB.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total FROM orders WHERE status!='cancelled' AND created_at>=datetime('now','+5 hours','start of day','-5 hours')").first();
-    const stock = await c.env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN s BETWEEN 1 AND ${LOW_STOCK} THEN 1 ELSE 0 END),0) AS low,COALESCE(SUM(CASE WHEN s<=0 THEN 1 ELSE 0 END),0) AS out FROM (SELECT ${availableStockSql} AS s FROM products p WHERE p.active=1)`).first<{ low: number; out: number }>();
-    return c.json({ orders, payments, inventory: { ...inventory, low: stock?.low || 0, out: stock?.out || 0 }, daily: daily.results, today });
+    const today = db.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total FROM orders WHERE +status!='cancelled' AND created_at>=datetime('now','+5 hours','start of day','-5 hours')"), verifying = db.prepare("SELECT COUNT(*) AS verifying FROM orders WHERE payment_status='verifying'");
+    if (c.req.query('part') === 'live') { const [t, v] = await db.batch([today, verifying]); return c.json({ part: 'live', today: t.results[0], payments: v.results[0] }); }
+    const [days, money, stock, t, v] = await db.batch([
+      // One pass over the orders gives the totals and the last 30 days.
+      db.prepare("SELECT date(created_at) AS day,COUNT(*) AS n,SUM(status!='cancelled') AS orders,SUM(CASE WHEN status!='cancelled' THEN total ELSE 0 END) AS total,SUM(CASE WHEN status='delivered' THEN total ELSE 0 END) AS delivered FROM orders GROUP BY 1 ORDER BY 1 DESC"),
+      // Money actually received: manual ledger + provider-performed transactions, minus orders marked refunded and partial returns.
+      db.prepare(`SELECT (SELECT COALESCE(SUM(amount),0) FROM payments) - (SELECT COALESCE(SUM(p.amount),0) FROM orders o CROSS JOIN payments p ON p.order_id=o.id WHERE o.payment_status='refunded')
+        + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND mode!='test') - (SELECT COALESCE(SUM(r.money),0) FROM order_returns r JOIN orders o ON o.id=r.order_id WHERE o.payment_status!='refunded') AS received_total`),
+      db.prepare(`SELECT COUNT(*) AS products,COALESCE(SUM(s),0) AS units,COALESCE(SUM(s BETWEEN 1 AND ${LOW_STOCK}),0) AS low,COALESCE(SUM(s<=0),0) AS out FROM (SELECT ${availableStockSql} AS s FROM products p WHERE p.active=1)`),
+      today, verifying,
+    ]);
+    const all = days.results as { day: string; n: number; orders: number; total: number; delivered: number }[], sum = (k: 'n' | 'total' | 'delivered') => all.reduce((x, d) => x + d[k], 0);
+    return c.json({
+      orders: { orders: sum('n'), ordered_total: sum('total'), delivered_total: sum('delivered') }, payments: { ...(money.results[0] as object), ...(v.results[0] as object) }, inventory: stock.results[0],
+      daily: all.filter(d => d.orders).slice(0, 30).map(d => ({ day: d.day, orders: d.orders, total: d.total })), today: t.results[0],
+    });
   });
   app.put('/admin/settings', async c => { ownerOnly(c); const input = await parse(c, z.object({ contact_phone: z.string().max(40), delivery_info: z.string().max(500), banner_title: z.string().max(120), banner_subtitle: z.string().max(200), support_email: z.union([z.literal(''), z.string().trim().email().max(120)]), maintenance_mode: z.enum(['0', '1']), maintenance_message: z.string().trim().max(200) }).partial().strip()); await c.env.DB.batch(Object.entries(input).map(([key, value]) => c.env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value))); return c.json({ ok: true }); });
 }

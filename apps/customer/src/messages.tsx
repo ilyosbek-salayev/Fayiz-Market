@@ -25,7 +25,7 @@ export function useNotices(api: Api, on: boolean, who: number) {
   }, [api]);
   useEffect(() => {
     seq.current++; setList(null); setTotal(0); setUnread(0); setError(''); if (!on) return;
-    void refresh(); const tick = () => { if (visible()) void refresh(); }, timer = setInterval(tick, 30_000);
+    void refresh(); const tick = () => { if (visible()) void refresh(); }, timer = setInterval(tick, 60_000);
     document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick);
     return () => { seq.current++; clearInterval(timer); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); };
   }, [on, who, refresh]);

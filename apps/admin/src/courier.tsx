@@ -42,13 +42,14 @@ const stepCards: Record<string, [string, string, IconName]> = {
   handed_over: ['Topshirildi', 'Mijoz ilovada tasdiqlashi kutilmoqda — yetkazma hali yakunlanmagan.', 'clock'],
 };
 
-export function CourierApp({ request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice, liveAuth, unreadNotices }: { /** Phase 12: unread number from the server; absent while the notification centre is off. */ unreadNotices?: number; request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; liveAuth?: { api: string; token: string }; syncVersion?: number; latestNotice?: number }) {
+export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice, liveAuth, unreadNotices }: { /** Phase 12: unread number from the server; absent while the notification centre is off. */ unreadNotices?: number; /** The live socket is up: changes arrive as signals, the clock is only a safety net. */ connected?: boolean; request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; liveAuth?: { api: string; token: string }; syncVersion?: number; latestNotice?: number }) {
   const mapsCfg = useMapsConfig();
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
   const [banner, setBanner] = useState(''); const [bellOpen, setBellOpen] = useState(false);
   const load = useCallback(async () => { try { const r = await request<{ deliveries: Row[] }>('/courier/deliveries'); setRows(r.deliveries); setError(''); } catch (e) { setError(friendlyError(e)); } }, []);
-  useEffect(() => { void load(); const t = setInterval(() => document.visibilityState === 'visible' && load(), 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const t = setInterval(() => document.visibilityState === 'visible' && load(), connected ? 120_000 : 30_000); return () => clearInterval(t); }, [load, connected]);
   useNotifications(request, 'courier', latestNotice, fresh => { setBanner(fresh[0].title); void load(); });
   // Live: a new assignment or a change by the shop refreshes the list without pulling down to refresh.
   useEffect(() => { if (syncVersion !== undefined) void load(); }, [syncVersion]);

@@ -9,7 +9,7 @@ type Queued = Props & { seq: number; name: AnalyticsEvent };
 type Session = { id: string; seq: number; last: number; started: boolean; source: string; campaign: string };
 
 const OFF = 'fayz_analytics_off', VID = 'fayz_an_vid', SID = 'fayz_an_session';
-const IDLE_MS = 30 * 60_000, FLUSH_MS = 20_000, HEARTBEAT_MS = 60_000, MAX_QUEUE = 200;
+const IDLE_MS = 30 * 60_000, FLUSH_MS = 20_000, NEXT_FLUSH_MS = 60_000 /* every batch writes about seven rows of D1 */, HEARTBEAT_MS = 120_000 /* «hozir ilovada» counts the last 3 minutes */, MAX_QUEUE = 200;
 let base = '', remoteOn = true, queue: Queued[] = [], busy = false, lastSent = 0, timer: ReturnType<typeof setTimeout> | undefined;
 
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -67,7 +67,7 @@ export function track(name: AnalyticsEvent, props: Props = {}) {
 /** Random id of the current visit, sent with an order so the funnel can use the server-confirmed order. */
 export const analyticsSessionId = (): string | undefined => { if (!active()) return undefined; try { return session().id; } catch { return undefined; } };
 
-function schedule() { if (!timer) timer = setTimeout(() => { timer = undefined; void flush(); }, FLUSH_MS); }
+function schedule() { if (!timer) timer = setTimeout(() => { timer = undefined; void flush(); }, lastSent ? NEXT_FLUSH_MS : FLUSH_MS); }
 
 async function flush(end = false, beacon = false) {
   // The closing beacon is sent even while a request is in flight: the server drops repeated events by sequence number.

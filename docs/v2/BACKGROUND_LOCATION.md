@@ -12,7 +12,7 @@ Flag `background_location` (requires `live_delivery`). Production: off.
   delivery action; the API base must equal the app's own configured origin.
 * Visible ongoing notification «Faol yetkazish — joylashuv yuborilmoqda» with **Toʻxtatish**.
 * Platform `LocationManager` (GPS, network fallback) — no Google Play Services dependency.
-* Posts only the latest fix (`/courier/deliveries/:id/live-fix`), ≈ 5 / 10 / 25 s by speed; nothing stored on the device.
+* Posts only the latest fix (`/courier/deliveries/:id/live-fix`), 12 s while moving / 40 s while standing (`LiveSendRule`), and not at all while the open app publishes over its socket; nothing stored on the device.
 * Stops itself on 401 (signed out), 404/409 for every delivery (ended / reassigned), GPS provider disabled, missing
   permission, the notification action, or when the app sends `liveLocationStop` (no active delivery, pause, sign-out).
 * `START_NOT_STICKY`: after a force-stop or process kill it is **not** restarted; the session token lives in memory only.

@@ -4,6 +4,7 @@
 // API, so idle connections cost nothing. After any successful change (new order, status, payment, view …) the
 // Worker calls hub.ping() and every dashboard receives the bare text "sync". Signals carry NO data: each
 // dashboard then calls GET /admin/sync with its own session, so authorization stays in the REST API.
+// Couriers hear only about their own orders (`concerned`).
 // D1 (`order_events`, `notifications`) is the durable record: a missed signal is caught by the dashboards'
 // fallback /admin/sync poll, a reconnect, or the app coming back to the foreground.
 import { DurableObject } from 'cloudflare:workers';
@@ -34,10 +35,15 @@ export class OrderHub extends DurableObject<Bindings> {
     server.serializeAttachment({ adminId: Number(who[1]), role: who[2] } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': REALTIME_PROTOCOL } });
   }
-  /** Tells every open dashboard to refresh from the API. Returns how many sockets were signalled. */
-  async ping(): Promise<number> {
+  /**
+   * Tells the open dashboards to refresh from the API: every owner and manager, and of the couriers only those named (all of
+   * them when the list is missing). Each signal makes a phone ask /admin/sync once, so 40 couriers hearing every change of the
+   * shop would be 40 requests per change. Returns how many sockets were signalled.
+   */
+  async ping(couriers?: number[]): Promise<number> {
     let sent = 0;
-    for (const ws of this.ctx.getWebSockets()) { try { ws.send('sync'); sent++; } catch { /* closing */ } }
+    const sockets = couriers ? [...this.ctx.getWebSockets('staff'), ...couriers.flatMap(id => this.ctx.getWebSockets(`admin:${id}`)).filter(ws => (ws.deserializeAttachment() as Attachment | null)?.role === 'courier')] : this.ctx.getWebSockets();
+    for (const ws of sockets) { try { ws.send('sync'); sent++; } catch { /* closing */ } }
     return sent;
   }
   /** Closes the sockets of one person (sign-out, deactivated account). */
@@ -82,10 +88,18 @@ export async function realtimeUpgrade(request: Request, env: Bindings): Promise<
   return hub(env)!.fetch(new Request(request.url, { headers }));
 }
 
+/** Couriers of the orders that changed just now, and the one an order was taken from. Their version (sync.ts) can move only with
+ *  an order event, so nobody else has anything to read. */
+async function concerned(env: Bindings): Promise<number[]> {
+  const rows = (await env.DB.prepare(`SELECT d.courier_id AS id,CASE WHEN e.event='courier_reassigned' THEN json_extract(e.detail,'$.previous') END AS previous
+    FROM (SELECT order_id,event,detail FROM order_events WHERE created_at>=datetime('now','-5 seconds') AND id>(SELECT COALESCE(MAX(id),0)-20 FROM order_events)) e JOIN deliveries d ON d.order_id=e.order_id`).all<{ id: number; previous: number | null }>()).results;
+  return [...new Set(rows.flatMap(r => [r.id, Number(r.previous) || 0]))].filter(Boolean);
+}
+
 export const hub = (env: Bindings) => env.HUB?.getByName('store');
 /** Fire-and-forget signal; a failure never affects the request that changed data. */
 export function publishSync(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void } | undefined) {
   const h = hub(env); if (!h) return;
-  const job = h.ping().catch(error => console.error(JSON.stringify({ event: 'realtime_ping_failed', error: String(error) })));
+  const job = concerned(env).then(couriers => h.ping(couriers)).catch(error => console.error(JSON.stringify({ event: 'realtime_ping_failed', error: String(error) })));
   if (ctx) ctx.waitUntil(job);
 }

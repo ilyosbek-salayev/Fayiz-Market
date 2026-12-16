@@ -118,7 +118,7 @@ export async function loyaltyAccount(db: D1Database, customerId: number) {
 }
 /** Money paid for goods in completed orders, minus returns: the base of the customer's tier. */
 export async function goodsSpent(db: D1Database, customerId: number) {
-  return (await db.prepare("SELECT COALESCE(SUM(o.total-o.delivery_fee-(SELECT COALESCE(SUM(money),0) FROM order_returns r WHERE r.order_id=o.id)),0) AS spent FROM orders o WHERE o.customer_id=? AND o.status='delivered' AND o.payment_status='paid'").bind(customerId).first<{ spent: number }>())?.spent || 0;
+  return (await db.prepare("SELECT COALESCE(SUM(o.total-o.delivery_fee-(SELECT COALESCE(SUM(money),0) FROM order_returns r WHERE r.order_id=o.id)),0) AS spent FROM orders o WHERE o.customer_id=? AND +o.status='delivered' AND +o.payment_status='paid'").bind(customerId).first<{ spent: number }>())?.spent || 0;
 }
 
 // ---------- Quote ----------

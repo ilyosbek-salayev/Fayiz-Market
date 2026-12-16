@@ -17,9 +17,19 @@ const listeners: (() => void)[] = [];
 export const onCacheClear = (fn: () => void) => { listeners.push(fn); };
 export const clearMicroCache = () => { entries.clear(); listeners.forEach(fn => fn()); };
 
+/** Parameters GET /products reads (catalog-public.ts). Anything else in the address is not part of the answer. */
+const PARAMS = new Set(['page', 'limit', 'q', 'category', 'featured', 'sort', 'minPrice', 'maxPrice', 'inStock', 'option', 'promo']);
+/** The same question has the same key in any order of parameters, and an invented parameter cannot force a new read of D1. */
+export function cacheKey(address: string): string {
+  const url = new URL(address), list: [string, string][] = [];
+  if (url.pathname === '/products') url.searchParams.forEach((value, k) => { if (PARAMS.has(k)) list.push([k, value]); });
+  // Only `option` may be repeated; of the others the route reads the first one. A stable sort keeps that order.
+  return `${url.origin}${url.pathname}?${new URLSearchParams(list.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)))}`;
+}
+
 export const microCache: MiddlewareHandler<Env> = async (c, next) => {
   if (c.req.method !== 'GET' || !CACHEABLE.test(c.req.path)) return next();
-  const key = c.req.url, hit = entries.get(key);
+  const key = cacheKey(c.req.url), hit = entries.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) {
     c.header('X-Fayz-Cache', 'hit');
     if (hit.cacheControl) c.header('Cache-Control', hit.cacheControl);

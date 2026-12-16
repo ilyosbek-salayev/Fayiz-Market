@@ -6,8 +6,8 @@ Privacy rules: [ANALYTICS_PRIVACY.md](ANALYTICS_PRIVACY.md). Production rules: [
 
 ```
 customer app (apps/customer/src/analytics.ts)
-  track(event) → in-memory queue → POST /analytics/events (≤40 events, every 20 s / 15 events / app hidden via sendBeacon)
-                                    heartbeat: empty batch every 60 s while visible
+  track(event) → in-memory queue → POST /analytics/events (≤40 events, the first after 20 s, then every 60 s / 15 events / app hidden via sendBeacon)
+                                    heartbeat: empty batch every 120 s while visible
 API (apps/api/src/analytics.ts)  one D1 batch per request:
   start=true  → INSERT analytics_sessions (new_visitor = visitor never seen) + UPSERT analytics_visitors   [rate limit: 240 starts / 10 min per hashed IP]
   events      → UPSERT analytics_daily(day, metric, key) += count   (only seq > session.last_seq → retries never double count)

@@ -4,6 +4,22 @@ export type SyncInfo = { version: number; latestNotice: number; counters: Record
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 export type DesktopRealtime = { start(token: string): void; stop(): void; onSignal(cb: (kind: 'sync' | 'open' | 'closed') => void): void };
 const FALLBACK_MS = 20_000, SAFETY_MS = 120_000, HEARTBEAT_MS = 25_000;
+/** The newest value, but never more often than every `ms`: the first change passes at once, the last one is never lost. */
+export function useCalm<T>(value: T, ms: number): T {
+  const [shown, setShown] = useState(value), at = useRef(0);
+  useEffect(() => {
+    if (value === shown) return;
+    const wait = at.current + ms - Date.now(), take = () => { at.current = Date.now(); setShown(value); };
+    if (shown === undefined || wait <= 0) { take(); return; }
+    const timer = window.setTimeout(take, wait); return () => window.clearTimeout(timer);
+  }, [value, shown, ms]);
+  return shown;
+}
+/**
+ * How long a signal waits before this window asks the server: not at all in a quiet shop, half a second more for every other signal
+ * of the last minute, ten seconds at most. Signals that come while one is waiting are answered by the same request.
+ */
+export const signalDelay = (othersInMinute: number, sinceLast: number) => Math.max(0, Math.min(10_000, othersInMinute * 500) - sinceLast);
 export const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
 
 export function useLiveSync(request: Request, apiBase: string, token: string, enabled: boolean, onVersion: () => void) {
@@ -35,6 +51,13 @@ export function useLiveSync(request: Request, apiBase: string, token: string, en
       return inflight;
     };
     syncRef.current = reconcile;
+    let signals: number[] = [], lastAsked = 0, waiting = 0;
+    const signalled = () => {
+      const now = Date.now(); signals = signals.filter(t => now - t < 60_000); const delay = signalDelay(signals.length, now - lastAsked); signals.push(now);
+      if (waiting) return;
+      const ask = () => { waiting = 0; lastAsked = Date.now(); void reconcile(); };
+      if (delay) waiting = window.setTimeout(ask, delay); else ask();
+    };
     const schedulePoll = (on: boolean) => { window.clearInterval(poll); poll = window.setInterval(() => { if (visible() || desktop) void reconcile(); }, on ? SAFETY_MS : FALLBACK_MS); };
     const state = (on: boolean) => { if (stopped) return; setConnected(on); schedulePoll(on); if (on) { retry = 0; void reconcile(); } };
     const reconnectLater = () => {
@@ -53,7 +76,7 @@ export function useLiveSync(request: Request, apiBase: string, token: string, en
         state(true);
         beat = window.setInterval(() => { try { current.send('ping'); } catch { /* closing */ } window.clearTimeout(pongWait); pongWait = window.setTimeout(() => current.close(), 10_000); }, HEARTBEAT_MS);
       };
-      current.onmessage = e => { if (stopped || ws !== current) return; if (e.data === 'pong') window.clearTimeout(pongWait); else void reconcile(); };
+      current.onmessage = e => { if (stopped || ws !== current) return; if (e.data === 'pong') window.clearTimeout(pongWait); else signalled(); };
       current.onclose = () => { if (stopped || ws !== current) return; ws = null; window.clearInterval(beat); window.clearTimeout(pongWait); state(false); reconnectLater(); };
       current.onerror = () => { /* close follows */ };
     }
@@ -61,12 +84,12 @@ export function useLiveSync(request: Request, apiBase: string, token: string, en
     const online = () => { void reconcile(); if (!desktop) { retry = 0; open(); } };
     document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); window.addEventListener('online', online);
     schedulePoll(false);
-    if (desktop) { desktop.onSignal(kind => { if (stopped) return; if (kind === 'open') state(true); else if (kind === 'closed') state(false); else void reconcile(); }); desktop.start(token); }
+    if (desktop) { desktop.onSignal(kind => { if (stopped) return; if (kind === 'open') state(true); else if (kind === 'closed') state(false); else signalled(); }); desktop.start(token); }
     else open();
     void reconcile();
     return () => {
       stopped = true; syncRef.current = async () => {};
-      window.clearTimeout(retryTimer); window.clearInterval(beat); window.clearTimeout(pongWait); window.clearInterval(poll);
+      window.clearTimeout(retryTimer); window.clearInterval(beat); window.clearTimeout(pongWait); window.clearInterval(poll); window.clearTimeout(waiting);
       document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); window.removeEventListener('online', online);
       if (desktop) desktop.stop(); else { try { ws?.close(); } catch { /* closed */ } }
     };

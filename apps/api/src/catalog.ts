@@ -10,13 +10,22 @@ export type VariantInput = { id?: number; options: Record<string, string>; price
 const parseJson = <T,>(raw: unknown, fallback: T): T => { try { const v = JSON.parse(String(raw ?? '')); return (v ?? fallback) as T; } catch { return fallback; } };
 
 /** Product row + category name + images + aggregates over its ACTIVE variants. */
-export const productSelect = `SELECT p.*, c.name AS category_name,
+const productColumns = `p.*, c.name AS category_name,
   (SELECT json_group_array(url) FROM (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position)) AS images,
   (SELECT COUNT(*) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) AS variant_count,
   (SELECT MIN(price) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) AS variant_min,
   (SELECT MAX(price) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) AS variant_max,
-  (SELECT COALESCE(SUM(stock),0) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) AS variant_stock
+  (SELECT COALESCE(SUM(stock),0) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) AS variant_stock`;
+export const productSelect = `SELECT ${productColumns}
   FROM products p JOIN categories c ON c.id=p.category_id`;
+/**
+ * One page of products: the ids are chosen first, pictures and variants are read only for the products of the page. Sorting
+ * `productSelect` itself makes SQLite compute them for every product it compares (47 680 rows for 24 cards of 500 products).
+ * Values: those of `from` and `where`, then limit and offset. `rank` = a column of `from` that gives the order.
+ */
+export const productPage = (from: string, where: string, order: string, rank = '') => `WITH pick AS MATERIALIZED (SELECT p.id AS id${rank ? `,${rank} AS n` : ''} FROM ${from}${where ? ` WHERE ${where}` : ''} ORDER BY ${rank || order} LIMIT ? OFFSET ?)
+  SELECT ${productColumns}
+  FROM pick k CROSS JOIN products p ON p.id=k.id JOIN categories c ON c.id=p.category_id ORDER BY ${rank ? 'k.n' : order}`;
 /** SQL expression for "units a customer can buy" (used in filters and reports). */
 export const availableStockSql = `(CASE WHEN EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id=p.id AND v.active=1) THEN (SELECT COALESCE(SUM(stock),0) FROM product_variants v WHERE v.product_id=p.id AND v.active=1) ELSE p.stock END)`;
 
@@ -108,7 +117,8 @@ export async function saveVariants(db: Db, productId: number, axes: ProductOptio
 
 /** «Sizga ham yoqishi mumkin»: same category first, then shared characteristics, then featured — in stock only. */
 export async function relatedProducts(db: Db, product: { id: number; categoryId: number; attributes: ProductAttribute[] }, limit = 8) {
-  const rows = (await db.prepare(`${productSelect} WHERE p.active=1 AND p.id<>? AND ${availableStockSql}>0 ORDER BY (p.category_id=?) DESC, p.featured DESC, p.id DESC LIMIT 40`).bind(product.id, product.categoryId).all()).results.map(rowProduct);
+  const order = `(p.category_id=${Number(product.categoryId)}) DESC, p.featured DESC, p.id DESC`;
+  const rows = (await db.prepare(productPage('products p', `p.active=1 AND p.id<>? AND ${availableStockSql}>0`, order)).bind(product.id, 40, 0).all()).results.map(rowProduct);
   const mine = new Set(product.attributes.map(a => `${keyPart(a.name)}=${keyPart(a.value)}`));
   const score = (p: ReturnType<typeof rowProduct>) => (p.categoryId === product.categoryId ? 100 : 0) + p.attributes.filter(a => mine.has(`${keyPart(a.name)}=${keyPart(a.value)}`)).length * 10 + (p.featured ? 1 : 0);
   return rows.map((p, i) => ({ p, s: score(p), i })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, limit).map(x => x.p);

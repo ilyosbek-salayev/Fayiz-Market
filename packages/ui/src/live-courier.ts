@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GpsFilter } from '../../shared/src/nav/gps';
 import { LIVE_PROTOCOL, backoffMs, shouldPublish, type CourierFix } from '../../shared/src/nav/live';
-import { liveLocationStart, liveLocationStop, liveLocationSupported } from './native';
+import { liveLocationSent, liveLocationStart, liveLocationStop, liveLocationSupported } from './native';
 
 /** Route progress reported by the navigation screen (per order), read by the publisher. */
 export type LiveProgress = { routeVersion: number; remainingM: number | null; etaAt: number | null; etaLowS: number | null; etaHighS: number | null; confidence: 'high' | 'medium' | 'low' | null; routeStatus: CourierFix['routeStatus']; matched: CourierFix['matched'] };
@@ -93,7 +93,7 @@ export function useLiveCourier(apiBase: string, token: string, deliveries: { id:
         // Time-based monotonic seq: the Android background service (live-fix) uses the same scheme, so both publishers order correctly.
         c.seq = Math.max(c.seq + 1, Date.now());
         const fix: CourierFix = { v: 1, t: 'fix', seq: c.seq, epoch: c.epoch, ...body } as CourierFix;
-        try { c.ws.send(JSON.stringify(fix)); c.last = fix; c.lastSentAt = now; setView(v => ({ ...v, sentAt: now })); } catch { /* socket closing: next fix goes after reconnect */ }
+        try { c.ws.send(JSON.stringify(fix)); c.last = fix; c.lastSentAt = now; liveLocationSent(); setView(v => ({ ...v, sentAt: now })); } catch { /* socket closing: next fix goes after reconnect */ }
       }
     };
     const watch = navigator.geolocation.watchPosition(pos => {

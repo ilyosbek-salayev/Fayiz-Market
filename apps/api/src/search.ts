@@ -97,28 +97,30 @@ export async function refreshIndex(db: D1Database): Promise<boolean> {
   return stale.length <= BATCH;
 }
 
-// Best place of each typed word in a product: whole word in the name, start of a name word, category / variant / characteristic,
-// description, and last any part of the name (what the previous LIKE search also found). All words must be found.
-const RANK = `WITH q AS MATERIALIZED (SELECT value->>'t' AS t,value->>'w' AS w,' '||(value->>'w') AS start,' '||(value->>'w')||' ' AS whole,value->>'p' AS p,value->>'x' AS x,length(value->>'w')>2 AS part FROM json_each(?1))
-  SELECT id,SUM(s)+1000*MAX(same) AS score FROM (
-  SELECT d.product_id AS id,q.t,d.name=?3 AS same,MAX(CASE
-    WHEN instr(d.name,q.whole)>0 THEN 100-q.p
-    WHEN q.x=0 AND instr(d.name,q.start)>0 THEN 85-q.p
-    WHEN instr(d.tags,q.whole)>0 THEN 60-q.p
-    WHEN q.x=0 AND instr(d.tags,q.start)>0 THEN 50-q.p
-    WHEN instr(d.body,q.whole)>0 THEN 25-q.p/5
-    WHEN q.part AND instr(d.body,q.start)>0 THEN 20-q.p/5
-    WHEN q.part AND instr(d.name,q.w)>0 THEN 15-q.p/5
-    ELSE 0 END+(q.p=0 AND instr(d.name,q.start)=1)*5) AS s
-  FROM search_docs d JOIN products p ON p.id=d.product_id AND p.active=1 CROSS JOIN q GROUP BY 1,2 HAVING s>0)
-  GROUP BY id HAVING COUNT(*)=?2 ORDER BY score DESC,id DESC LIMIT ${MAX_FOUND}`;
+/**
+ * Best place of each typed word in a product: whole word in the name, start of a name word, category / variant / characteristic,
+ * description, and last any part of the name (what the previous LIKE search also found). All words must be found.
+ * The spellings are written into the statement as places in the bound JSON list, so each product is read once. Joining the list
+ * as a table read every product once per spelling (5 088 rows for one word in 500 products).
+ */
+function rankSql(list: Spelling[], words: number): string {
+  const place = ({ w, p, x }: Spelling, i: number) => {
+    const word = `(?1->>'$[${i}]')`, start = `' '||${word}`, whole = `' '||${word}||' '`, part = w.length > 2, less = Math.trunc(Number(p)), fifth = Math.trunc(less / 5);
+    const places = [`WHEN instr(d.name,${whole})>0 THEN ${100 - less}`, x ? '' : `WHEN instr(d.name,${start})>0 THEN ${85 - less}`, `WHEN instr(d.tags,${whole})>0 THEN ${60 - less}`, x ? '' : `WHEN instr(d.tags,${start})>0 THEN ${50 - less}`,
+      `WHEN instr(d.body,${whole})>0 THEN ${25 - fifth}`, part ? `WHEN instr(d.body,${start})>0 THEN ${20 - fifth} WHEN instr(d.name,${word})>0 THEN ${15 - fifth}` : ''].join(' ');
+    return `(CASE ${places} ELSE 0 END${less === 0 ? `+(instr(d.name,${start})=1)*5` : ''})`;
+  };
+  const best = Array.from({ length: words }, (_, t) => { const places = list.flatMap((s, i) => (s.t === t ? [place(s, i)] : [])); return places.length > 1 ? `max(${places.join(',')})` : places[0] ?? '0'; });
+  return `WITH found AS NOT MATERIALIZED (SELECT d.product_id AS id,d.name=?2 AS same,${best.map((b, t) => `${b} AS s${t}`).join(',')} FROM search_docs d)
+    SELECT f.id,${best.map((_, t) => `f.s${t}`).join('+')}+1000*f.same AS score FROM found f CROSS JOIN products p ON p.id=f.id AND p.active=1 WHERE ${best.map((_, t) => `f.s${t}>0`).join(' AND ')} ORDER BY score DESC,f.id DESC LIMIT ${MAX_FOUND}`;
+}
 
 export type Found = { ids: number[]; /** nothing matched as typed: these are the nearest words */ approx: boolean };
 /** Ranked product ids for a typed text; null = the text has no letters or digits, or the index is still being built. */
 export async function searchProducts(db: D1Database, query: string): Promise<Found | null> {
   const words = wordsOf(query).slice(0, MAX_WORDS); if (!words.length) return null;
   if (!await refreshIndex(db)) return null;
-  const code = query.trim(), rank = (list: Spelling[]) => db.prepare(RANK).bind(JSON.stringify(list), words.length, line(words));
+  const code = query.trim(), rank = (list: Spelling[]) => db.prepare(rankSql(list, words.length)).bind(JSON.stringify(list.map(x => x.w)), line(words));
   const [exact, ranked] = await db.batch([
     // A whole SKU or barcode of something customers can see. The codes themselves are never part of an answer.
     db.prepare(`SELECT DISTINCT k.product_id AS id FROM (SELECT product_id,variant_id FROM stock_items WHERE sku=?1 UNION ALL SELECT product_id,variant_id FROM stock_barcodes WHERE code=?2) k
@@ -140,9 +142,10 @@ export async function searchProducts(db: D1Database, query: string): Promise<Fou
 export async function similarIds(db: D1Database, product: { id: number; name: string; categoryId: number }, inStock: string, limit: number): Promise<number[]> {
   await refreshIndex(db);
   const words = unique(wordsOf(product.name).filter(w => w.length > 2 && !/^\d+$/.test(w)), 10);
-  const rows = await db.prepare(`SELECT p.id,(p.category_id=?2)*100+(SELECT COUNT(*) FROM json_each(?3) j WHERE instr(d.name,' '||j.value||' ')>0)*20
-      +(SELECT COUNT(*) FROM json_each(p.attributes) a JOIN products me ON me.id=?1 JOIN json_each(me.attributes) b ON b.value->>'name'=a.value->>'name' AND b.value->>'value'=a.value->>'value')*10 AS score
-    FROM products p LEFT JOIN search_docs d ON d.product_id=p.id WHERE p.active=1 AND p.id!=?1 AND ${inStock}>0 AND score>0 ORDER BY score DESC,p.featured DESC,p.id DESC LIMIT ?4`)
-    .bind(product.id, product.categoryId, JSON.stringify(words), limit).all<{ id: number }>();
-  return rows.results.map(r => r.id);
+  const read = async (where: string) => (await db.prepare(`SELECT p.id,(p.category_id=?2)*100+(${words.map((_, i) => `COALESCE(instr(d.name,' '||(?3->>'$[${i}]')||' ')>0,0)`).join('+') || '0'})*20
+      +(SELECT COUNT(*) FROM json_each(CASE p.attributes WHEN '[]' THEN NULL ELSE p.attributes END) a JOIN products me ON me.id=?1 JOIN json_each(me.attributes) b ON b.value->>'name'=a.value->>'name' AND b.value->>'value'=a.value->>'value')*10 AS score
+    FROM products p LEFT JOIN search_docs d ON d.product_id=p.id WHERE ${where} AND p.active=1 AND p.id!=?1 AND ${inStock}>0 AND score>0 ORDER BY score DESC,p.featured DESC,p.id DESC LIMIT ?4`)
+    .bind(product.id, product.categoryId, JSON.stringify(words), limit).all<{ id: number }>()).results.map(r => r.id);
+  // The category weighs most, so a full shelf of it is the answer; the whole catalogue is read only when it is not enough.
+  const near = await read('p.category_id=?2'); return near.length >= limit ? near : read('1=1');
 }
