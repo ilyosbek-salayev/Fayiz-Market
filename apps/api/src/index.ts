@@ -30,6 +30,7 @@ import { registerAdminOrders } from './admin-orders';
 import { registerCommerce } from './commerce';
 import { registerCommerceAdmin } from './commerce-admin';
 import { registerCrm } from './crm';
+import { registerInventory } from './inventory';
 
 export { OrderHub };
 
@@ -90,5 +91,6 @@ registerLive(app);
 registerCommerce(app);
 registerCommerceAdmin(app);
 registerCrm(app);
+registerInventory(app);
 
 export default app;

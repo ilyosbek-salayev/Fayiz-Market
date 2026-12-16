@@ -34,7 +34,7 @@ export async function customerOrderView(db: D1Database, row: OrderRow) {
     items(db, row.id), getDelivery(db, row.id),
     db.prepare('SELECT product_id AS productId,rating FROM product_reviews WHERE order_id=?').bind(row.id).all<{ productId: number; rating: number }>().then(r => r.results),
     // One read for the courier rating and the Phase 08 price snapshot (null for orders without one).
-    db.prepare('SELECT (SELECT rating FROM courier_ratings WHERE order_id=?) AS rating,(SELECT detail FROM order_pricing WHERE order_id=?) AS pricing').bind(row.id, row.id).first<{ rating: number | null; pricing: string | null }>(),
+    db.prepare('SELECT (SELECT rating FROM courier_ratings WHERE order_id=?) AS rating,(SELECT detail FROM order_pricing WHERE order_id=?) AS pricing,(SELECT expires_at FROM stock_reservations WHERE order_id=? AND state=\'active\') AS reserved').bind(row.id, row.id, row.id).first<{ rating: number | null; pricing: string | null; reserved: string | null }>(),
   ]);
   const showCourier = delivery && ['accepted', 'picked_up', 'on_the_way', 'arrived', 'handed_over'].includes(delivery.status);
   const confirmed = row.status === 'delivered';
@@ -55,6 +55,8 @@ export async function customerOrderView(db: D1Database, row: OrderRow) {
     fulfillment: row.fulfillment ?? 'delivery', deliveryFee: row.delivery_fee ?? 0, deliveryFeePending: Boolean(row.delivery_fee_pending), discountTotal: Number(row.discount_total ?? 0),
     // V2.0 Phase 08 (additive): what was applied at checkout. Delivery fee and total above stay authoritative.
     ...(rating?.pricing ? { pricing: JSON.parse(rating.pricing) } : {}),
+    // V2.0 Phase 10 (additive): until when an unpaid order keeps its goods; absent without the owner's reservation policy.
+    ...(rating?.reserved && row.status === 'new' && ['pending', 'failed'].includes(row.payment_status ?? 'pending') ? { reservedUntil: rating.reserved.replace(' ', 'T') + 'Z' } : {}),
     payment: customerPaymentView({ ...row, payment_method: method, payment_status: row.payment_status ?? 'pending' }, { bank_transfer_details: bank?.value || '' }),
   };
 }

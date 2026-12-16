@@ -40,7 +40,7 @@ const code = r => r.data?.error?.code;
 let exitCode = 0;
 try {
   const health = await get('/health');
-  check(up && health.data?.schema?.applied === '0013_crm.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0013', health.data);
+  check(up && health.data?.schema?.applied >= '0013_crm.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0013 or newer', health.data);
   const pw = 'Phase09Check-2026-local', mail = r => `p09-${r}@example.invalid`;
   await post('/admin/bootstrap', { email: mail('owner'), password: pw });
   const login = async r => 'Bearer ' + (await post('/admin/login', { email: mail(r), password: pw })).data?.token;

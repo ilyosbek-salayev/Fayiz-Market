@@ -12,6 +12,7 @@ import { SESSION_ID, linkOrder } from './analytics';
 import { checkOrderLimits } from './abuse';
 import { ctxOf } from './http';
 import { priceLines } from './cart-lines';
+import { expireReservations, reserveApplies, reservePolicy, reserveStatement } from './inventory';
 import { buildQuote, commerceState, guardCode, isPricingRace, pricingInput, snapshotStatements, type Quote } from './commerce';
 
 export function registerOrders(app: Hono<Env>) {
@@ -59,6 +60,10 @@ export function registerOrders(app: Hono<Env>) {
     if (location && Number.isFinite(areaKm) && areaKm > 0 && store.lat != null && store.lng != null && distanceKm({ lat: store.lat, lng: store.lng }, location) > areaKm)
       fail(409, 'OUT_OF_DELIVERY_AREA', `Bu manzil yetkazib berish hududidan tashqarida (doʻkondan ${areaKm} km radius). Doʻkondan olib ketishni tanlang yoki doʻkon bilan bogʻlaning.`);
     const customer = c.get('customer');
+    // V2.0 Phase 10: only with the owner's reservation policy (null otherwise, and then nothing here changes). Goods held by
+    // orders whose time is over are given back first, so this customer can buy them.
+    const reserve = await reservePolicy(c.env, s), holds = reserve && reserveApplies(reserve, paymentMethod) ? reserve : null;
+    if (reserve) await expireReservations(c.env, ctxOf(c));
     const priced = await priceLines(c.env.DB, input.items);
     // The total is always computed here from current prices — a client-sent amount is never used.
     const itemsTotal = priced.reduce((sum, l) => sum + l.price * l.quantity, 0);
@@ -91,6 +96,7 @@ export function registerOrders(app: Hono<Env>) {
         // Gifts are ordinary stock-checked lines whose price the snapshot discounts in full.
         ...(quote?.view.lines.filter(l => l.gift) || []).map(l => c.env.DB.prepare('INSERT INTO order_items(order_id,product_id,name,price,quantity,variant_id,variant_label) VALUES((SELECT id FROM orders WHERE order_number=?),?,?,?,?,?,?)').bind(orderNumber, l.productId, l.name, l.price, l.quantity, l.variantId, l.variant)),
         ...(quote && quote.policyVersion ? await snapshotStatements(c.env.DB, orderNumber, quote, customer?.id ?? null, input.phone) : []),
+        ...(holds ? [reserveStatement(c.env.DB, orderNumber, holds)] : []),
       ]);
     } catch (error) {
       // Two simultaneous retries of the same checkout: the second one loses the UNIQUE(access_hash) race → same order.

@@ -7,6 +7,7 @@ import { audit, fail, idFrom, parse, type Env } from './lib';
 import { availableStockSql, productSelect, rowProduct, saveVariants, withVariants } from './catalog';
 import { isOwnImageUrl } from './lib';
 import { limitFrom, pageFrom, ownerOnly } from './http';
+import { adjustGate } from './inventory';
 
 /** Active products with 1…LOW_STOCK units a customer can buy are «kam qolgan» (low-stock warning in Admin). */
 export const LOW_STOCK = 5;
@@ -109,7 +110,7 @@ export function registerAdminCatalog(app: Hono<Env>) {
   app.put('/admin/categories/:id', async c => { const input = await parse(c, categorySchema); const row = await c.env.DB.prepare('UPDATE categories SET name=?,slug=? WHERE id=?').bind(input.name, input.slug, idFrom(c.req.param('id'))).run(); if (!row.meta.changes) fail(404, 'NOT_FOUND', 'Kategoriya topilmadi'); return c.json({ ok: true }); });
   app.delete('/admin/categories/:id', async c => { ownerOnly(c); const row = await c.env.DB.prepare('DELETE FROM categories WHERE id=?').bind(idFrom(c.req.param('id'))).run(); if (!row.meta.changes) fail(404, 'NOT_FOUND', 'Kategoriya topilmadi'); return c.json({ ok: true }); });
   app.post('/admin/products/:id/adjust-stock', async c => {
-    const id = idFrom(c.req.param('id'));
+    const id = idFrom(c.req.param('id')); await adjustGate(c);
     const input = await parse(c, z.object({ delta: z.number().int().refine(n => n !== 0), reason: z.string().trim().min(3).max(250), variantId: z.number().int().positive().optional() }));
     const product = await c.env.DB.prepare('SELECT id,(SELECT COUNT(*) FROM product_variants WHERE product_id=products.id) AS variants FROM products WHERE id=?').bind(id).first<{ id: number; variants: number }>();
     if (!product) fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');

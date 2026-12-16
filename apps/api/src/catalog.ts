@@ -76,7 +76,9 @@ export function checkVariants(axes: ProductOption[], variants: VariantInput[]) {
 export async function saveVariants(db: Db, productId: number, axes: ProductOption[], variants: VariantInput[]) {
   checkVariants(axes, variants);
   const existing = (await db.prepare('SELECT * FROM product_variants WHERE product_id=?').bind(productId).all<VariantRow>()).results;
-  const used = new Set((await db.prepare('SELECT DISTINCT variant_id AS id FROM order_items WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id=?)').bind(productId).all<{ id: number }>()).results.map(r => r.id));
+  // A variant with any history (orders, stock adjustments, warehouse documents) is switched off, never deleted.
+  const used = new Set((await db.prepare(`SELECT id FROM product_variants v WHERE product_id=? AND (EXISTS(SELECT 1 FROM order_items WHERE variant_id=v.id) OR EXISTS(SELECT 1 FROM inventory_adjustments WHERE product_id=v.product_id AND variant_id=v.id)
+    OR EXISTS(SELECT 1 FROM stock_movements WHERE product_id=v.product_id AND variant_id=v.id AND kind!='OPENING') OR EXISTS(SELECT 1 FROM stock_receipt_items WHERE product_id=v.product_id AND variant_id=v.id) OR EXISTS(SELECT 1 FROM stock_count_items WHERE product_id=v.product_id AND variant_id=v.id))`).bind(productId).all<{ id: number }>()).results.map(r => r.id));
   const statements: D1PreparedStatement[] = []; const kept = new Set<number>();
   // Old rows whose combination changes could collide with a new key mid-batch: give them a temporary key first.
   for (const row of existing) statements.push(db.prepare("UPDATE product_variants SET option_key='~'||id WHERE id=?").bind(row.id));

@@ -25,7 +25,7 @@ const call = async (p, method = 'GET', body, auth) => { const r = await fetch(AP
 const sql = command => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'fayz-market', '--local', '--persist-to', db, '--json', '--command', command], { cwd: path.join(ROOT, 'apps/api'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))[0].results;
 let code = 1;
 try {
-  migrate(); let h = await start(ROOT); check(h.schema.required === '0013_crm.sql' && h.schema.ok, 'new Worker on 0013', h.schema);
+  migrate(); let h = await start(ROOT); check(h.schema.required >= '0013_crm.sql' && h.schema.ok, 'new Worker on 0013 or newer', h.schema);
   const who = { email: 'p09rb@example.invalid', password: 'Phase09Rollback-2026' }; await call('/admin/bootstrap', 'POST', who); const owner = 'Bearer ' + (await call('/admin/login', 'POST', who)).data.token;
   await call('/admin/payment-settings', 'PUT', { cash: true, cardTerminal: false, bankTransfer: false, bankTransferDetails: '', pickup: false, deliveryFeeMode: 'free' }, owner); await call('/admin/features/crm', 'PUT', { enabled: true }, owner);
   const cat = (await call('/admin/categories', 'POST', { name: 'Sinov', slug: 'sinov' }, owner)).data.id, pid = (await call('/admin/products', 'POST', { name: 'Mahsulot', slug: 'mahsulot', description: '', categoryId: cat, price: 100000, stock: 50, active: true, featured: false, images: [] }, owner)).data.id;
@@ -39,7 +39,7 @@ try {
   check((await call('/admin/crm/marketing/candidates', 'POST', { campaign: 'sinov-1', channel: 'sms', customerIds: [one.id, two.id] }, owner)).data.queued === 2, 'CRM data of two customers: consent, note, case, waiting campaign');
   await stop();
 
-  h = await start(old); check(h.schema.applied === '0013_crm.sql' && h.schema.ok && h.schema.required < '0013', `previous Worker (${OLD}) is healthy on the new schema`, h.schema);
+  h = await start(old); check(h.schema.applied >= '0013_crm.sql' && h.schema.ok && h.schema.required < '0013', `previous Worker (${OLD}) is healthy on the new schema`, h.schema);
   check((await call('/admin/crm/customers', 'GET', undefined, owner)).status === 404 && (await call('/customer/marketing', 'GET', undefined, one.auth)).status === 404, 'previous Worker: there is no CRM');
   const login = await call('/auth/login', 'POST', { phone: one.phone, password: 'Mijoz-parol-2026' }), order = await buy(one); check(login.status === 200 && order.status === 201 && order.data.order.total === 100000, 'previous Worker: sign-in and checkout work', order.data);
   check((await call('/customer/orders', 'GET', undefined, one.auth)).data.orders.length === 2 && (await call('/auth/me', 'PATCH', { name: 'Birinchi Yangi' }, one.auth)).data.customer.name === 'Birinchi Yangi', 'previous Worker: order history and profile work');
