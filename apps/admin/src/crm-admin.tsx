@@ -219,7 +219,7 @@ function SettingsView({ request }: { request: Request }) {
 export function CrmView({ request, role, caps, promotions, onOpenOrder, onOffer, onGuests }: { request: Request; role: string; caps: Cap[]; promotions: boolean; onOpenOrder: (id: number) => void; onOffer: (people: Person[], name: string) => void; onGuests: (phone: string) => void }) {
   const tabs = [...(caps.includes('view') ? [['list', 'Mijozlar']] : []), ...(caps.includes('cases') ? [['cases', 'Murojaatlar']] : []), ...(role === 'owner' ? [['settings', 'Sozlamalar']] : [])];
   const [tab, setTab] = useState(tabs[0]?.[0]), [open, setOpen] = useState<number | null>(null);
-  return <><div className="seg-chips crm-segments" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+  return <><div className="seg-chips crm-segments" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}>{l}</button>)}</div>
     {tab === 'list' ? <Customers request={request} caps={caps} promotions={promotions} onOpen={setOpen} onOffer={onOffer} /> : tab === 'cases' ? <Cases request={request} /> : tab === 'settings' ? <SettingsView request={request} /> : null}
     {open && <CustomerCard request={request} id={open} promotions={promotions} onClose={() => setOpen(null)} onOrder={onOpenOrder} onOffer={(people, name) => { setOpen(null); onOffer(people, name); }} onGuests={phone => { setOpen(null); onGuests(phone); }} />}</>;
 }

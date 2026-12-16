@@ -248,7 +248,7 @@ function Settings({ request }: { request: Request }) {
 
 export function InventoryView({ request, role, caps, onOpenOrder }: { request: Request; role: string; caps: StockCap[]; onOpenOrder: (id: number) => void }) {
   const tabs = [['stock', 'Qoldiq'], ...(caps.includes('receipts') ? [['receipts', 'Kirim']] : []), ...(caps.includes('adjust') ? [['counts', 'Inventarizatsiya']] : []), ['journal', 'Harakatlar'], ['checks', 'Tekshiruv'], ...(role === 'owner' ? [['settings', 'Sozlamalar']] : [])], [tab, setTab] = useState('stock');
-  return <><div className="seg-chips crm-segments" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+  return <><div className="seg-chips crm-segments" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}>{l}</button>)}</div>
     {tab === 'stock' ? <Stock request={request} caps={caps} onOrder={onOpenOrder} /> : tab === 'receipts' ? <Receipts request={request} caps={caps} /> : tab === 'counts' ? <Counts request={request} caps={caps} /> : tab === 'journal' ? <Journal request={request} onOrder={onOpenOrder} /> : tab === 'checks' ? <Checks request={request} caps={caps} onOrder={onOpenOrder} /> : <Settings request={request} />}</>;
 }
 
