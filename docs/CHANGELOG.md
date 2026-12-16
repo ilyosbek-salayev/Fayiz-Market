@@ -3,6 +3,17 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 08: Fayz Commerce Engine (local commits only; NOT pushed, flags off)
+
+- Server pricing engine in whole soʻm: promotions (percent, fixed, X+Y, gift, bundle, free delivery), promo codes with
+  limits and audiences, points ledger, immutable price snapshot, partial returns, sales figures foundation.
+- API (additive): `POST /pricing/quote`, optional `pricing` in `POST /orders` (409 `QUOTE_CHANGED` instead of an unseen sum),
+  `/promotions`, `/customer/loyalty`, `/admin/promotions*`, `/admin/commerce/*`, `/admin/loyalty/*`, `/admin/orders/:id/returns`.
+  Apps without `pricing` are charged as before.
+- Migration **0012** (additive, not applied in production). Received money in the summary now subtracts partial returns.
+- Apps: customer cart/checkout breakdown, promo code, points, promoted goods; admin «Aksiyalar». Hidden while the flags are off.
+- The checkout button shows the sum on screens narrower than 390 px too.
+
 ## 2026-12-15 — V2.0 Phase 07: Fayz Live Delivery Engine V1 (local commits + isolated staging; NOT pushed)
 
 - Realtime tracking in the existing `OrderHub` class (instance `live:<orderId>`, no new DO migration): courier WebSocket

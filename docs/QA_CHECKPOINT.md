@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-16 — V2.0 Phase 08 Commerce Engine (local `33aa276`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 245/245 | vitest |
+| TEST A–G, limits, races, returns, flags off/on | 92/92 ×3 fresh Workers | scripts/v1/phase08-verify.mjs |
+| Rollback: previous Worker on schema 0012 | 10/10 | scripts/v1/phase08-rollback.mjs |
+| Other API suites (12) + integration | 650/650 + 38/38 | scripts/v1/*, integration.mjs |
+| `phase08-ui` + 15 earlier UI suites | 48/48 + 583/583 (four repeated, see TEST_BASELINE) | visible Chrome, temporary profiles |
+| NOT verified | — | staging D1, phones, Android APK, production |
+
 ## 2026-12-15 — V2.0 Phase 07 acceptance (local `50ab3d6` + staging `d7be954a`; not pushed)
 
 | Check | Result | How |

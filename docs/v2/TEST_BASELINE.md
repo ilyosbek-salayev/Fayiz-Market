@@ -61,6 +61,20 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 08 (2026-12-16, local commit `33aa276`, isolated Workers; logs `artifacts/reports/phase08/final/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 245/245 (pricing 18, activation guards 5) |
+| `phase08-verify` (three fresh Workers) · `phase08-rollback` | 92/92 ×3 · 10/10 |
+| `phase07-verify` · 11 other API suites · integration | 71/71 · 579/579 · 38/38 |
+| `phase08-ui` (customer 320/360/390/412/768/1280, admin 360/412/768/1280, uz/ru, light/dark) | 48/48 |
+| 15 earlier UI suites | 583/583 — 11 on the first run, 4 after a rerun without code or test changes |
+
+First-run failures: `expansion` (no CHROME_PATH / own Worker) and `real-device-fixes` (location not set to «denied») were set-up
+errors; `v1-storefront` 77/78 missed the external OpenFreeMap map once; `phase05` 24/28 because the offline download did not start
+once, then 42/42 three times — cause unknown (QA-001). NOT TESTED: staging, phones, APK, production.
+
 ## Phase 07 acceptance (2026-12-15, local commits, isolated Workers and staging)
 
 | Suite | `64c2944` | `50ab3d6` (final) |

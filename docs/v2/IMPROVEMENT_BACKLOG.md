@@ -80,4 +80,9 @@ Complexity S/M/L. Status: OPEN, IN PROGRESS, DONE (with commit), WONTFIX (with r
 | LIVE-004 | ETA | Per-road-class calibration (worker reports dominant class) | nav | P3 | S | 08 | buckets per class | OPEN |
 | LIVE-005 | QA | Close codes 4408/4409/4410 observed on a real client on staging; real-network latency | qa | P2 | S | 07 | evidence recorded | PARTIAL — codes arrive by the CLOSE message; TCP close event and mobile network open |
 | LIVE-006 | QA | Run all headless UI suites (incl. corrected `phase07-ui`) on the final Phase 07 commit | qa | P1 | S | 07 | all PASS before any push | DONE 2026-12-16 — 583/583 on `97c1af2` in visible windows |
+| QA-001 | QA | `phase05-ui`: the offline package download did not start in 1 of 4 runs (0 archive requests after the tap); find whether the app or the test is at fault | maps | P2 | S | 15 | cause known; 10 runs without a failure | OPEN |
+| COM-001 | Commerce | Activate promotions and points: owner policy, staging run, apps, `ready: true` ([checklist](PHASE_08_ACTIVATION_CHECKLIST.md)) | all | P1 | M | 08→ | flags on in production with an approved policy | OPEN (owner) |
+| COM-002 | Commerce | Partial return of orders paid by Payme/Click (provider cabinet decides the amount) | api | P2 | M | 13 | partial provider refund reaches the ledger once | OPEN |
+| COM-003 | Commerce | Returned goods back to stock as an explicit staff choice | api+admin | P2 | S | 10 | return offers «omborga qaytarish» with audit | OPEN (inventory policy) |
+| COM-004 | Performance | Promo use count sums all uses of one promotion per order; add a counter if one code passes ~10 000 uses | api | P3 | S | 14 | rows read per order stay < 1 000 | OPEN |
 | LIVE-007 | QA | `check(true, …)` lines in older UI suites (about, customer-pwa, real-device-fixes, phase04 fast skip) report PASS without a measurement | qa | P3 | S | 08 | each line measures something or is reported as skipped | OPEN |
