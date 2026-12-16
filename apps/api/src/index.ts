@@ -29,6 +29,7 @@ import { registerAdminCatalog } from './admin-catalog';
 import { registerAdminOrders } from './admin-orders';
 import { registerCommerce } from './commerce';
 import { registerCommerceAdmin } from './commerce-admin';
+import { registerCrm } from './crm';
 
 export { OrderHub };
 
@@ -88,5 +89,6 @@ registerNavigation(app);
 registerLive(app);
 registerCommerce(app);
 registerCommerceAdmin(app);
+registerCrm(app);
 
 export default app;

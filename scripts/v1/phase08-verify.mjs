@@ -28,7 +28,7 @@ const iso = ms => new Date(Date.now() + ms).toISOString();
 let exitCode = 0;
 try {
   const health = await call('/health');
-  check(up && health.data?.schema?.applied === '0012_commerce_engine.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0012', health.data);
+  check(up && health.data?.schema?.applied >= '0012_commerce_engine.sql' && health.data.schema.ok, 'isolated Worker of this run on schema 0012 or newer', health.data);
   const pw = 'Phase08Check-2026-local', mail = r => `p08-${r}@example.invalid`;
   await post('/admin/bootstrap', { email: mail('owner'), password: pw });
   const login = async r => 'Bearer ' + (await post('/admin/login', { email: mail(r), password: pw })).data?.token;

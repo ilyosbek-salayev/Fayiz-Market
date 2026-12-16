@@ -25,7 +25,7 @@ const stop = async () => { try { process.kill(-worker.pid); } catch { /* gone */
 const call = async (p, method = 'GET', body, auth) => { const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => null) }; };
 let code = 1;
 try {
-  migrate(); let h = await start(ROOT); check(h.schema.required === '0012_commerce_engine.sql' && h.schema.ok, 'new Worker on 0012');
+  migrate(); let h = await start(ROOT); check(h.schema.required >= '0012_commerce_engine.sql' && h.schema.ok, 'new Worker on 0012 or newer');
   const who = { email: 'p08rb@example.invalid', password: 'Phase08Rollback-2026' }; await call('/admin/bootstrap', 'POST', who); const owner = 'Bearer ' + (await call('/admin/login', 'POST', who)).data.token;
   await call('/admin/payment-settings', 'PUT', { cash: true, cardTerminal: false, bankTransfer: false, bankTransferDetails: '', pickup: false, deliveryFeeMode: 'free' }, owner);
   for (const f of ['promotions', 'loyalty']) await call('/admin/features/' + f, 'PUT', { enabled: true }, owner);
@@ -39,7 +39,7 @@ try {
   const a = await buy(), b = await buy(); check(a.total === 85000 && b.total === 85000, 'two orders with a promotion and points (85 000 each)');
   await stop();
 
-  h = await start(old); check(h.schema.required === '0011_analytics.sql' && h.schema.applied === '0012_commerce_engine.sql' && h.schema.ok, `previous Worker (${OLD}) is healthy on the new schema`, h.schema);
+  h = await start(old); check(h.schema.required === '0011_analytics.sql' && h.schema.applied >= '0012_commerce_engine.sql' && h.schema.ok, `previous Worker (${OLD}) is healthy on the new schema`, h.schema);
   const plain = await call('/orders', 'POST', base, me); check(plain.status === 201 && plain.data.order.total === 100000, 'previous Worker: ordinary checkout works at the full price', plain.data);
   check((await call('/orders/' + a.id, 'GET', undefined, me)).data.order.total === 85000, 'previous Worker: a discounted order keeps its total');
   const status = (id, s) => call(`/admin/orders/${id}/status`, 'PATCH', { status: s }, owner); check((await status(a.id, 'cancelled')).status === 200, 'previous Worker: cancels a discounted order');

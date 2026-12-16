@@ -8,6 +8,7 @@ import { audit, fail, idFrom, orderEvent, ownerOnly, parse, settingsMap, staffOn
 import { mulDiv, shareOf, type PromoRules, type Promotion } from '@fayz/shared/src/pricing';
 import { priceLines } from './cart-lines';
 import { requireFeature, isFeatureEnabled } from './features';
+import { crmGate, customerSearch, maskPhone } from './crm';
 import { buildQuote, commerceState, isoUtc, latestPolicy, loyaltyAccount, loyaltyView, normalizeCode, policySchema, policyUsable, promotionState, sqlNow, type Commerce, type PromotionRow } from './commerce';
 
 const id = z.number().int().positive(), soum = z.number().int().min(0).max(1_000_000_000);
@@ -115,12 +116,14 @@ export function registerCommerceAdmin(app: App) {
     const history = (await db.prepare('SELECT h.version,h.action,h.snapshot,h.created_at AS createdAt,COALESCE(NULLIF(a.name,\'\'),a.email) AS admin FROM promotion_history h LEFT JOIN admins a ON a.id=h.admin_id WHERE h.promotion_id=? ORDER BY h.version DESC LIMIT 50').bind(row.id).all<{ snapshot: string; createdAt: string }>()).results;
     const orders = (await db.prepare("SELECT o.id,o.order_number AS orderNumber,o.status,o.total,r.amount,r.created_at AS createdAt FROM promotion_redemptions r JOIN orders o ON o.id=r.order_id WHERE r.promotion_id=? AND r.kind='use' ORDER BY r.id DESC LIMIT 20").bind(row.id).all<{ createdAt: string }>()).results;
     const customers = row.audience === 'customers' ? (JSON.parse(row.rules) as PromoRules).customers || [] : [];
-    const people = customers.length ? (await db.prepare(`SELECT id,name,phone FROM customers WHERE id IN (${customers.slice(0, 90).map(() => '?').join(',')})`).bind(...customers.slice(0, 90)).all()).results : [];
+    const caps = customers.length ? await crmGate(c) : null; // Phase 09: names and numbers follow the CRM rights
+    const people = customers.length && (!caps || caps.has('view')) ? (await db.prepare(`SELECT id,name,phone FROM customers WHERE id IN (${customers.slice(0, 90).map(() => '?').join(',')})`).bind(...customers.slice(0, 90)).all<{ id: number; name: string; phone: string | null }>()).results.map(p => (caps && !caps.has('contact') ? { ...p, phone: maskPhone(p.phone) } : p)) : [];
     return c.json({ promotion: rowView(row), history: history.map(h => ({ ...h, snapshot: JSON.parse(h.snapshot), createdAt: isoUtc(h.createdAt) })), orders: orders.map(o => ({ ...o, createdAt: isoUtc(o.createdAt) })), customers: people });
   });
   app.post('/admin/promotions', promotionsOn, async c => {
     staffOnly(c);
     const p = await checkPromotion(c.env.DB, await parse(c, promotionSchema)), me = c.get('admin').id, db = c.env.DB;
+    if (p.audience === 'customers') await crmGate(c, 'offers');
     if (p.code && await db.prepare('SELECT 1 FROM promotions WHERE code=?').bind(p.code).first()) fail(409, 'CODE_TAKEN', 'Bu kod avval yaratilgan — boshqa kod tanlang');
     // Always created switched off: going live is a separate, confirmed action.
     const [created] = await db.batch([
@@ -137,6 +140,7 @@ export function registerCommerceAdmin(app: App) {
     const { version, ...input } = body, row = await getRow(db, idFrom(c.req.param('id')));
     if (row.cancelled_at) fail(409, 'PROMOTION_CANCELLED', 'Bekor qilingan aksiya oʻzgarmaydi — yangisini yarating');
     const p = await checkPromotion(db, input as PromotionInput);
+    if (p.audience === 'customers' || row.audience === 'customers') await crmGate(c, 'offers');
     const used = await db.prepare('SELECT 1 FROM promotion_redemptions WHERE promotion_id=? LIMIT 1').bind(row.id).first();
     if (used && p.code !== row.code) fail(409, 'CODE_USED', 'Ishlatilgan kodni almashtirib boʻlmaydi — yangi promokod yarating');
     if (p.code && await db.prepare('SELECT 1 FROM promotions WHERE code=? AND id!=?').bind(p.code, row.id).first()) fail(409, 'CODE_TAKEN', 'Bu kod avval yaratilgan — boshqa kod tanlang');
@@ -153,6 +157,7 @@ export function registerCommerceAdmin(app: App) {
     const db = c.env.DB, me = c.get('admin').id, { action, version } = await parse(c, z.object({ action: z.enum(['enable', 'disable', 'cancel']), version: z.number().int() }).strict());
     const row = await getRow(db, idFrom(c.req.param('id')));
     if (row.cancelled_at) fail(409, 'PROMOTION_CANCELLED', 'Aksiya bekor qilingan');
+    if (row.audience === 'customers') await crmGate(c, 'offers');
     if (action === 'enable') { await stateOrFail(c.env); if (promotionState({ ...row, enabled: 1 }) === 'ended') fail(409, 'PROMOTION_ENDED', 'Aksiya muddati tugagan — avval tugash vaqtini oʻzgartiring'); }
     const set = action === 'cancel' ? 'enabled=0,cancelled_at=CURRENT_TIMESTAMP' : `enabled=${action === 'enable' ? 1 : 0}`;
     const [done] = await db.batch([
@@ -174,19 +179,18 @@ export function registerCommerceAdmin(app: App) {
   });
 
   // ---------- Customers: assignment and points ----------
-  /** Small lookup for «shaxsiy aksiya» and points (full customer management is Phase 09). */
+  /** Small lookup for «shaxsiy aksiya» and points. While the CRM is on it follows the CRM rights (crm.ts). */
   app.get('/admin/commerce/customers', anyOn, async c => {
     staffOnly(c);
-    const q = (c.req.query('q') || '').trim().slice(0, 60), digits = q.replace(/\D/g, ''); if (q.length < 2) return c.json({ customers: [] });
-    const like = `%${q.replace(/[\\%_]/g, ch => '\\' + ch)}%`;
-    const rows = await c.env.DB.prepare(`SELECT id,name,phone,(SELECT COALESCE(SUM(points),0) FROM loyalty_ledger l WHERE l.customer_id=customers.id) AS balance FROM customers WHERE (name!='' OR phone IS NOT NULL) AND (name LIKE ? ESCAPE '\\'${digits.length >= 3 ? " OR replace(phone,'+','') LIKE ?" : ''}) ORDER BY id DESC LIMIT 20`).bind(like, ...(digits.length >= 3 ? [`%${digits}%`] : [])).all();
-    return c.json({ customers: rows.results });
+    const caps = await crmGate(c, 'view'), contact = !caps || caps.has('contact'), q = customerSearch(c.req.query('q'), contact); if (!q) return c.json({ customers: [] });
+    const rows = (await c.env.DB.prepare(`SELECT c.id,c.name,c.phone,(SELECT COALESCE(SUM(points),0) FROM loyalty_ledger l WHERE l.customer_id=c.id) AS balance FROM customers c WHERE (c.name!='' OR c.phone IS NOT NULL) AND ${q.sql} ORDER BY c.id DESC LIMIT 20`).bind(...q.values).all<{ phone: string | null }>()).results;
+    return c.json({ customers: contact ? rows : rows.map(r => ({ ...r, phone: maskPhone(r.phone) })) });
   });
   app.get('/admin/loyalty/customers/:id', loyaltyOn, async c => {
     staffOnly(c);
-    const customer = await c.env.DB.prepare('SELECT id,name,phone FROM customers WHERE id=?').bind(idFrom(c.req.param('id'))).first<{ id: number }>();
+    const caps = await crmGate(c, 'view'), customer = await c.env.DB.prepare('SELECT id,name,phone FROM customers WHERE id=?').bind(idFrom(c.req.param('id'))).first<{ id: number; phone: string | null }>();
     if (!customer) fail(404, 'NOT_FOUND', 'Mijoz topilmadi');
-    return c.json({ customer, loyalty: await loyaltyView(c.env.DB, (await stateOrFail(c.env)).policy.config, customer!.id) });
+    return c.json({ customer: caps && !caps.has('contact') ? { ...customer, phone: maskPhone(customer!.phone) } : customer, loyalty: await loyaltyView(c.env.DB, (await stateOrFail(c.env)).policy.config, customer!.id) });
   });
   /** Manual correction: owner only, always with a reason; the request id makes a repeated press harmless. */
   app.post('/admin/loyalty/customers/:id/adjust', loyaltyOn, async c => {
