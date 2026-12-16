@@ -61,6 +61,20 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 09 (2026-12-16, local commit `eb7c91e`, isolated Workers; logs `artifacts/reports/phase09/final/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 256/256 (segments 6, CRM guards 5) |
+| `phase09-verify` · `phase09-rollback` (`99c6961`, live `38e61ce`) | 93/93 · 11/11 + 11/11 |
+| `phase08-verify` · `phase08-rollback` · `phase07-verify` · 11 other API suites · integration | 92/92 · 10/10 · 71/71 · 579/579 · 38/38 |
+| `phase09-ui` (customer 320–1280, admin 320–1440, uz/ru, light/dark) | 53/53 |
+| 16 earlier UI suites | 631/631, three after a rerun |
+
+First-run failures: `expansion`, `real-device-fixes` = set-up (CHROME_PATH + own Worker on 8788; `QA_DENY_GEO`); `phase06` = QA-001, cause found and the
+script fixed (checked with a «3g» and a «4g» estimate, twice each, also `phase05`). `phase09-verify` stopped once with a dropped connection (QA-002, open).
+Changed older scripts: `phase08-verify`/`-rollback` accept schema 0012 or newer. NOT TESTED: staging, Android, phones, real FCM/SMS.
+
 ## Phase 08 (2026-12-16, local commit `33aa276`, isolated Workers; logs `artifacts/reports/phase08/final/`)
 
 | Suite | Result |

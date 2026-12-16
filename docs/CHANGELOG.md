@@ -3,6 +3,15 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 09: Fayz CRM Engine (local commits only; NOT pushed, flag off)
+
+- Customer list and card from existing data (orders, points, promotions, reviews); owner-defined segments; staff notes; cases
+  linked to a customer or an order; personal offers through the Phase 08 engine.
+- Rights per manager, given by the owner (none by default); contacts masked without the right; couriers have no access.
+- Marketing consent per channel with evidence and withdrawal; campaign candidates are re-checked before release. No sender exists.
+- API (additive): `/admin/crm/*`, `/customer/marketing`. Migration **0013** (additive, not applied in production).
+- Account deletion also erases staff texts about the person and withdraws consents (database trigger).
+
 ## 2026-12-16 — V2.0 Phase 08: Fayz Commerce Engine (local commits + isolated staging; NOT pushed, flags off)
 
 - Server pricing engine in whole soʻm: promotions (percent, fixed, X+Y, gift, bundle, free delivery), promo codes with

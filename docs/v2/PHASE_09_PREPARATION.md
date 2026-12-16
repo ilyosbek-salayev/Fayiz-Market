@@ -1,6 +1,6 @@
 # Phase 09 preparation — CRM & customer management
 
-Not started. Starts only after the owner accepts [PHASE_08_REPORT.md](PHASE_08_REPORT.md).
+Done locally on 2026-12-16: [PHASE_09_REPORT.md](PHASE_09_REPORT.md). The text below is the starting point of that phase.
 
 | Ready to reuse | Where |
 |---|---|

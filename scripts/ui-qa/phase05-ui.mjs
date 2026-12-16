@@ -38,6 +38,9 @@ for (let i = 0; i < 600; i++) { try { if ((await fetch(API + '/health')).ok) bre
 for (const f of [...region.offline.files.map(x => x.path), 'manifest.json', 'styles/light.json', 'styles/dark.json', 'LICENSE.txt']) execFileSync('npx', ['wrangler', 'r2', 'object', 'put', `fayz-market-images/maps/v1/${f}`, '--file', path.join(PUBLISH, f), '--local', '--persist-to', db], { cwd: path.join(ROOT, 'apps/api'), stdio: 'ignore' });
 const call = async (p, method = 'GET', body, auth) => { const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => null) }; };
 const text = page => page.evaluate(() => document.body.innerText);
+// QA-001: when Chrome rates the connection «3g» or slower the app asks before a large download (by design): say yes, like a person.
+// Looks at what came first, the question or the progress bar, so a fast download is not given a head start.
+const confirmMetered = async page => { for (let i = 0; i < 100; i++) { if (await page.$('[role=alertdialog]')) return clickText(page, 'Ha, yuklab olish', '[role=alertdialog] button'); if (await page.$('.offline-progress')) return true; await pause(20); } return false; };
 const clickText = (page, label, sel = 'button, a, [role=button]') => page.evaluate((l, s) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (x.innerText || x.textContent || '').trim().includes(l)); if (!e) return false; e.click(); return true; }, label, sel);
 const hscroll = page => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 const shot = async (page, name, el) => { await pause(400); const file = path.join(OUT, `${name}.png`); if (el) await (await page.$(el)).screenshot({ path: file }); else await page.screenshot({ path: file }); if (await hscroll(page)) check(false, `${name}: no sideways scrolling`); return file; };
@@ -169,7 +172,7 @@ try {
     await shot(page, 'customer-390-light--oflayn-paket');
     // start, then cut the network after the first chunks
     const before = requests.filter(u => u.includes('khorezm.pmtiles')).length;
-    await clickText(page, 'Yuklab olish', '.offline-acts button');
+    await clickText(page, 'Yuklab olish', '.offline-acts button'); await confirmMetered(page);
     for (let i = 0; i < 60; i++) { const v = await page.$eval('.offline-progress', e => Number(e.getAttribute('aria-valuenow'))).catch(() => 0); if (v >= 20) break; await pause(100); }
     offline = true; await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await pause(2500);
@@ -178,7 +181,7 @@ try {
     await shot(page, 'customer-390-light--oflayn-uzildi');
     offline = false; await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     const mid = requests.filter(u => u.includes('khorezm.pmtiles')).length;
-    await clickText(page, 'Davom ettirish', '.offline-acts button');
+    await clickText(page, 'Davom ettirish', '.offline-acts button'); await confirmMetered(page);
     for (let i = 0; i < 200; i++) { if (/Yuklangan/.test(await page.$eval('.offline-maps', e => e.innerText))) break; await pause(150); }
     t = await page.$eval('.offline-maps', e => e.innerText);
     const total = requests.filter(u => u.includes('khorezm.pmtiles')).length;

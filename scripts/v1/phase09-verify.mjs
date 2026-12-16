@@ -5,7 +5,7 @@
 //   node scripts/v1/phase09-verify.mjs        (QA_PORT to change the port)
 import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -26,7 +26,8 @@ await new Promise(r => mock.listen(0, '127.0.0.1', r));
 const dir = mkdtempSync(path.join(tmpdir(), 'fayz-p09-')), db = path.join(dir, 'db'), envFile = path.join(dir, 'providers.env');
 const account = { type: 'service_account', project_id: 'fayz-qa-mock', client_email: 'fcm@fayz-qa-mock.iam.gserviceaccount.com', private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
 writeFileSync(envFile, `DEV_MOCK_PROVIDERS=http://127.0.0.1:${mock.address().port}\nFCM_SERVICE_ACCOUNT='${JSON.stringify(account)}'\n`, { mode: 0o600 });
-const worker = spawn('bash', [path.join(ROOT, 'scripts/deploy-qa/local-worker.sh'), db], { env: { ...process.env, QA_PORT: String(PORT), QA_ENV_FILE: envFile, QA_FEATURE_PREVIEW: 'promotions,loyalty,crm,delivery_notifications' }, stdio: 'ignore', detached: true });
+const log = path.join(dir, 'worker.log'), logFd = openSync(log, 'a');
+const worker = spawn('bash', [path.join(ROOT, 'scripts/deploy-qa/local-worker.sh'), db], { env: { ...process.env, QA_PORT: String(PORT), QA_ENV_FILE: envFile, QA_FEATURE_PREVIEW: 'promotions,loyalty,crm,delivery_notifications' }, stdio: ['ignore', logFd, logFd], detached: true });
 let up = false; for (let i = 0; i < 240 && !up; i++) { up = await fetch(API + '/health').then(r => r.ok, () => false); if (!up) await pause(500); }
 const call = async (p, { method = 'GET', body, auth } = {}) => {
   const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -228,7 +229,12 @@ try {
   check((await crm('/customers')).status === 404 && (await get('/customer/marketing', ali.auth)).status === 404 && (await post('/admin/crm/marketing/release', { campaign: 'kuz-1' }, owner)).status === 404, 'flag off: CRM, consent and campaigns are gone at once');
   const me = await post('/auth/login', { phone: ali.phone, password: 'Mijoz-parol-2026' }), still = await place(ali, 1); check(me.status === 200 && still.total === 115_000 && (await get('/customer/orders', ali.auth)).status === 200 && (await patch('/auth/me', { name: 'Ali Valiyev' }, ali.auth)).status === 200, 'flag off: sign-in, checkout, order history and profile work');
   check((await get('/admin/commerce/customers?q=Ali', limited)).data.customers[0].phone.startsWith('+99890') && sql('SELECT COUNT(*) AS n FROM crm_cases')[0].n === 2, 'flag off: Phase 08 screens as before, CRM data is kept');
-} catch (e) { check(false, 'script completed', e?.stack || String(e)); }
+} catch (e) {
+  // A dropped connection says nothing by itself: show its cause, whether the Worker still answers, and its own last words.
+  const alive = await fetch(API + '/health').then(r => r.status, x => String(x.cause?.code || x));
+  check(false, 'script completed', `${e?.stack || e} | cause: ${e?.cause?.code || e?.cause?.message || '-'} | health now: ${alive}`);
+  console.log(readFileSync(log, 'utf8').split('\n').slice(-25).join('\n'));
+}
 finally {
   try { process.kill(-worker.pid); } catch { /* gone */ } mock.close(); await pause(300); rmSync(dir, { recursive: true, force: true });
   const failed = results.filter(r => r.startsWith('FAIL')).length; console.log(`\nPASS ${results.length - failed} · FAIL ${failed}`); exitCode = failed ? 1 : 0;

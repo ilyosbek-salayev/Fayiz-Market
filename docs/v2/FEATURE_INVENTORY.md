@@ -45,7 +45,7 @@ Promotion engine, promo codes and points: built locally in Phase 08, flags off (
 
 ## D. Missing for V2.0
 
-Russian localization; CRM (segments, notes, consent records); advanced inventory
+Russian localization; CRM (built locally in Phase 09, flag off — [PHASE_09_REPORT.md](PHASE_09_REPORT.md)); advanced inventory
 (suppliers, purchase orders, low-stock alerts); finance reports (cash reconciliation, exports); own routing/navigation
 engine; offline map packs; live GPS streaming with ETA; full-text search and recommendations; notification center;
 owner self-service account recovery / 2FA; staff permissions finer than three roles; automated quota telemetry.

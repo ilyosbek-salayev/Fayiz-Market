@@ -40,6 +40,9 @@ if (!region.graph) throw new Error('assembled map set has no graph — run build
 for (const f of [...region.offline.files.map(x => x.path), region.graph.path, 'manifest.json', 'styles/light.json', 'styles/dark.json', 'LICENSE.txt']) execFileSync('npx', ['wrangler', 'r2', 'object', 'put', `fayz-market-images/maps/v1/${f}`, '--file', path.join(PUBLISH, f), '--local', '--persist-to', db], { cwd: path.join(ROOT, 'apps/api'), stdio: 'ignore' });
 const call = async (p, method = 'GET', body, auth) => { const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => null) }; };
 const text = page => page.evaluate(() => document.body.innerText);
+// QA-001: when Chrome rates the connection «3g» or slower the app asks before a large download (by design): say yes, like a person.
+// Looks at what came first, the question or the progress bar, so a fast download is not given a head start.
+const confirmMetered = async page => { for (let i = 0; i < 100; i++) { if (await page.$('[role=alertdialog]')) return clickText(page, 'Ha, yuklab olish', '[role=alertdialog] button'); if (await page.$('.offline-progress')) return true; await pause(20); } return false; };
 const clickText = (page, label, sel = 'button, a, [role=button]') => page.evaluate((l, s) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (x.innerText || x.textContent || '').trim().includes(l)); if (!e) return false; e.click(); return true; }, label, sel);
 const hscroll = page => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 const shot = async (page, name, el) => { await pause(400); const file = path.join(OUT, `${name}.png`); if (el) await (await page.$(el)).screenshot({ path: file }); else await page.screenshot({ path: file }); if (await hscroll(page)) check(false, `${name}: no sideways scrolling`); return file; };
@@ -158,7 +161,7 @@ try {
     const size = await page.evaluate(() => document.querySelector('.offline-region .t-caption')?.innerText || '');
     const mb = parseFloat((size.match(/([\d,.]+) MB/) || [])[1]?.replace(',', '.'));
     check(mb >= 18, `offline package size includes the road graph (${size}; map-only ≈ 14 MB)`, size);
-    await clickText(page, 'Yuklab olish'); 
+    await clickText(page, 'Yuklab olish'); await confirmMetered(page);
     for (let i = 0; i < 120 && !/Yuklangan/.test(await text(page)); i++) await pause(500);
     check(/Yuklangan/.test(await text(page)), 'package (map + graph) downloaded and verified');
     // Open the delivery once online (detail is kept in memory for the session), then lose the network.

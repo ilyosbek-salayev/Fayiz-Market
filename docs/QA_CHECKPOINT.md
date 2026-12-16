@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-16 — V2.0 Phase 09 CRM (local `eb7c91e`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 256/256 | vitest |
+| TEST A–F, segments, promo order, cancel/refund, deletion, flag off/on | 93/93 (one of 14 runs stopped by a dropped connection, QA-002) | scripts/v1/phase09-verify.mjs |
+| Rollback: `99c6961` and live `38e61ce` on schema 0013 | 11/11 each | scripts/v1/phase09-rollback.mjs |
+| Other API suites + integration | 752/752 + 38/38 | scripts/v1/*, integration.mjs |
+| `phase09-ui` + 16 earlier UI suites | 53/53 + 631/631 (three repeated, see TEST_BASELINE) | visible Chrome, temporary profiles |
+| NOT verified | — | staging, Android, phones, real FCM/SMS |
+
 ## 2026-12-16 — V2.0 Phase 08 Commerce Engine (local `33aa276`; not pushed)
 
 | Check | Result | How |
