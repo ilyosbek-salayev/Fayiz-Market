@@ -836,3 +836,41 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
 .tier-row { display: grid; grid-template-columns: 1.2fr 1.4fr .7fr 44px; gap: 8px; margin: 8px 0; align-items: center; }
 @media (max-width: 560px) { .tier-row { grid-template-columns: minmax(0, 1fr) 44px; } .tier-row > :nth-child(2), .tier-row > :nth-child(3) { grid-column: 1 / -1; } .tier-row > :nth-child(4) { grid-row: 1; grid-column: 2; } }
 .promo-form, .policy-form { align-items: start; }
+
+/* ---------- V2.0 Phase 09: customers, cases, consent ---------- */
+.crm-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 260px); gap: 12px; align-items: start; margin-bottom: 12px; }
+.crm-segments { flex-wrap: wrap; overflow: visible; }
+.crm-count { margin: 0; min-height: 44px; }
+.crm-segments { padding-bottom: 0; }
+.policy-form .wide > .field-label { display: block; margin-bottom: 8px; }
+.crm-list { display: grid; gap: 8px; }
+.crm-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; grid-template-areas: "who tags sum"; gap: 6px 16px; align-items: center; width: 100%; min-height: 64px; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.crm-row:hover { background: var(--surface-2); }
+.crm-case { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who sum"; }
+.crm-who { grid-area: who; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.crm-row .crm-sum { grid-area: sum; }
+.crm-sum { display: grid; gap: 2px; justify-items: end; text-align: right; }
+.crm-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.crm-row .crm-tags { grid-area: tags; }
+.crm-pages { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
+.crm-orders .link-btn { min-height: 28px; text-align: left; }
+.crm-card .line-items .li-name { min-width: 0; overflow-wrap: anywhere; }
+.crm-card .line-items { grid-template-columns: minmax(0, 1fr); }
+.crm-card .line-items li { align-items: center; }
+.crm-card .line-items .t-caption.num { white-space: normal; font-weight: 400; }
+.crm-sum { flex: none; }
+.crm-card .metric-value { font-size: 20px; line-height: 1.25; }
+.crm-card .od-block > .btn { margin-top: 10px; }
+.crm-note { display: grid; gap: 8px; margin-bottom: 10px; }
+.crm-note .btn { justify-self: start; }
+.crm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crm-band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; margin: 8px 0; align-items: center; }
+.crm-access { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px 16px; margin: 12px 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); min-width: 0; }
+.crm-access legend { padding: 0 6px; font-weight: 700; overflow-wrap: anywhere; }
+@media (max-width: 759px) {
+  .crm-tools { grid-template-columns: minmax(0, 1fr); }
+  .crm-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who sum" "tags tags"; }
+  .crm-case { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "sum"; }
+  .crm-case .crm-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .crm-tags:empty { display: none; }
+}

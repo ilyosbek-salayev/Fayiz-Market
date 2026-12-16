@@ -29,6 +29,7 @@ import { LANGS, lang } from '../../../packages/ui/src/i18n';
 import { HintButton } from '../../../packages/ui/src/hint';
 import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderDiscounts, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
 import { t } from '../../../packages/ui/src/i18n';
+import { MarketingSheet } from './marketing';
 import { BonusField, LoyaltySheet, PromoCodeField, QuoteSummary, useQuote, type Quote } from './commerce';
 
 declare global { interface Window { FayzNative?: { share: (text: string) => void; isDebug?: () => boolean; openApiSettings?: () => void; reload?: () => void; setSystemBars?: (color: string, light: boolean) => void } } }
@@ -155,7 +156,7 @@ function App() {
   const [fulfillment,setFulfillment] = useState<'delivery'|'pickup'>('delivery');
   const [paymentMethod,setPaymentMethod] = useState('cash');
   // Phase 08: promotions and points follow the server; without `commerce` every screen works as before.
-  const commerce = storefront?.commerce; const [promoted,setPromoted] = useState<Product[]>([]); const [loyaltyOpen,setLoyaltyOpen] = useState(false);
+  const commerce = storefront?.commerce; const [promoted,setPromoted] = useState<Product[]>([]); const [loyaltyOpen,setLoyaltyOpen] = useState(false); const [marketingOpen,setMarketingOpen] = useState(false);
   useEffect(() => { if(!commerce?.promotions) { setPromoted([]); return; } api<{products:Product[]}>('/products?promo=1&limit=10').then(x => setPromoted(x.products)).catch(() => undefined); },[commerce?.promotions]);
   const [paying,setPaying] = useState(0); const [quickLogin,setQuickLogin] = useState(false);
   const checkoutOptions = storefront?.checkout;
@@ -529,6 +530,7 @@ function App() {
         <Row icon="pin" title={t('Manzillarim')} caption={addresses.list.length ? t('Saqlangan manzillar: {0} ta', addresses.list.length) : t('Saqlangan manzillar')} onClick={() => setAddressSheet({for:'profile'})} />
         <Row icon="palette" title={t('Til va koʻrinish')} caption={`${LANGS.find(l => l.code===lang())?.label} · ${themes[theme]?.label || ''}`} onClick={() => setLookOpen(true)} />
         <Row icon="bell" title={t('Bildirishnomalar')} caption={t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
+        {storefront?.features?.crm && customer && <Row icon="send" title={t('Reklama xabarlari')} caption={t('Aksiya va yangiliklar: rozilik va bekor qilish')} onClick={() => setMarketingOpen(true)} />}
         {storefront?.maps?.engine==='fayz' && storefront.maps.offline && <Row icon="map" title={t('Oflayn xarita')} caption={t('Hudud xaritasini qurilmaga yuklash')} onClick={() => setOfflineMapsOpen(true)} />}
         {hasAbout(storefront?.about) && <Row icon="store" title={t('Biz haqimizda')} caption={t('Kompaniya, ijtimoiy tarmoqlar, aloqa')} onClick={() => setAboutOpen(true)} />}
         {storefront?.store.configured && <Row icon="directions" title={t('Doʻkon')} caption={storefront.store.address||storefront.store.name} onClick={() => setStoreOpen(true)} />}
@@ -600,6 +602,7 @@ function App() {
       <div className="form-stack"><h3 className="t-h2">{t('Qabul qiluvchi')}</h3>{profileFields(true,!pickup)}<Field label={t('Izoh')} hint={t('Ixtiyoriy: qulay vaqt va boshqalar')}><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
     </Sheet>}
     {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
+    {marketingOpen && customer && <MarketingSheet api={api} onClose={() => setMarketingOpen(false)} />}
     {loyaltyOpen && <LoyaltySheet api={api} onClose={() => setLoyaltyOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
     {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} area={storefront?.maps?.deliveryAreaKm && storefront.store.lat!=null && storefront.store.lng!=null ? { center: { lat: storefront.store.lat, lng: storefront.store.lng }, km: storefront.maps.deliveryAreaKm } : null} />}

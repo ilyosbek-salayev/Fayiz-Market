@@ -27,12 +27,12 @@ const blank: Draft = { name: '', nameRu: '', code: null, kind: 'percent', target
 // The shop works in Tashkent time (UTC+5, no DST) wherever this browser is.
 const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) + 5 * 3600_000).toISOString().slice(0, 16) : '');
 const fromLocal = (v: string) => (v ? new Date(v + ':00+05:00').toISOString() : null);
-const num = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+export const num = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const percent = (bp: number | undefined) => `${(bp || 0) / 100}%`;
 const summary = (p: Draft) => p.kind === 'percent' ? `−${percent(p.rules.value)}` : p.kind === 'fixed' ? `−${money(p.rules.value || 0)}${p.target === 'items' ? ' / dona' : ''}` : p.kind === 'bxgy' ? `${p.rules.buy}+${p.rules.get}` : p.kind === 'gift' ? `${p.rules.buy} ta olsa sovgʻa` : p.kind === 'bundle' ? `Komplekt ${money(p.rules.bundle?.price || 0)}` : 'Yetkazish 0 soʻm';
-const post = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
-const ErrorBox = ({ text }: { text: string }) => text ? <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{text}</div></div> : null;
-const Loading = () => <div className="skeleton" style={{ height: 120, borderRadius: 16 }} />;
+export const post = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
+export const ErrorBox = ({ text }: { text: string }) => text ? <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{text}</div></div> : null;
+export const Loading = () => <div className="skeleton" style={{ height: 120, borderRadius: 16 }} />;
 
 /** Percent field stored in basis points (12,5 % = 1250). */
 function PercentInput({ bp, onChange, label }: { bp: number | undefined; onChange: (bp: number) => void; label: string }) {
@@ -74,9 +74,11 @@ export function Lines({ p }: { p: Breakdown }) {
   </ul>;
 }
 
-function Editor({ request, categories, initial, onClose, onSaved }: { request: Request; categories: Category[]; initial: Draft & { id?: number; version?: number }; onClose: () => void; onSaved: () => void }) {
+/** A personal offer started in «Mijozlar» (Phase 09): the editor opens with these customers already chosen. */
+export type Offer = { people: { id: number; name: string }[]; name: string };
+function Editor({ request, categories, initial, people = [], onClose, onSaved }: { request: Request; categories: Category[]; initial: Draft & { id?: number; version?: number }; people?: Offer['people']; onClose: () => void; onSaved: () => void }) {
   const [d, setD] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [names, setNames] = useState<Record<string, string>>({}); const [sample, setSample] = useState<(Picked & { quantity: number })[]>([]); const [preview, setPreview] = useState<Breakdown | null>(null);
+  const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(people.map(p => ['c' + p.id, p.name || `#${p.id}`]))); const [sample, setSample] = useState<(Picked & { quantity: number })[]>([]); const [preview, setPreview] = useState<Breakdown | null>(null);
   const set = (patch: Partial<Draft>) => { setD(o => ({ ...o, ...patch })); setPreview(null); }, rules = (patch: Partial<PromoRules>) => set({ rules: { ...d.rules, ...patch } });
   const scope = d.rules.scope, key = (p: { productId: number; variantId?: number | null }) => `${p.productId}:${p.variantId || 0}`;
   // Names of what an existing promotion refers to.
@@ -134,8 +136,9 @@ function Editor({ request, categories, initial, onClose, onSaved }: { request: R
   </Modal>;
 }
 
-function Promotions({ request, categories }: { request: Request; categories: Category[] }) {
-  const [list, setList] = useState<Promo[] | null>(null); const [error, setError] = useState(''); const [edit, setEdit] = useState<(Draft & { id?: number; version?: number }) | null>(null);
+function Promotions({ request, categories, offer, onOfferDone }: { request: Request; categories: Category[]; offer?: Offer | null; onOfferDone?: () => void }) {
+  const [list, setList] = useState<Promo[] | null>(null); const [error, setError] = useState(''); const [edit, setEdit] = useState<(Draft & { id?: number; version?: number }) | null>(() => offer ? { ...blank, name: `Shaxsiy: ${offer.name}`.slice(0, 80), audience: 'customers', target: 'cart', rules: { ...blank.rules, customers: offer.people.map(p => p.id) } } : null);
+  const closeEdit = () => { setEdit(null); onOfferDone?.(); };
   const [ask, setAsk] = useState<{ p: Promo; action: 'enable' | 'disable' | 'cancel' } | null>(null); const [busy, setBusy] = useState(false); const [filter, setFilter] = useState('');
   const [detail, setDetail] = useState<{ promotion: Promo; history: { version: number; action: string; createdAt: string; admin: string }[]; orders: { id: number; orderNumber: string; amount: number; status: string; createdAt: string }[] } | null>(null);
   const load = () => request<{ promotions: Promo[] }>('/admin/promotions').then(r => { setList(r.promotions); setError(''); }).catch(e => setError(friendlyError(e)));
@@ -160,7 +163,7 @@ function Promotions({ request, categories }: { request: Request; categories: Cat
         {p.state !== 'cancelled' && <button type="button" className="btn btn-sm btn-quiet danger-text" onClick={() => setAsk({ p, action: 'cancel' })}>Bekor qilish</button>}
       </div>
     </article>)}</div>}
-    {edit && <Editor request={request} categories={categories} initial={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void load(); }} />}
+    {edit && <Editor request={request} categories={categories} initial={edit} people={offer?.people} onClose={closeEdit} onSaved={() => { closeEdit(); void load(); }} />}
     {ask && <ConfirmDialog title={texts[ask.action][0]} text={`«${ask.p.name}» (${summary(ask.p)}) ${texts[ask.action][1]}.`} confirmLabel={texts[ask.action][2]} cancelLabel="Orqaga" busy={busy} onConfirm={() => void apply()} onCancel={() => setAsk(null)} />}
     {detail && <Modal title={detail.promotion.name} subtitle={`${detail.promotion.uses} marta ishlatildi · ${money(detail.promotion.discount)}`} onClose={() => setDetail(null)}>
       <h3 className="t-h2">Oʻzgarishlar</h3><ul className="line-items">{detail.history.map(h => <li key={h.version}><span className="li-name">{ACTION[h.action]}<span className="t-caption"> · {h.admin}</span></span><span className="t-caption num">{formatDateTime(h.createdAt)}</span></li>)}</ul>
@@ -238,11 +241,11 @@ function Figures({ request }: { request: Request }) {
   </>;
 }
 
-export function CommerceView({ request, categories, role, loyalty, promotions }: { request: Request; categories: Category[]; role: string; loyalty: boolean; promotions: boolean }) {
+export function CommerceView({ request, categories, role, loyalty, promotions, offer, onOfferDone }: { request: Request; categories: Category[]; role: string; loyalty: boolean; promotions: boolean; offer?: Offer | null; onOfferDone?: () => void }) {
   const tabs = [...(promotions ? [['promos', 'Aksiyalar']] : []), ...(loyalty ? [['points', 'Ballar']] : []), ['policy', 'Siyosat'], ['stats', 'Hisobot']];
   const [tab, setTab] = useState(tabs[0][0]);
   return <><div className="seg-chips" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === 'promos' ? <Promotions request={request} categories={categories} /> : tab === 'points' ? <Points request={request} owner={role === 'owner'} /> : tab === 'policy' ? <Policy request={request} /> : <Figures request={request} />}</>;
+    {tab === 'promos' ? <Promotions request={request} categories={categories} offer={offer} onOfferDone={onOfferDone} /> : tab === 'points' ? <Points request={request} owner={role === 'owner'} /> : tab === 'policy' ? <Policy request={request} /> : <Figures request={request} />}</>;
 }
 
 // ---------- Inside an order ----------
