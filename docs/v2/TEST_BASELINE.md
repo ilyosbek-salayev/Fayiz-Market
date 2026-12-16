@@ -76,7 +76,8 @@ errors; `v1-storefront` 77/78 missed the external OpenFreeMap map once; `phase05
 once, then 42/42 three times — cause unknown (QA-001). 
 
 Staging (`1e8e806`, real D1, production rules): `phase08-staging` 33/33 after one run stopped by a duplicate code name in the
-script; `phase07-staging` 23/23. Production read-only 16/16. NOT TESTED: phones, APK, interface and Payme/Click on staging.
+script; `phase07-staging` 23/23. Production read-only 16/16. Android EMULATOR (`14f4600`, Customer 15 + Admin 14 debug APKs, Android 16, local Worker only): `phase08-emulator` 42/42.
+Rollback with the live production commit `38e61ce`: 10/10. NOT TESTED: phones, interface and Payme/Click on staging.
 
 ## Phase 07 acceptance (2026-12-15, local commits, isolated Workers and staging)
 

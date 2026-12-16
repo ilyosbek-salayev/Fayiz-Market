@@ -13,7 +13,8 @@ git-ignored `.local-qa/`.
 | Other API suites (12) + integration | 650/650 + 38/38 | scripts/v1/*, integration.mjs |
 | `phase08-ui` + 15 earlier UI suites | 48/48 + 583/583 (four repeated, see TEST_BASELINE) | visible Chrome, temporary profiles |
 | Isolated staging `1e8e806`, real D1 | 33/33; `phase07-staging` 23/23 | scripts/v1/phase08-staging.mjs |
-| NOT verified | — | phones, Android APK, interface and Payme/Click on staging |
+| Customer + Admin APK on the Android 16 EMULATOR, local Worker, `14f4600` | 42/42 (first run 40/42: MOB-001, not Phase 08) | scripts/android-qa/phase08-emulator.mjs, docs/v2/PHASE_08_PUSH_PLAN.md |
+| NOT verified | — | phones, interface and Payme/Click on staging |
 
 ## 2026-12-15 — V2.0 Phase 07 acceptance (local `50ab3d6` + staging `d7be954a`; not pushed)
 

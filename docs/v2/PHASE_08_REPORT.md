@@ -5,7 +5,8 @@
 | | Baho |
 |---|---|
 | Minimum hajm (server narxi, promokod, bonus ledger, snapshot, A–G) | **PASS** (lokal va staging D1) |
-| Toʻliq hajm | **PARTIAL** — telefon va yangi APK sinalmagan; tijoriy siyosat tasdiqlanmagan |
+| Android emulyator (Customer va Admin APK, `14f4600`) | **PASS** 42/42 — [natija va push rejasi](PHASE_08_PUSH_PLAN.md) |
+| Toʻliq hajm | **PARTIAL** — haqiqiy telefon sinalmagan; tijoriy siyosat tasdiqlanmagan |
 | Productionda yoqish | **BLOCKED** — egasining siyosati va ruxsati kerak ([roʻyxat](PHASE_08_ACTIVATION_CHECKLIST.md)) |
 
 ## Kirish holati

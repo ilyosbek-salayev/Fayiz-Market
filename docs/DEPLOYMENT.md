@@ -31,7 +31,7 @@ push to main ──► Cloudflare Workers Builds (Git integration, root dir "/",
 |---|---|
 | What is live | `curl -s https://fayz-market-api.ilyosbeksalayev240.workers.dev/health` |
 | Verify production (read-only) | `node scripts/deploy/verify-production.mjs` (`EXPECT_COMMIT=<sha>` to wait for a build) |
-| Gate without uploading | `npx wrangler deploy --dry-run --outdir <tmp>` (runs predeploy, reads prod D1 only) |
+| Gate without uploading | `npx wrangler deploy --dry-run --outdir <tmp>` (runs predeploy). **Not read-only while a migration is pending:** with a login that can write D1 the gate APPLIES it to production even in a dry run — set `FAYZ_AUTO_MIGRATE=0` |
 | Manual deploy (fallback) | `cd apps/api && npx wrangler deploy --env production` (same gate via `[env.production].build`) |
 | List / roll back code | `node scripts/deploy/rollback.mjs` · `--previous --yes` · `<version-id> --yes` |
 | Deployments | `cd apps/api && npx wrangler deployments list --env production` |
