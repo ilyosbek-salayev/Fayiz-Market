@@ -16,7 +16,7 @@ export type Filter = 'all' | 'received' | 'refunded' | 'outstanding';
 type Sum = { amount: number; orders: number };
 export type Summary = {
   period: { from: string; to: string; days: number }; received: Sum & { methods: { method: string; amount: number; events: number }[] }; refunded: Sum; undatedRefunds: Sum;
-  outstanding: Sum & { feePending: number; checking: number; all: Sum }; ordered: { orders: number; total: number; goods: number; discount: number; bonus: number; delivery: number }; paidWithoutRecord: number; paymeTest: boolean;
+  outstanding: Sum & { feePending: number; checking: number; all: Sum }; ordered: { orders: number; total: number; goods: number; discount: number; bonus: number; delivery: number }; paidWithoutRecord: number; testPayments?: { amount: number; count: number }; unknownMode?: number; paymeTest: boolean;
 };
 export type Row = { id: number; orderNumber: string; createdAt: string; total: number; status: string; fulfillment: string; paymentStatus: string; paymentMethod: string; feePending: boolean; received: number; refunded: number; due: number; inPeriod: boolean; refundedAt: string | null };
 type Detail = { order: { id: number; orderNumber: string; createdAt: string; total: number; status: string; fulfillment: string; paymentStatus: string; goods: number; discount: number; promoCode: string; bonus: number; bonusPoints: number; delivery: number; feePending: boolean; due: number }; received: { amount: number; events: { amount: number; method: string; at: string }[] }; refunded: { amount: number; events: { amount: number; kind: string; at: string | null; reason: string }[] }; goodsReturned: number };
@@ -80,11 +80,11 @@ export function FinanceView({ request, version, onOpenOrder }: { request: Reques
       <Card icon="refresh" tone="out" title="Qaytarildi" value={sum(shown?.refunded)} note="Mijozlarga qaytarilgan pul" extra={shown ? count(shown.refunded.orders) : undefined} active={filter === 'refunded'} onClick={() => pick('refunded')} />
       <Card icon="clock" tone="due" title="Hali olinmagan" value={sum(o)} note={`Shu davrda berilgan, hozirgacha toʻlanmagan${o ? `: ${count(o.orders)}` : ''}`} extra={o && o.all.amount !== o.amount ? `Barcha sanalar boʻyicha: ${money(o.all.amount)} (${num(o.all.orders)} ta)` : undefined} active={filter === 'outstanding'} onClick={() => pick('outstanding')} />
     </div>
-    {shown && (shown.outstanding.feePending > 0 || shown.undatedRefunds.amount > 0 || shown.paidWithoutRecord > 0 || shown.paymeTest) && <ul className="fin-notes">
+    {shown && (shown.outstanding.feePending > 0 || shown.undatedRefunds.amount > 0 || shown.paidWithoutRecord > 0 || shown.paymeTest || !!shown.unknownMode) && <ul className="fin-notes">
       {shown.outstanding.feePending > 0 && <li>{count(shown.outstanding.feePending)}da yetkazish narxi hali aniqlanmagan: u «Hali olinmagan»ga qoʻshilmagan.</li>}
       {shown.undatedRefunds.amount > 0 && <li>{money(shown.undatedRefunds.amount)} qaytaruvning sanasi yozilmagan. U hech bir davrga qoʻshilmagan.</li>}
       {shown.paidWithoutRecord > 0 && <li>{count(shown.paidWithoutRecord)} «Toʻlangan» deb belgilangan, lekin toʻlov yozuvi toʻliq emas. Yetishmagan summa hisoblanmagan.</li>}
-      {shown.paymeTest && <li>Payme sinov rejimida: Payme summalari haqiqiy pul boʻlmasligi mumkin.</li>}</ul>}
+      {shown.paymeTest && <li>Sinov toʻlovlari: {money(shown.testPayments?.amount || 0)}. Bu haqiqiy pul emas va tushumga qoʻshilmagan.</li>}{!!shown.unknownMode && <li>{num(shown.unknownMode)} ta onlayn toʻlovda sinov yoki haqiqiy ekani yozilmagan. Provayder kabinetida tekshiring.</li>}</ul>}
     <section className="panel fin-orders"><div className="panel-head"><div><h3>{filter === 'all' ? 'Buyurtmalar' : FILTER[filter]}</h3><p>{filter === 'all' ? 'Shu davrdagi buyurtma, toʻlov va qaytaruvlar' : ''}{rows ? `${filter === 'all' ? ' · ' : ''}${num(rows.total)} ta` : ''}</p></div>{filter !== 'all' && <button type="button" className="btn btn-sm btn-secondary" onClick={() => pick('all')}>Hammasini koʻrsatish</button>}</div>
       {listError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{listError}<div className="banner-actions"><button type="button" className="btn btn-sm btn-secondary" onClick={retry}>Qayta urinish</button></div></div></div>}
       {!rows && !listError && ready && <div className="skeleton" style={{ height: 160, borderRadius: 16 }} aria-label="Yuklanmoqda" />}

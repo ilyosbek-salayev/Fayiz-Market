@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Category, Product } from '@fayz/shared';
 import { money } from '@fayz/shared';
@@ -28,6 +28,7 @@ import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { NavigationAdminPanel } from './navigation-admin';
 import { CommerceView, Lines, OrderReturns, type Offer, type OrderCommerce } from './commerce-admin';
 import { CrmView, OrderCase, setCaseChat, type Cap } from './crm-admin';
+import { codeOf, PaymentsOverview, ReauthDialog, RecoverOwner, SecondStep, SecurityPanel } from './security-admin';
 import { GoodsBack, InventoryView, type StockCap } from './inventory-admin';
 import { FinanceView } from './finance-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
@@ -168,10 +169,21 @@ function App() {
   };
   const toggleBio = async () => { if (bioOn) { biometricDisable(); localStorage.removeItem(BIO_FLAG); setBioOn(false); return; } const r = await biometricEnable(token); if (r.ok) { localStorage.setItem(BIO_FLAG, '1'); setBioOn(true); setMessage('Barmoq izi bilan kirish yoqildi'); } else setError('Barmoq izini yoqib boʻlmadi'); };
   const securityPanel = <><NotificationSettings />{PWA && <WebPushSettings request={request} />}{bio === 'unsupported' ? null : <Panel title="Xavfsizlik" subtitle="Ushbu telefon uchun"><Toggle label="Barmoq izi bilan kirish" hint={bio === 'none' ? 'Avval telefon sozlamalarida barmoq izini qoʻshing' : 'Faqat shu telefonda. Sessiya Android Keystore’da shifrlanadi. «Ilovani qulflash» — barmoq izi bilan qayta ochiladi; «Hisobdan chiqish» — sessiya yopiladi va parol talab qilinadi'} checked={bioOn} onChange={() => { if (bio === 'available') void toggleBio(); }} /></Panel>}</>;
+  // Phase 13: a sensitive action may ask for the password once more; the window opens and the same request is repeated after it.
+  const [reauth, setReauth] = useState<{ done: (ok: boolean) => void } | null>(null), asking = useRef<Promise<boolean> | null>(null);
+  const [challenge, setChallenge] = useState(''), [recovering, setRecovering] = useState(false);
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    try { return await send<T>(path, init); } catch (e) {
+      if (codeOf(e) !== 'REAUTH_REQUIRED') throw e;
+      asking.current ??= new Promise<boolean>(resolve => setReauth({ done: ok => { asking.current = null; setReauth(null); resolve(ok); } }));
+      if (!await asking.current) throw new Error('Amal bekor qilindi: parol tasdiqlanmadi');
+      return send<T>(path, init);
+    }
+  }
+  async function send<T>(path: string, init?: RequestInit): Promise<T> {
     if (window.fayzDesktop) {
       const result = await window.fayzDesktop.request({ path, method: init?.method || 'GET', authorization: token ? `Bearer ${token}` : undefined, contentType: 'application/json', body: typeof init?.body === 'string' ? init.body : undefined });
-      if (result.status < 200 || result.status >= 300) throw Object.assign(new Error(result.data.error?.message || 'Server xatosi'), { status: result.status });
+      if (result.status < 200 || result.status >= 300) throw Object.assign(new Error(result.data.error?.message || 'Server xatosi'), { status: result.status, code: result.data.error?.code, challenge: result.data.challenge });
       return result.data as T;
     }
     let response: Response;
@@ -179,7 +191,7 @@ function App() {
     catch { throw new Error(NETWORK_MESSAGE); }
     let data: any;
     try { data = await response.json(); } catch { throw new Error(`Server javobi oʻqilmadi (${response.status})`); }
-    if (!response.ok) throw Object.assign(new Error(data.error?.message || 'Server xatosi'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(data.error?.message || 'Server xatosi'), { status: response.status, code: data.error?.code, challenge: data.challenge });
     return data;
   }
   async function execute(task: () => Promise<unknown>, success = 'Saqlandi') { setBusy(true); setError(''); setMessage(''); try { await task(); setMessage(success); } catch (e) { setError(friendlyError(e)); } finally { setBusy(false); } }
@@ -220,7 +232,15 @@ function App() {
     if (password.length < 10) { setError('Parol kamida 10 ta belgidan iborat. Katta-kichik harflarni «koʻrsatish» tugmasi bilan tekshiring.'); return; }
     // A token left over from an earlier session must never ride along with a fresh sign-in.
     adminToken.clear();
-    execute(async () => { const data = await request<{ token: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email: cleanEmail, password }) }); adminToken.set(data.token); if (desktopSession.available()) await desktopSession.save(data.token); if (localStorage.getItem(BIO_FLAG) === '1' && biometricStored()) await biometricEnable(data.token); setToken(data.token); setPassword(''); }, ''); };
+    execute(async () => {
+      try { await signedIn((await request<{ token: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email: cleanEmail, password }) })).token); }
+      catch (e) { if (codeOf(e) !== 'MFA_REQUIRED') throw e; setPassword(''); setChallenge((e as { challenge: string }).challenge); }
+    }, ''); };
+  const signedIn = async (fresh: string) => { adminToken.set(fresh); if (desktopSession.available()) await desktopSession.save(fresh); if (localStorage.getItem(BIO_FLAG) === '1' && biometricStored()) await biometricEnable(fresh); setToken(fresh); setPassword(''); setChallenge(''); };
+  const secondStep = async (code: string) => {
+    try { const r = await request<{ token: string; recoveryCodesLeft?: number }>('/admin/login/mfa', { method: 'POST', body: JSON.stringify({ challenge, code }) }); await signedIn(r.token); if (r.recoveryCodesLeft !== undefined) setMessage(`Tiklash kodi ishlatildi. ${r.recoveryCodesLeft} ta qoldi.`); }
+    catch (e) { if (codeOf(e) === 'CHALLENGE_EXPIRED') { setChallenge(''); setError(friendlyError(e)); return; } throw e; }
+  };
   /** Lock: the session stays valid but leaves memory; only this phone's fingerprint (Android Keystore) reopens it. */
   const lockApp = () => { adminToken.clear(); setMe(null); setToken(''); setError(''); setMessage(''); setLocked(true); };
   const canLock = bioOn && biometricStored();
@@ -334,6 +354,8 @@ function App() {
   </div></main>;
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
   if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
+  if (!token && challenge) return <main className="login-page"><SecondStep send={secondStep} onCancel={() => { setChallenge(''); setError(''); }} /></main>;
+  if (!token && recovering) return <main className="login-page"><RecoverOwner request={request} onBack={text => { setRecovering(false); setError(''); setMessage(text); }} /></main>;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
       <div className="login-brand"><BrandMark size={56} brand={brand} dark={darkTheme} /><div><h1>{brand.name}</h1><p>Boshqaruv paneliga kirish</p></div></div>
@@ -341,6 +363,8 @@ function App() {
       <Field label="Email"><input className="input" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} onBlur={() => setEmail(v => v.trim().toLowerCase())} required autoComplete="username" placeholder="ism@fayzmarket.uz" /></Field>
       <Field label="Parol"><span className="password-field"><input className="input" type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><button type="button" className="icon-btn" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Parolni yashirish' : 'Parolni koʻrsatish'} aria-pressed={showPassword}><Icon name="eye" size={20} /></button></span></Field>
       <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? <><span className="spinner" />Tekshirilmoqda...</> : 'Kirish'}</button>
+      {message && <p className="t-caption" role="status">{message}</p>}
+      {publicSettings.feature_owner_recovery === '1' && publicSettings.feature_admin_2fa === '1' && <button type="button" className="btn btn-quiet btn-block" onClick={() => { setRecovering(true); setError(''); }}>Ega parolini tiklash</button>}
     </form>
     <p className="login-foot">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION || ''}</p>
   </main>;
@@ -509,7 +533,7 @@ function App() {
             <OfflineMapsPanel compact />
           </Panel>
           {mapsInfo?.engine === 'fayz' && <><div id="set-nav" className="anchor" /><Panel title="Navigatsiya" subtitle="Qurilmada marshrut, kuryer transporti, yopiq yoʻllar"><NavigationAdminPanel request={request} mapsKey={mapsKey || undefined} /></Panel></>}
-          <div id="set-pay" className="anchor" /><PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
+          <div id="set-pay" className="anchor" />{role === 'owner' && publicSettings.feature_online_payments === '1' && <PaymentsOverview request={request} tick={live.info?.version || 0} onOpenOrder={openOrder} onIntegrations={() => changeView('integrations')} />}<PaymentSettingsPanel request={request} canEdit={role === 'owner'} settings={publicSettings} onSaved={() => void loadPublic()} openIntegrations={() => changeView('integrations')} />
           <form className="settings-form" onSubmit={e => { e.preventDefault(); execute(() => request('/admin/settings', { method: 'PUT', body: JSON.stringify({ contact_phone: settings.contact_phone, delivery_info: settings.delivery_info }) })); }}>
             <Panel title="Doʻkon bilan aloqa" subtitle="Mijoz ilovasining Profil, Savat va doʻkon xaritasida koʻrinadi">
               <div className="form-grid">
@@ -521,7 +545,7 @@ function App() {
           </form>
           <ThemePanel mode={themeMode} setMode={setThemeMode} />
           {role === 'owner' && <div id="set-staff" className="anchor"><Panel title="Xodimlar" subtitle="Rollar, kuryerlar va kirish huquqlari alohida boʻlimda"><button type="button" className="btn btn-secondary" onClick={() => changeView('staff')}><Icon name="users" size={18} />Xodimlar boʻlimini ochish</button></Panel></div>}
-          <div id="set-security" className="anchor" /><PasswordPanel request={request} />
+          <div id="set-security" className="anchor" />{publicSettings.feature_admin_2fa === '1' && <SecurityPanel request={request} role={role} onPassword={() => document.getElementById('set-password')?.scrollIntoView({ behavior: 'smooth' })} />}<div id="set-password" className="anchor" /><PasswordPanel request={request} />
           <div id="set-notify" className="anchor" />{securityPanel}
           {role === 'owner' && <div id="set-release" className="anchor" />}{role === 'owner' && <MaintenancePanel request={request} />}
           {role === 'owner' && <AppReleasePanel request={request} />}
@@ -590,6 +614,7 @@ function App() {
 
     {/* Phone bottom bar (mockup admin 02–15): only the sections this role may open. */}
     <nav className="adm-tabs glass" aria-label="Asosiy boʻlimlar">{TABS.filter(([key]) => allowedView(key, role)).map(([key, label, icon]) => <button key={key} type="button" className={view === key ? 'current' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)}><span className="tab-ico"><Icon name={icon} size={22} />{key === 'orders' && pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</span><span className="tab-label">{label}</span></button>)}</nav>
+    {reauth && <ReauthDialog request={send} onDone={reauth.done} />}
     {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} centre={centreOn ? live.info?.latestNotice || 0 : undefined} onOpenCase={openCase} staffKey={`staff-${me?.id || 0}`} />}
     {searchOpen && <GlobalSearch request={request} sections={visibleViews} canOrders canProducts onClose={() => setSearchOpen(false)} onSection={key => { setSearchOpen(false); changeView(key as View); }} onOrder={id => { setSearchOpen(false); openOrder(id); }} onProduct={p => { setSearchOpen(false); if (view !== 'products') changeView('products'); openProduct(p); }} />}
     {keysOpen && <ShortcutsModal onClose={() => setKeysOpen(false)} />}

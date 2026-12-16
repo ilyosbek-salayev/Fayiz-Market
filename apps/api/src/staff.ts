@@ -10,6 +10,7 @@ import { passwordHash, verifyPassword } from './password';
 import { smsStatus, testSms } from './otp';
 import { googleAccessToken } from './push';
 import { noticeScope } from './notices';
+import { closeOthers, requireFresh } from './security';
 
 const ownerOnly = (c: any) => { if (c.get('admin').role !== 'owner') fail(403, 'FORBIDDEN', 'Faqat doʻkon egasi (super admin) ruxsat etilgan'); };
 const phoneish = z.string().trim().max(40).default('');
@@ -172,7 +173,7 @@ export function registerStaff(app: App) {
     const current = c.req.header('Authorization')!.slice(7);
     await c.env.DB.batch([
       c.env.DB.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await passwordHash(input.password), me.id),
-      c.env.DB.prepare('DELETE FROM sessions WHERE admin_id=? AND token_hash!=?').bind(me.id, await sha256(current)),
+      ...closeOthers(c.env.DB, me.id, await sha256(current)),
     ]);
     await audit(c.env.DB, me.id, 'staff.password_change', `admin:${me.id}`);
     return c.json({ ok: true });
@@ -180,7 +181,7 @@ export function registerStaff(app: App) {
 
   // ---------- Staff management (owner = super admin) ----------
   app.patch('/admin/users/:id', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const me = c.get('admin'), id = idFrom(c.req.param('id'));
     const input = await parse(c, z.object({ name: z.string().trim().max(120).optional(), phone: phoneish.optional(), active: z.boolean().optional(), role: z.enum(['owner', 'manager', 'courier']).optional() }));
     const target = await c.env.DB.prepare('SELECT id,role,active FROM admins WHERE id=?').bind(id).first<{ id: number; role: string; active: number }>();
@@ -199,19 +200,19 @@ export function registerStaff(app: App) {
     if (input.active !== undefined) { sets.push('active=?'); values.push(Number(input.active)); }
     if (!sets.length) return c.json({ ok: true });
     const statements = [c.env.DB.prepare(`UPDATE admins SET ${sets.join(',')} WHERE id=?`).bind(...values, id)];
-    if (input.active === false || input.role) statements.push(c.env.DB.prepare('DELETE FROM sessions WHERE admin_id=?').bind(id)); // re-login with new rights
+    if (input.active === false || input.role) statements.push(...closeOthers(c.env.DB, id, '')); // re-login with new rights
     await c.env.DB.batch(statements);
     await audit(c.env.DB, me.id, 'staff.update', `admin:${id}`, input);
     return c.json({ ok: true });
   });
 
   app.post('/admin/users/:id/password', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const me = c.get('admin'), id = idFrom(c.req.param('id'));
     const { password } = await parse(c, z.object({ password: strongPassword }));
     const res = await c.env.DB.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await passwordHash(password), id).run();
     if (!res.meta.changes) fail(404, 'NOT_FOUND', 'Xodim topilmadi');
-    await c.env.DB.prepare('DELETE FROM sessions WHERE admin_id=?').bind(id).run();
+    await c.env.DB.batch(closeOthers(c.env.DB, id, ''));
     await audit(c.env.DB, me.id, 'staff.password_reset', `admin:${id}`);
     return c.json({ ok: true });
   });
@@ -298,7 +299,7 @@ export function registerStaff(app: App) {
 
   /** Public (non-secret) values and the on/off switch. */
   app.put('/admin/integrations/:key', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const me = c.get('admin'), def = integrations.find(d => d.key === c.req.param('key'));
     if (!def || (!def.publicFields.length && !def.enabledKey)) fail(404, 'NOT_FOUND', 'Integratsiya topilmadi');
     const allowed: Record<string, z.ZodTypeAny> = Object.fromEntries(def!.publicFields.map(f => [f.key, z.string().trim().max(200)]));
@@ -326,7 +327,7 @@ export function registerStaff(app: App) {
 
   /** Credentials: write-only, sealed with INTEGRATIONS_MASTER_KEY, never echoed back. */
   app.put('/admin/integrations/:key/secrets', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const me = c.get('admin'), def = integrations.find(d => d.key === c.req.param('key'));
     if (!def?.secrets.length) fail(404, 'NOT_FOUND', 'Integratsiya topilmadi');
     const key = masterKey(c.env);
@@ -351,7 +352,7 @@ export function registerStaff(app: App) {
     return c.json({ ok: true, saved: names });
   });
   app.delete('/admin/integrations/:key/secrets/:name', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const me = c.get('admin'), def = integrations.find(d => d.key === c.req.param('key')), name = c.req.param('name');
     if (!def?.secrets.some(x => x.name === name)) fail(404, 'NOT_FOUND', 'Kalit topilmadi');
     await c.env.DB.prepare('DELETE FROM integration_secrets WHERE name=?').bind(name).run();

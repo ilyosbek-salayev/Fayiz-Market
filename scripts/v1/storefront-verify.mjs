@@ -238,7 +238,7 @@ try {
   r = await payme('CreateTransaction', { id: t1, time: Date.now(), amount: 30000000, account: { order_id: String(pm.id) } }); const created = r.data.result;
   check('Payme: CreateTransaction → state 1', created?.state === 1, r.text);
   r = await payme('CreateTransaction', { id: t1, time: Date.now(), amount: 30000000, account: { order_id: String(pm.id) } }); check('Payme: CreateTransaction is idempotent', r.data.result?.transaction === created.transaction && r.data.result?.create_time === created.create_time);
-  r = await payme('CreateTransaction', { id: 'pm-other', time: Date.now(), amount: 30000000, account: { order_id: String(pm.id) } }); check('Payme: second transaction for the same order → -31051', r.data.error?.code === -31051);
+  r = await payme('CreateTransaction', { id: 'pm-other', time: Date.now(), amount: 30000000, account: { order_id: String(pm.id) } }); check('Payme: second transaction for an order that awaits payment → -31008 (official sandbox rule)', r.data.error?.code === -31008);
   r = await call(`/admin/orders/${pm.id}`, { auth: owner }); check('Payme: order shows "verifying" while the bank works', r.data.order.paymentStatus === 'verifying' && r.data.transactions[0].state === 'created');
   r = await payme('PerformTransaction', { id: t1 }); const performed = r.data.result; check('Payme: PerformTransaction → state 2', performed?.state === 2);
   r = await payme('PerformTransaction', { id: t1 }); check('Payme: PerformTransaction is idempotent (no double payment)', r.data.result?.perform_time === performed.perform_time);
@@ -264,7 +264,7 @@ try {
   r = await call('/admin/integrations/click', { method: 'PUT', auth: owner, body: { enabled: true } }); check('Click switched on after configuration', r.status === 200);
   r = await call('/admin/integrations/click/test', { method: 'POST', auth: owner }); check('Click self-test: signature check works (internal)', r.data.ok === true && r.data.kind === 'internal', r.text);
   r = await order({ paymentMethod: 'click' }); const ck = r.data.order;
-  r = await call(`/orders/${ck.id}/payment/link`, { headers: tokenOf(ck) }); check('Click checkout link carries server amount and order id', r.data.url.startsWith('https://my.click.uz/services/pay?') && r.data.url.includes('amount=300000') && r.data.url.includes(`transaction_param=${ck.id}`));
+  r = await call(`/orders/${ck.id}/payment/link`, { headers: tokenOf(ck) }); check('Click checkout link carries server amount and order id', r.data.url.startsWith('https://my.click.uz/services/pay/?') && r.data.url.includes('amount=300000.00') && r.data.url.includes(`transaction_param=${ck.id}`));
   const clickCall = async (path, fields, key = CLICK_KEY) => {
     const f = { click_paydoc_id: '55', error: '0', error_note: 'Success', sign_time: '2026-11-25 10:00:00', ...fields };
     f.sign_string = md5(`${f.click_trans_id}${f.service_id}${key}${f.merchant_trans_id}${f.action === '1' ? f.merchant_prepare_id : ''}${f.amount}${f.action}${f.sign_time}`);

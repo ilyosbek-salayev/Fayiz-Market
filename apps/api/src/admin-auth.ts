@@ -3,12 +3,13 @@
 // Extracted unchanged from index.ts (V2.0 Phase 02); registration order is kept by index.ts.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DUMMY_PASSWORD_HASH, passwordHash, randomToken, safeEqual, verifyPassword } from './password';
+import { DUMMY_PASSWORD_HASH, passwordHash, safeEqual, verifyPassword } from './password';
 import { adminLoginSchema } from '@fayz/shared';
 import { ownerOnly } from './http';
 import { audit, clientIp, limitOr429, fail, parse, sha256, type Env } from './lib';
 import { realtimeUpgrade } from './realtime';
 import { liveSignOut, registerLiveUpgrades } from './live';
+import { loginChallenge, registerSecuritySignIn, requireFresh, startStaffSession } from './security';
 
 
 export function registerAdminAuth(app: Hono<Env>) {
@@ -52,10 +53,13 @@ export function registerAdminAuth(app: Hono<Env>) {
       fail(401, 'INVALID_CREDENTIALS', left > 0 ? `Email yoki parol notoʻgʻri. Yana ${left} ta urinish qoldi.` : 'Email yoki parol notoʻgʻri. Keyingi urinishdan oldin 15 daqiqa kuting.');
     }
     await c.env.DB.prepare('DELETE FROM login_attempts WHERE email=?').bind(normalizedEmail).run();
-    const token = randomToken();
-    await c.env.DB.prepare("INSERT INTO sessions(token_hash,admin_id,expires_at) VALUES(?,?,datetime('now','+7 days'))").bind(await sha256(token), admin!.id).run();
+    // Phase 13: an account with two-step sign-in gets no session yet. An older app shows this message as it is.
+    const challenge = await loginChallenge(c.env, admin!.id);
+    if (challenge) return c.json({ error: { code: 'MFA_REQUIRED', message: 'Bu hisobda ikki bosqichli kirish yoqilgan. Autentifikator ilovasidagi kodni kiriting (kod maydoni boʻlmasa, ilovani yangilang)' }, challenge }, 401);
+    const token = await startStaffSession(c, admin!.id);
     return c.json({ token, admin: { id: admin!.id, email: admin!.email, role: admin!.role, name: admin!.name } });
   });
+  registerSecuritySignIn(app);
   // WebSocket upgrades cannot send an Authorization header: the session token comes as a subprotocol instead.
   app.get('/admin/realtime', c => realtimeUpgrade(c.req.raw, c.env));
   registerLiveUpgrades(app); // Phase 07: /live/* WebSockets authenticate by subprotocol (session token or ticket)
@@ -72,7 +76,7 @@ export function registerAdminAuth(app: Hono<Env>) {
   });
   app.get('/admin/users', async c => { ownerOnly(c); const users = await c.env.DB.prepare('SELECT id,email,role,name,phone,active,created_at AS createdAt FROM admins ORDER BY active DESC,id').all(); return c.json({ users: users.results }); });
   app.post('/admin/users', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const input = await parse(c, adminLoginSchema.extend({ role: z.enum(['manager', 'owner', 'courier']).default('manager'), name: z.string().trim().max(120).default(''), phone: z.string().trim().max(40).default('') }));
     if (input.role === 'courier' && (input.name.length < 2 || !/^\+998\d{9}$/.test(input.phone))) fail(400, 'COURIER_CONTACT', 'Kuryer uchun ism va +998 telefon raqami kerak');
     const row = await c.env.DB.prepare('INSERT INTO admins(email,password_hash,role,name,phone) VALUES(?,?,?,?,?) RETURNING id').bind(input.email.toLowerCase(), await passwordHash(input.password), input.role, input.name, input.phone).first<{ id: number }>();

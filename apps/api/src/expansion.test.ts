@@ -83,8 +83,9 @@ describe('delivery lifecycle', () => {
 
 describe('one-time codes', () => {
   it('produces 6-digit codes and salted hashes', async () => {
+    const local = { ENVIRONMENT: 'development', PUBLIC_BASE_URL: 'http://127.0.0.1:8787' } as never;
     for (let i = 0; i < 50; i++) expect(generateCode()).toMatch(/^\d{6}$/);
-    const a = await hashCode('123456', '+998901234567', 'salt1'), b = await hashCode('123456', '+998901234567', 'salt2');
+    const a = await hashCode(local, '123456', '+998901234567', 'login', 'salt1'), b = await hashCode(local, '123456', '+998901234567', 'login', 'salt2');
     expect(a).toMatch(/^[a-f0-9]{64}$/); expect(a).not.toBe(b);
   });
   it('never enables the development echo in production', () => {

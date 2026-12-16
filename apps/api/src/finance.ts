@@ -8,7 +8,7 @@
 //  • Owner only, flag `finance` (off, not ready). No other role has an approved right to these figures.
 import { z } from 'zod';
 import type { App } from './lib';
-import { audit, fail, idFrom, ownerOnly, settingsMap } from './lib';
+import { audit, fail, idFrom, ownerOnly } from './lib';
 import { limitFrom, pageFrom } from './http';
 import { requireFeature } from './features';
 import { isoUtc } from './commerce';
@@ -31,15 +31,17 @@ export function periodOf(rawFrom: string | undefined, rawTo: string | undefined,
 // ---------- Money events ----------
 /** Money that really came in: what staff recorded, and what a provider performed (also when it was given back later). */
 const MONEY_IN = `SELECT order_id,amount,method,created_at AS at,reference!='' AS has_reference FROM payments
-  UNION ALL SELECT order_id,amount,provider,datetime(performed_ms/1000,'unixepoch'),1 FROM payment_transactions WHERE state IN ('performed','refunded') AND performed_ms IS NOT NULL`;
+  UNION ALL SELECT order_id,amount,provider,datetime(performed_ms/1000,'unixepoch'),1 FROM payment_transactions WHERE state IN ('performed','refunded') AND performed_ms IS NOT NULL AND mode!='test'`;
 /**
  * Money given back. Partial returns on their own day; a provider's refund on the day the provider reported it; a whole refund
  * recorded by the owner = what was received minus what had gone back before. `at` is NULL when the day was not recorded.
  */
 const MONEY_OUT = `SELECT order_id,money AS amount,'partial' AS kind,created_at AS at,reason FROM order_returns WHERE money>0
-  UNION ALL SELECT order_id,amount,provider,datetime(cancelled_ms/1000,'unixepoch'),'' FROM payment_transactions WHERE state='refunded'
+  UNION ALL SELECT order_id,amount,provider,datetime(cancelled_ms/1000,'unixepoch'),'' FROM payment_transactions WHERE state='refunded' AND mode!='test'
   UNION ALL SELECT id,amount,'full',at,payment_note FROM (SELECT o.id,o.payment_note,(SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.order_id=o.id)-(SELECT COALESCE(SUM(money),0) FROM order_returns r WHERE r.order_id=o.id) AS amount,
     (SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id=o.id AND e.event='payment_refunded') AS at FROM orders o WHERE o.payment_status='refunded' AND NOT EXISTS(SELECT 1 FROM payment_transactions t WHERE t.order_id=o.id AND t.state='refunded')) WHERE amount>0`;
+/** Sandbox payments: shown apart, never counted (FIN-002). 'unknown' = written before the mode was recorded; counted, and named. */
+const MODES = "SELECT COALESCE(SUM(CASE WHEN mode='test' THEN amount END),0) AS test,COALESCE(SUM(mode='test'),0) AS testCount,COALESCE(SUM(mode='unknown'),0) AS unknownCount FROM payment_transactions WHERE state='performed' AND datetime(performed_ms/1000,'unixepoch')>=? AND datetime(performed_ms/1000,'unixepoch')<?";
 /** An order still owes money: not cancelled, not paid, not refunded. A started or claimed payment is not money yet. */
 const OPEN = "o.status!='cancelled' AND o.payment_status IN ('pending','verifying','failed')";
 const DUE = `MAX(0,o.total-(SELECT COALESCE(SUM(m.amount),0) FROM (${MONEY_IN}) m WHERE m.order_id=o.id))`;
@@ -63,12 +65,13 @@ async function summary(db: D1Database, p: Period) {
       FROM orders o LEFT JOIN order_pricing x ON x.order_id=o.id WHERE o.status!='cancelled' AND ${within('o.created_at')})`).bind(...range).first<Record<'orders' | 'total' | 'goods' | 'discount' | 'bonus' | 'delivery', number>>(),
     db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE o.payment_status='paid' AND ${within('o.created_at')} AND ${DUE}>0`).bind(...range).first<{ n: number }>(),
   ]);
+  const modes = await db.prepare(MODES).bind(...range).first<{ test: number; testCount: number; unknownCount: number }>();
   const sum = received.reduce((a, r) => a + r.amount, 0), orders = (await db.prepare(`SELECT COUNT(DISTINCT order_id) AS n FROM (${MONEY_IN}) WHERE ${within('at')}`).bind(...range).first<{ n: number }>())!.n;
   return {
     period: { from: p.from, to: p.to, days: p.days },
     received: { amount: sum, orders, methods: received.map(({ method, amount, events }) => ({ method, amount, events })) },
     refunded: refunded!, outstanding: { ...due!, all: dueAll! }, ordered: value!,
-    undatedRefunds: undated!, paidWithoutRecord: unmatched!.n,
+    undatedRefunds: undated!, paidWithoutRecord: unmatched!.n, testPayments: { amount: modes!.test, count: modes!.testCount }, unknownMode: modes!.unknownCount,
   };
 }
 
@@ -89,7 +92,7 @@ export function registerFinance(app: App) {
   app.use('/admin/finance/*', requireFeature('finance'), async (c, next) => { ownerOnly(c); await next(); });
   const query = (c: { req: { query: (k: string) => string | undefined } }) => { const filter = z.enum(FILTERS).safeParse(c.req.query('filter') || 'all'); if (!filter.success) fail(400, 'INVALID_FILTER', 'Filtr notoʻgʻri'); return { period: periodOf(c.req.query('from'), c.req.query('to')), filter: filter.data! }; };
   /** A Payme sandbox payment looks exactly like a real one in the records: while the sandbox is on, say so. */
-  const notices = async (db: D1Database, s: Awaited<ReturnType<typeof summary>>) => ({ paymeTest: s.received.methods.some(m => m.method === 'payme') && (await settingsMap(db)).payme_mode !== 'production' });
+  const notices = async (db: D1Database, s: Awaited<ReturnType<typeof summary>>) => ({ paymeTest: s.testPayments.count > 0 });
 
   app.get('/admin/finance/summary', async c => { const { period } = query(c), s = await summary(c.env.DB, period); return c.json({ ...s, ...(await notices(c.env.DB, s)) }); });
   app.get('/admin/finance/orders', async c => { const { period, filter } = query(c), page = pageFrom(c.req.query('page')), limit = limitFrom(c.req.query('limit')); return c.json({ ...(await rowsOf(c.env.DB, period, filter, limit, (page - 1) * limit)), page, limit }); });

@@ -15,6 +15,7 @@
     "0012_commerce_engine.sql": "495c77d6072dca6d3cb129642fa2434c54fbc463163c0c2e66230e069a8ff03f",
     "0013_crm.sql": "2932879457db739b049b8c937fb944536a75e464b5dfb70d3e65133629994c9e",
     "0014_inventory.sql": "29cae05a37257ed76fa432058f570d7b4f40b3fd4e798e4d1b25b8d7dea3533c",
-    "0015_search_chat_notices.sql": "5e2c0abdbaf5c749c49885ef94f3ef1899e66c33601d59e93672d4ee958cccd8"
+    "0015_search_chat_notices.sql": "5e2c0abdbaf5c749c49885ef94f3ef1899e66c33601d59e93672d4ee958cccd8",
+    "0016_security_payments.sql": "c1d6b3fbb8f5ff8c03056bff4a95fe4980e61e5c48c50620636f19a400e56683"
   }
 }

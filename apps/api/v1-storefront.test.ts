@@ -90,9 +90,17 @@ describe('checkout options', () => {
     const s = { payme_enabled: '1', payme_merchant_id: 'a'.repeat(24), payme_mode: 'test' };
     expect(onlineReady.payme(env(), s)).toBe(false); // no key
     expect(onlineReady.payme(env({ PAYME_KEY: 'prod-only' }), s)).toBe(false); // test mode needs the test key
-    expect(onlineReady.payme(env({ PAYME_TEST_KEY: 'k' }), s)).toBe(true);
-    expect(onlineReady.payme(env({ PAYME_TEST_KEY: 'k' }), { ...s, payme_enabled: '0' })).toBe(false);
-    expect(onlineReady.click(env({ CLICK_SECRET_KEY: 'k' }), { click_enabled: '1', click_service_id: '1', click_merchant_id: '2' })).toBe(true);
+    const local = { ENVIRONMENT: 'development', PUBLIC_BASE_URL: 'http://127.0.0.1:8787' };
+    expect(onlineReady.payme(env({ ...local, PAYME_TEST_KEY: 'k' }), s)).toBe(true);
+    expect(onlineReady.payme(env({ ...local, PAYME_TEST_KEY: 'k' }), { ...s, payme_enabled: '0' })).toBe(false);
+    // Phase 13: a deployed Worker needs the flag `online_payments` too, and production never offers the sandbox (a test card
+    // would pay a real order).
+    const live = { ...s, payme_mode: 'production', feature_online_payments: '1' }, deployed = (x: object) => env({ ENVIRONMENT: 'production', PUBLIC_BASE_URL: 'https://shop.example', PAYME_KEY: 'k', PAYME_TEST_KEY: 'k', CLICK_SECRET_KEY: 'k', ...x });
+    expect(onlineReady.payme(deployed({}), live)).toBe(false);
+    expect(onlineReady.payme(deployed({ FEATURE_PREVIEW: 'online_payments' }), live)).toBe(true);
+    expect(onlineReady.payme(deployed({ FEATURE_PREVIEW: 'online_payments' }), { ...live, payme_mode: 'test' })).toBe(false);
+    expect(onlineReady.click(deployed({}), { click_enabled: '1', click_service_id: '1', click_merchant_id: '2', feature_online_payments: '1' })).toBe(false);
+    expect(onlineReady.click(env({ ...local, CLICK_SECRET_KEY: 'k' }), { click_enabled: '1', click_service_id: '1', click_merchant_id: '2' })).toBe(true);
     expect(onlineReady.click(env(), { click_enabled: '1', click_service_id: '1', click_merchant_id: '2' })).toBe(false);
   });
   it('bank details are shown to the customer only while the transfer is open', () => {

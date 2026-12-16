@@ -159,7 +159,7 @@ async function kpis(db: D1Database, from: string, to: string) {
     db.prepare("SELECT COUNT(*) AS paidOrders FROM orders WHERE payment_status='paid' AND paid_at>=? AND paid_at<?").bind(r.start, r.end),
     // Received money only: staff-recorded ledger (orders not refunded) + provider-performed transactions. Pending is never revenue.
     db.prepare(`SELECT (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded' AND p.created_at>=?1 AND p.created_at<?2)
-      + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND performed_ms>=?3 AND performed_ms<?4) AS revenue`).bind(r.start, r.end, r.startMs, r.endMs),
+      + (SELECT COALESCE(SUM(amount),0) FROM payment_transactions WHERE state='performed' AND mode!='test' AND performed_ms>=?3 AND performed_ms<?4) AS revenue`).bind(r.start, r.end, r.startMs, r.endMs),
     db.prepare("SELECT COALESCE(SUM(CASE WHEN metric='login_success' THEN value END),0) AS logins, COALESCE(SUM(CASE WHEN metric='logout' THEN value END),0) AS logouts, COALESCE(SUM(CASE WHEN metric='app_open' THEN value END),0) AS appOpens FROM analytics_daily WHERE day>=? AND day<=? AND key='' AND metric IN ('login_success','logout','app_open')").bind(from, to),
   ]);
   const k = { ...(sessions.results[0] as Num), ...(regs.results[0] as Num), ...(orders.results[0] as Num), ...(paid.results[0] as Num), ...(revenue.results[0] as Num), ...(auth.results[0] as Num) } as Record<string, number | null>;
@@ -231,7 +231,7 @@ export function registerAnalytics(app: App) {
       db.prepare(`SELECT ${bucket('started_at')} AS b, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors FROM analytics_sessions WHERE started_at>=? AND started_at<? GROUP BY b`).bind(r.start, r.end),
       db.prepare(`SELECT ${bucket('created_at')} AS b, COUNT(*) AS orders FROM orders WHERE created_at>=? AND created_at<? AND status!='cancelled' GROUP BY b`).bind(r.start, r.end),
       db.prepare(`SELECT b, SUM(amount) AS revenue FROM (SELECT ${bucket('p.created_at')} AS b, p.amount FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.payment_status!='refunded' AND p.created_at>=?1 AND p.created_at<?2
-        UNION ALL SELECT ${bucket("datetime(performed_ms/1000,'unixepoch')")} AS b, amount FROM payment_transactions WHERE state='performed' AND performed_ms>=?3 AND performed_ms<?4) GROUP BY b`).bind(r.start, r.end, r.startMs, r.endMs),
+        UNION ALL SELECT ${bucket("datetime(performed_ms/1000,'unixepoch')")} AS b, amount FROM payment_transactions WHERE state='performed' AND mode!='test' AND performed_ms>=?3 AND performed_ms<?4) GROUP BY b`).bind(r.start, r.end, r.startMs, r.endMs),
       db.prepare(`SELECT COUNT(*) AS visit, ${reached(62)} AS catalog, ${reached(60)} AS product, ${reached(56)} AS cart, ${reached(48)} AS checkout, ${reached(32)} AS ordered,
         ${reached(8)} - SUM(CASE WHEN stages & 8 AND stages & 32 THEN 1 ELSE 0 END) AS abandonedCarts FROM analytics_sessions WHERE started_at>=? AND started_at<?`).bind(r.start, r.end),
       db.prepare(`SELECT COUNT(DISTINCT s.session_id) AS confirmed, COUNT(DISTINCT CASE WHEN o.payment_status='paid' THEN s.session_id END) AS paid

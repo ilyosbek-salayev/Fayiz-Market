@@ -65,19 +65,29 @@ export function providerBase(env: Bindings, provider: Provider, real: string): s
 }
 export const clientIp = (c: { req: { header: (name: string) => string | undefined } }) => c.req.header('CF-Connecting-IP') || 'local';
 
+// Keys this isolate has already seen over their limit: further attempts are refused without writing to D1 (a flood of refused
+// sign-ins must not use up the daily writes). Only a shield for this isolate — the count that decides stays in D1. An entry lives
+// at most a minute, so an unlocked key is noticed quickly.
+const refused = new Map<string, number>();
+const REFUSED_MS = 60_000, MAX_REFUSED = 2_000;
 /**
  * Fixed-window counter in D1. Returns false when `key` has already been used `limit` times within
  * `windowSeconds`. Counting happens before the guarded work, so failed attempts count too.
  */
-export async function hit(db: D1Database, key: string, limit: number, windowSeconds: number): Promise<boolean> {
+export async function hit(db: D1Database, key: string, limit: number, windowSeconds: number, now = Date.now()): Promise<boolean> {
+  const until = refused.get(key);
+  if (until && until > now) return false;
   const row = await db.prepare(
     `INSERT INTO rate_limits(key,window_start,count) VALUES(?,CURRENT_TIMESTAMP,1)
      ON CONFLICT(key) DO UPDATE SET
        count=CASE WHEN window_start<=datetime('now',?) THEN 1 ELSE count+1 END,
        window_start=CASE WHEN window_start<=datetime('now',?) THEN CURRENT_TIMESTAMP ELSE window_start END
-     RETURNING count`
-  ).bind(key, `-${windowSeconds} seconds`, `-${windowSeconds} seconds`).first<{ count: number }>();
-  return (row?.count || 0) <= limit;
+     RETURNING count,strftime('%s',window_start)+?-strftime('%s','now') AS left`
+  ).bind(key, `-${windowSeconds} seconds`, `-${windowSeconds} seconds`, windowSeconds).first<{ count: number; left: number }>();
+  if ((row?.count || 0) <= limit) { refused.delete(key); return true; }
+  if (refused.size >= MAX_REFUSED) refused.delete(refused.keys().next().value!);
+  refused.set(key, now + Math.min(REFUSED_MS, Math.max(0, (row?.left || 0) * 1000)));
+  return false;
 }
 export async function limitOr429(db: D1Database, key: string, limit: number, windowSeconds: number, message = 'Juda koʻp urinish. Birozdan keyin qayta urinib koʻring.') {
   if (!(await hit(db, key, limit, windowSeconds))) fail(429, 'RATE_LIMITED', message);
@@ -90,7 +100,9 @@ export async function orderEvent(db: D1Database, orderId: number, actorType: 'ad
   await db.prepare('INSERT INTO order_events(order_id,actor_type,actor_id,event,detail) VALUES(?,?,?,?,?)').bind(orderId, actorType, actorId, event, typeof detail === 'string' ? detail : JSON.stringify(detail)).run();
 }
 
-export const uzPhone = z.string().trim().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX koʻrinishida boʻlishi kerak');
+/** One spelling for a number however it was typed: «90 123-45-67», «998901234567», «+998 (90) 123 45 67» → +998901234567. */
+export const normalizePhone = (raw: string) => { const d = raw.replace(/[\s()\-.]/g, ''); return /^\d{9}$/.test(d) ? '+998' + d : /^998\d{9}$/.test(d) ? '+' + d : d; };
+export const uzPhone = z.string().max(40).transform(normalizePhone).pipe(z.string().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX koʻrinishida boʻlishi kerak'));
 export const strongPassword = z.string().min(10, 'Parol kamida 10 ta belgi').max(200);
 export const coordinates = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000).optional() });
 

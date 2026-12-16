@@ -3,10 +3,11 @@
 // staff bearer tokens or per-order access tokens.
 import { z } from 'zod';
 import type { App, Customer } from './lib';
-import { clientIp, fail, isProduction, limitOr429, parse, sha256, strongPassword, uzPhone } from './lib';
-import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, generateCode, hashCode, sendSms, smsStatus } from './otp';
+import { clientIp, fail, isProduction, limitOr429, parse, sha256, strongPassword, uzPhone, type Bindings } from './lib';
+import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, generateCode, hashCode, otpKeyReady, sendSms, smsReady, smsStatus } from './otp';
+import { ctxOf } from './http';
 import { codeEmail, emailStatus, sendEmail } from './email';
-import { DUMMY_PASSWORD_HASH, passwordHash, randomToken, verifyPassword } from './password';
+import { DUMMY_PASSWORD_HASH, passwordHash, randomToken, safeEqual, verifyPassword } from './password';
 import { botIdFromToken, verifyTelegramLogin } from './telegram';
 import { customerOrderView } from './delivery';
 
@@ -36,14 +37,25 @@ const emailSchema = z.string().trim().toLowerCase().max(254).email('Email manzil
 type CodeStore = { table: 'otp_codes'; column: 'phone' } | { table: 'email_codes'; column: 'email' };
 const SMS: CodeStore = { table: 'otp_codes', column: 'phone' }, EMAIL: CodeStore = { table: 'email_codes', column: 'email' };
 
-async function consumeOtp(db: D1Database, phone: string, purpose: string, code: string, store: CodeStore = SMS) {
+/** Stores a fresh code; false when one was issued less than a minute ago — also when two requests arrive together. */
+async function issueCode(env: Bindings, store: CodeStore, to: string, purpose: string, code: string) {
+  const salt = randomToken().slice(0, 32);
+  const row = await env.DB.prepare(`INSERT INTO ${store.table}(${store.column},purpose,code_hash,expires_at) SELECT ?1,?2,?3,datetime('now','+${OTP_TTL_SECONDS} seconds')
+    WHERE NOT EXISTS(SELECT 1 FROM ${store.table} WHERE ${store.column}=?1 AND created_at>datetime('now','-60 seconds'))`).bind(to, purpose, `${salt}:${await hashCode(env, code, to, purpose, salt)}`).run();
+  return row.meta.changes > 0;
+}
+/** How many paid messages may leave in a day, whoever asks: a distributed flood must not empty the SMS balance. */
+const SMS_PER_DAY = 500;
+
+async function consumeOtp(env: Bindings, phone: string, purpose: string, code: string, store: CodeStore = SMS) {
+  const db = env.DB;
   const row = await db.prepare(`SELECT id,code_hash,attempts FROM ${store.table} WHERE ${store.column}=? AND purpose=? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY id DESC LIMIT 1`).bind(phone, purpose).first<{ id: number; code_hash: string; attempts: number }>();
   if (!row) fail(400, 'CODE_EXPIRED', 'Kod muddati tugagan yoki soʻralmagan. Yangi kod oling');
   if (row!.attempts >= OTP_MAX_ATTEMPTS) fail(429, 'TOO_MANY_ATTEMPTS', 'Urinishlar tugadi. Yangi kod oling');
   const attempt = await db.prepare(`UPDATE ${store.table} SET attempts=attempts+1 WHERE id=? AND attempts<? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP RETURNING attempts`).bind(row!.id, OTP_MAX_ATTEMPTS).first<{ attempts: number }>();
   if (!attempt) fail(429, 'TOO_MANY_ATTEMPTS', 'Urinishlar tugadi. Yangi kod oling');
   const [salt, hash] = row!.code_hash.split(':');
-  if (!/^\d{6}$/.test(code) || (await hashCode(code, phone, salt)) !== hash) fail(400, 'INVALID_CODE', `Kod notoʻgʻri. Qolgan urinish: ${Math.max(0, OTP_MAX_ATTEMPTS - attempt!.attempts)}`);
+  if (!/^\d{6}$/.test(code) || !safeEqual(await hashCode(env, code, phone, purpose, salt), hash || '')) fail(400, 'INVALID_CODE', `Kod notoʻgʻri. Qolgan urinish: ${Math.max(0, OTP_MAX_ATTEMPTS - attempt!.attempts)}`);
   const used = await db.prepare(`UPDATE ${store.table} SET consumed_at=CURRENT_TIMESTAMP WHERE id=? AND consumed_at IS NULL`).bind(row!.id).run();
   if (!used.meta.changes) fail(400, 'CODE_EXPIRED', 'Kod allaqachon ishlatilgan');
 }
@@ -57,13 +69,13 @@ export function registerCustomers(app: App) {
     const sms = smsStatus(c.env);
     const username = (await c.env.DB.prepare("SELECT value FROM settings WHERE key='telegram_bot_username'").first<{ value: string }>())?.value || '';
     const email = emailStatus(c.env);
-    return c.json({ phone: { enabled: sms.configured || sms.devEcho, devEcho: sms.devEcho, codeLogin: true }, email: { enabled: email.configured || email.devEcho, devEcho: email.devEcho }, telegram: { enabled: !!c.env.TELEGRAM_BOT_TOKEN && !!username, botUsername: username || null, botId: c.env.TELEGRAM_BOT_TOKEN ? botIdFromToken(c.env.TELEGRAM_BOT_TOKEN) : null }, password: true });
+    return c.json({ phone: { enabled: await smsReady(c.env), devEcho: sms.devEcho, codeLogin: true }, email: { enabled: (email.configured && otpKeyReady(c.env)) || email.devEcho, devEcho: email.devEcho }, telegram: { enabled: !!c.env.TELEGRAM_BOT_TOKEN && !!username, botUsername: username || null, botId: c.env.TELEGRAM_BOT_TOKEN ? botIdFromToken(c.env.TELEGRAM_BOT_TOKEN) : null }, password: true });
   });
 
   app.post('/auth/otp', async c => {
     const { phone, purpose } = await parse(c, z.object({ phone: uzPhone, purpose: z.enum(['register', 'reset', 'link', 'login']) }));
     const sms = smsStatus(c.env);
-    if (!sms.configured && !sms.devEcho) fail(503, 'SMS_NOT_CONFIGURED', 'SMS orqali tasdiqlash hozircha ishlamaydi. Telegram orqali kiring yoki keyinroq urinib koʻring');
+    if (!await smsReady(c.env)) fail(503, 'SMS_NOT_CONFIGURED', 'SMS orqali tasdiqlash hozircha ishlamaydi. Telegram orqali kiring yoki keyinroq urinib koʻring');
     if (purpose === 'link') requireCustomer(c);
     // The per-IP limit comes first so the "already registered" answer cannot be used for bulk enumeration.
     await limitOr429(c.env.DB, `otp-ip:${clientIp(c)}`, 20, 3600);
@@ -73,15 +85,15 @@ export function registerCustomers(app: App) {
     const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM otp_codes WHERE phone=? AND created_at>datetime('now','-60 seconds')").bind(phone).first<{ n: number }>();
     if (recent?.n) fail(429, 'RESEND_TOO_SOON', 'Yangi kodni 60 soniyadan keyin soʻrang');
     await limitOr429(c.env.DB, `otp-phone-hour:${phone}`, 5, 3600, 'Bu raqamga juda koʻp kod soʻraldi. 1 soatdan keyin urinib koʻring');
-    // A reset for an unknown number answers like a success so the endpoint does not reveal who is registered.
-    const send = purpose !== 'reset' || !!existing;
-    const code = generateCode(), salt = randomToken().slice(0, 16);
-    if (send) {
-      await c.env.DB.prepare(`INSERT INTO otp_codes(phone,purpose,code_hash,expires_at) VALUES(?,?,?,datetime('now','+${OTP_TTL_SECONDS} seconds'))`).bind(phone, purpose, `${salt}:${await hashCode(code, phone, salt)}`).run();
-      if (sms.configured) {
-        try { await sendSms(c.env, phone, `Fayz Market tasdiqlash kodi: ${code}. Kodni hech kimga bermang.`); }
-        catch (error) { console.error(JSON.stringify({ event: 'sms_failed', error: String(error) })); fail(502, 'SMS_FAILED', 'SMS yuborilmadi. Birozdan keyin qayta urinib koʻring'); }
-      }
+    // A reset for an unknown number looks the same from outside: same answer, same speed, and a stored code nobody receives, so a
+    // wrong guess is answered the same way too.
+    const send = purpose !== 'reset' || !!existing, code = generateCode();
+    if (send && sms.configured) await limitOr429(c.env.DB, 'sms-day', SMS_PER_DAY, 86_400, 'Bugun SMS yuborib boʻlmaydi. Telegram yoki parol bilan kiring');
+    if (!await issueCode(c.env, SMS, phone, purpose, code)) fail(429, 'RESEND_TOO_SOON', 'Yangi kodni 60 soniyadan keyin soʻrang');
+    if (send && sms.configured) {
+      const job = sendSms(c.env, phone, `Fayz Market tasdiqlash kodi: ${code}. Kodni hech kimga bermang.`).then(() => true, error => { console.error(JSON.stringify({ event: 'sms_failed', error: String(error) })); return false; });
+      if (purpose === 'reset') ctxOf(c)?.waitUntil(job);
+      else if (!await job) { await c.env.DB.prepare('UPDATE otp_codes SET consumed_at=CURRENT_TIMESTAMP WHERE phone=? AND purpose=? AND consumed_at IS NULL').bind(phone, purpose).run(); fail(502, 'SMS_FAILED', 'SMS yuborilmadi. Birozdan keyin qayta urinib koʻring'); }
     }
     return c.json({ ok: true, expiresIn: OTP_TTL_SECONDS, resendIn: 60, ...(sms.devEcho && !isProduction(c.env) && send ? { devCode: code } : {}) });
   });
@@ -90,7 +102,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/email/otp', async c => {
     const { email, purpose } = await parse(c, z.object({ email: emailSchema, purpose: z.enum(['register', 'login', 'reset', 'link']) }));
     const status = emailStatus(c.env);
-    if (!status.configured && !status.devEcho) fail(503, 'EMAIL_NOT_CONFIGURED', 'Email orqali tasdiqlash hozircha ishlamaydi. Telefon yoki Telegram orqali kiring');
+    if (!(status.configured && otpKeyReady(c.env)) && !status.devEcho) fail(503, 'EMAIL_NOT_CONFIGURED', 'Email orqali tasdiqlash hozircha ishlamaydi. Telefon yoki Telegram orqali kiring');
     if (purpose === 'link') requireCustomer(c);
     await limitOr429(c.env.DB, `otp-ip:${clientIp(c)}`, 20, 3600);
     const existing = await c.env.DB.prepare('SELECT id,password_hash FROM customers WHERE email=?').bind(email).first<{ id: number; password_hash: string | null }>();
@@ -99,15 +111,13 @@ export function registerCustomers(app: App) {
     const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM email_codes WHERE email=? AND created_at>datetime('now','-60 seconds')").bind(email).first<{ n: number }>();
     if (recent?.n) fail(429, 'RESEND_TOO_SOON', 'Yangi kodni 60 soniyadan keyin soʻrang');
     await limitOr429(c.env.DB, `otp-email-hour:${email}`, 5, 3600, 'Bu emailga juda koʻp kod soʻraldi. 1 soatdan keyin urinib koʻring');
-    // Login and reset for an unknown address answer like a success so the endpoint does not reveal who is registered.
-    const send = purpose === 'register' || purpose === 'link' || !!existing;
-    const code = generateCode(), salt = randomToken().slice(0, 16);
-    if (send) {
-      await c.env.DB.prepare(`INSERT INTO email_codes(email,purpose,code_hash,expires_at) VALUES(?,?,?,datetime('now','+${OTP_TTL_SECONDS} seconds'))`).bind(email, purpose, `${salt}:${await hashCode(code, email, salt)}`).run();
-      if (status.configured) {
-        try { await sendEmail(c.env, email, codeEmail(code, purpose)); }
-        catch (error) { console.error(JSON.stringify({ event: 'email_failed', error: String(error) })); fail(502, 'EMAIL_FAILED', 'Xat yuborilmadi. Birozdan keyin qayta urinib koʻring'); }
-      }
+    // Login and reset for an unknown address look the same from outside (see the phone codes above).
+    const send = purpose === 'register' || purpose === 'link' || !!existing, code = generateCode();
+    if (!await issueCode(c.env, EMAIL, email, purpose, code)) fail(429, 'RESEND_TOO_SOON', 'Yangi kodni 60 soniyadan keyin soʻrang');
+    if (send && status.configured) {
+      const job = sendEmail(c.env, email, codeEmail(code, purpose)).then(() => true, error => { console.error(JSON.stringify({ event: 'email_failed', error: String(error) })); return false; });
+      if (purpose === 'login' || purpose === 'reset') ctxOf(c)?.waitUntil(job);
+      else if (!await job) fail(502, 'EMAIL_FAILED', 'Xat yuborilmadi. Birozdan keyin qayta urinib koʻring');
     }
     return c.json({ ok: true, expiresIn: OTP_TTL_SECONDS, resendIn: 60, ...(status.devEcho && !isProduction(c.env) && send ? { devCode: code } : {}) });
   });
@@ -115,7 +125,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/email/register', async c => {
     const input = await parse(c, z.object({ email: emailSchema, code: z.string(), name: z.string().trim().min(2).max(120), password: strongPassword.optional() }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.email, 'register', input.code, EMAIL);
+    await consumeOtp(c.env, input.email, 'register', input.code, EMAIL);
     if (await c.env.DB.prepare('SELECT id FROM customers WHERE email=?').bind(input.email).first()) fail(409, 'EMAIL_TAKEN', 'Bu email roʻyxatdan oʻtgan');
     const row = await c.env.DB.prepare('INSERT INTO customers(email,email_verified_at,name,password_hash) VALUES(?,CURRENT_TIMESTAMP,?,?) RETURNING *').bind(input.email, input.name, input.password ? await passwordHash(input.password) : null).first<CustomerRow>();
     return c.json({ token: await startSession(c.env.DB, row!.id), customer: view(row!) }, 201);
@@ -125,7 +135,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/email/login', async c => {
     const input = await parse(c, z.object({ email: emailSchema, code: z.string() }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.email, 'login', input.code, EMAIL);
+    await consumeOtp(c.env, input.email, 'login', input.code, EMAIL);
     const row = await c.env.DB.prepare('SELECT * FROM customers WHERE email=? AND email_verified_at IS NOT NULL').bind(input.email).first<CustomerRow>();
     if (!row) fail(400, 'INVALID_CODE', 'Kod notoʻgʻri');
     return c.json({ token: await startSession(c.env.DB, row!.id), customer: view(row!) });
@@ -134,7 +144,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/email/reset', async c => {
     const input = await parse(c, z.object({ email: emailSchema, code: z.string(), password: strongPassword }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.email, 'reset', input.code, EMAIL);
+    await consumeOtp(c.env, input.email, 'reset', input.code, EMAIL);
     const row = await c.env.DB.prepare('UPDATE customers SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE email=? RETURNING *').bind(await passwordHash(input.password), input.email).first<CustomerRow>();
     if (!row) fail(400, 'INVALID_CODE', 'Kod notoʻgʻri');
     await c.env.DB.prepare('DELETE FROM customer_sessions WHERE customer_id=?').bind(row!.id).run(); // log out every device
@@ -144,7 +154,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/email/link', async c => {
     const me = requireCustomer(c);
     const input = await parse(c, z.object({ email: emailSchema, code: z.string() }));
-    await consumeOtp(c.env.DB, input.email, 'link', input.code, EMAIL);
+    await consumeOtp(c.env, input.email, 'link', input.code, EMAIL);
     if (await c.env.DB.prepare('SELECT id FROM customers WHERE email=? AND id!=?').bind(input.email, me.id).first()) fail(409, 'EMAIL_TAKEN', 'Bu email boshqa hisobga bogʻlangan');
     const row = await c.env.DB.prepare('UPDATE customers SET email=?,email_verified_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? RETURNING *').bind(input.email, me.id).first<CustomerRow>();
     return c.json({ customer: view(row!) });
@@ -157,7 +167,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/phone/login', async c => {
     const input = await parse(c, z.object({ phone: uzPhone, code: z.string().max(12), name: z.string().trim().max(120).optional() }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.phone, 'login', input.code);
+    await consumeOtp(c.env, input.phone, 'login', input.code);
     let row = await c.env.DB.prepare('SELECT * FROM customers WHERE phone=?').bind(input.phone).first<CustomerRow>();
     const isNew = !row;
     if (row && !row.phone_verified_at) row = await c.env.DB.prepare('UPDATE customers SET phone_verified_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? RETURNING *').bind(row.id).first<CustomerRow>();
@@ -168,7 +178,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/register', async c => {
     const input = await parse(c, z.object({ phone: uzPhone, code: z.string(), password: strongPassword, name: z.string().trim().min(2).max(120) }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.phone, 'register', input.code);
+    await consumeOtp(c.env, input.phone, 'register', input.code);
     const row = await c.env.DB.prepare('INSERT INTO customers(phone,phone_verified_at,name,password_hash) VALUES(?,CURRENT_TIMESTAMP,?,?) RETURNING *').bind(input.phone, input.name, await passwordHash(input.password)).first<CustomerRow>();
     return c.json({ token: await startSession(c.env.DB, row!.id), customer: view(row!) }, 201);
   });
@@ -190,7 +200,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/password/reset', async c => {
     const input = await parse(c, z.object({ phone: uzPhone, code: z.string(), password: strongPassword }));
     await limitOr429(c.env.DB, `verify-ip:${clientIp(c)}`, 30, 3600);
-    await consumeOtp(c.env.DB, input.phone, 'reset', input.code);
+    await consumeOtp(c.env, input.phone, 'reset', input.code);
     const row = await c.env.DB.prepare('UPDATE customers SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE phone=? RETURNING *').bind(await passwordHash(input.password), input.phone).first<CustomerRow>();
     if (!row) fail(400, 'INVALID_CODE', 'Kod notoʻgʻri');
     await c.env.DB.prepare('DELETE FROM customer_sessions WHERE customer_id=?').bind(row!.id).run(); // log out every device
@@ -234,7 +244,7 @@ export function registerCustomers(app: App) {
   app.post('/auth/phone/link', async c => {
     const me = requireCustomer(c);
     const input = await parse(c, z.object({ phone: uzPhone, code: z.string() }));
-    await consumeOtp(c.env.DB, input.phone, 'link', input.code);
+    await consumeOtp(c.env, input.phone, 'link', input.code);
     const taken = await c.env.DB.prepare('SELECT id FROM customers WHERE phone=? AND id!=?').bind(input.phone, me.id).first();
     if (taken) fail(409, 'PHONE_TAKEN', 'Bu raqam boshqa hisobga bogʻlangan');
     const row = await c.env.DB.prepare('UPDATE customers SET phone=?,phone_verified_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? RETURNING *').bind(input.phone, me.id).first<CustomerRow>();

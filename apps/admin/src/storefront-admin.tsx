@@ -237,7 +237,7 @@ function BannerEditor({ banner, categories, upload, busy, onClose, onSave }: { b
 }
 
 // ---------------------------------------------------------------- Order payment
-type Txn = { id: number; provider: string; providerTxnId: string; amount: number; state: string; createdMs: number; performedMs: number | null; cancelledMs: number | null; cancelReason: number | null };
+type Txn = { id: number; provider: string; providerTxnId: string; amount: number; state: string; createdMs: number; performedMs: number | null; cancelledMs: number | null; cancelReason: number | null; /** Phase 13: 'test' = the provider's sandbox, not money */ mode?: 'live' | 'test' | 'unknown' };
 export type PaymentRow = { id: number; amount: number; method: string; reference: string; note: string; createdAt: string; recordedByName?: string; recordedByEmail?: string };
 type PayOrder = { id: number; total: number; status: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFeePending?: boolean };
 const txnStates: Record<string, string> = { created: 'Kutilmoqda', performed: 'Bajarildi', cancelled: 'Bekor qilindi', refunded: 'Qaytarildi' };
@@ -252,7 +252,7 @@ export function OrderPayment({ order, payments, transactions, role, request, onC
   const run = async (task: () => Promise<unknown>, text: string) => { setBusy(true); setResult(null); try { await task(); setResult({ ok: true, text }); setMode(''); setReason(''); onChanged(); } catch (e) { setResult({ ok: false, text: friendlyError(e) }); } finally { setBusy(false); } };
   const setStatus = (to: string, note = '') => run(() => request(`/admin/orders/${order.id}/payment`, { method: 'PATCH', body: JSON.stringify({ from: status, status: to, note }) }), 'Toʻlov holati yangilandi');
   const open = ['pending', 'verifying', 'failed'].includes(status) && order.status !== 'cancelled';
-  const online = transactions.some(t => t.state === 'performed');
+  const online = transactions.some(t => t.state === 'performed'), clickPaid = transactions.some(t => t.state === 'performed' && t.provider === 'click');
   const remaining = Math.max(0, order.total - paid);
   const onlineMethod = method === 'payme' || method === 'click';
   // «Toʻlovni tasdiqlash»: the whole remaining amount was received. Server-side it is one ledger row + «paid»,
@@ -264,7 +264,7 @@ export function OrderPayment({ order, payments, transactions, role, request, onC
     <div className="pay-summary"><div><span className="t-caption">Toʻlangan</span><strong className="num">{money(paid)}</strong></div><div><span className="t-caption">Qolgan</span><strong className="num">{money(Math.max(0, order.total - paid))}</strong></div>{order.paidAt && <div><span className="t-caption">Toʻlov sanasi</span><strong>{formatDateTime(order.paidAt)}</strong></div>}</div>
     {order.paymentNote && <p className="t-caption">{status === 'failed' ? 'Xato sababi' : 'Izoh'}: {order.paymentNote}</p>}
     {transactions.length > 0 && <div className="table-wrap flush"><table className="table compact"><thead><tr><th>Provayder</th><th>Tranzaksiya ID</th><th className="r">Summa</th><th>Holat</th><th>Vaqt</th></tr></thead><tbody>
-      {transactions.map(t => <tr key={t.id}><td>{paymentMethodNames[t.provider] || t.provider}</td><td className="num break">{t.providerTxnId}</td><td className="r num">{money(t.amount)}</td><td>{txnStates[t.state] || t.state}{t.cancelReason != null && t.state !== 'performed' ? ` (${t.cancelReason})` : ''}</td><td className="nowrap t-muted">{formatDateTime(new Date(t.performedMs || t.cancelledMs || t.createdMs).toISOString())}</td></tr>)}
+      {transactions.map(t => <tr key={t.id}><td>{paymentMethodNames[t.provider] || t.provider}{t.mode === 'test' && <> <span className="badge badge-preparing">Sinov</span></>}</td><td className="num break">{t.providerTxnId}</td><td className="r num">{money(t.amount)}</td><td>{txnStates[t.state] || t.state}{t.cancelReason != null && t.state !== 'performed' ? ` (${t.cancelReason})` : ''}</td><td className="nowrap t-muted">{formatDateTime(new Date(t.performedMs || t.cancelledMs || t.createdMs).toISOString())}</td></tr>)}
     </tbody></table></div>}
     {payments.length > 0 && <ul className="line-items">{payments.map(p => <li key={p.id}><span className="li-name">{paymentMethodNames[p.method] || p.method}{p.reference && <span className="t-caption num"> · {p.reference}</span>}<span className="t-caption"> · {formatDateTime(p.createdAt)}{p.recordedByName || p.recordedByEmail ? ` · ${p.recordedByName || p.recordedByEmail}` : ''}</span></span><span className="num">{money(p.amount)}</span></li>)}</ul>}
     {open && !onlineMethod && <div className="pay-confirm">
@@ -289,11 +289,13 @@ export function OrderPayment({ order, payments, transactions, role, request, onC
       {status !== 'pending' && <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => setStatus('pending')}>Kutilmoqda</button>}
       {status !== 'failed' && <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => setMode('failed')}>Muvaffaqiyatsiz</button>}
     </div>}
-    {role === 'owner' && status === 'paid' && !online && <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => setMode('refund')}><Icon name="history" size={16} />Pul qaytarildi deb belgilash</button>}
-    {status === 'paid' && online && <p className="t-caption">Onlayn toʻlov: qaytarish {paymentMethodNames[transactions.find(t => t.state === 'performed')!.provider]} kabinetida bajariladi, holat avtomatik yangilanadi.</p>}
+    {role === 'owner' && status === 'paid' && (!online || clickPaid) && <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => setMode('refund')}><Icon name="history" size={16} />Pul qaytarildi deb belgilash</button>}
+    {status === 'paid' && clickPaid && <p className="t-caption">Click toʻlovi: avval pulni Click kabinetida qaytaring, keyin shu yerda belgilang. Click bu haqda doʻkonga xabar yubormaydi.</p>}
+    {status === 'paid' && online && !clickPaid && <p className="t-caption">Onlayn toʻlov: qaytarish {paymentMethodNames[transactions.find(t => t.state === 'performed')!.provider]} kabinetida bajariladi, holat avtomatik yangilanadi.</p>}
     {mode && <div className="resolve-box">
       <Field label={mode === 'failed' ? 'Sabab (mijozga koʻrinadi)' : 'Qaytarish sababi'} hint="Audit jurnaliga yoziladi"><textarea className="input" rows={2} value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></Field>
-      <div className="form-actions"><button type="button" className="btn btn-quiet" onClick={() => { setMode(''); setReason(''); }}>Bekor qilish</button><button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < (mode === 'failed' ? 3 : 5)} onClick={() => mode === 'failed' ? setStatus('failed', reason.trim()) : run(() => request(`/admin/orders/${order.id}/refund`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) }), 'Qaytarish qayd etildi')}>Tasdiqlash</button></div>
+      {mode === 'refund' && clickPaid && <Field label="Click qaytarish raqami" hint="Click kabinetidagi amal raqami"><input className="input" value={reference} maxLength={120} onChange={e => setReference(e.target.value)} /></Field>}
+      <div className="form-actions"><button type="button" className="btn btn-quiet" onClick={() => { setMode(''); setReason(''); }}>Bekor qilish</button><button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < (mode === 'failed' ? 3 : 5) || (mode === 'refund' && clickPaid && reference.trim().length < 3)} onClick={() => mode === 'failed' ? setStatus('failed', reason.trim()) : run(() => request(`/admin/orders/${order.id}/refund`, { method: 'POST', body: JSON.stringify({ reason: reason.trim(), ...(clickPaid ? { providerReference: reference.trim() } : {}) }) }), 'Qaytarish qayd etildi')}>Tasdiqlash</button></div>
     </div>}
     {order.status === 'cancelled' && <p className="t-caption">Bekor qilingan buyurtmaga toʻlov yozilmaydi.</p>}
   </section>;

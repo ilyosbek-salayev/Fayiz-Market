@@ -959,3 +959,25 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
 .msg.mine p { border-color: transparent; border-radius: 16px 16px 6px 16px; background: var(--accent); color: var(--on-accent); }
 .notice-center .section-row .link-btn { color: var(--text); }
 .case-inner { margin: 8px 0 0; font-size: 14px; }
+
+/* V2.0 Phase 13: «Xavfsizlik» and «Toʻlovlar» */
+.state-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.state-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.state-text { flex: 1 1 180px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.state-action { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.state-action .btn { min-height: 44px; }
+.review-box { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--accent); border-radius: 18px; }
+.review-box h4 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.all-clear { display: flex; align-items: center; gap: 8px; margin: 0; }
+.security-panel, .payments-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.security-panel .line-items .num { white-space: normal; }
+.security-panel .section-row { flex-wrap: wrap; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.qr { display: block; width: min(240px, 70vw); height: auto; margin: 0 auto; border-radius: 12px; }
+.secret-key { overflow-wrap: anywhere; font-weight: 700; color: var(--text); }
+.code-grid { list-style: none; margin: 0; padding: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; border: 1px solid var(--line); border-radius: 14px; font-weight: 700; letter-spacing: .04em; text-align: center; }
+.check-row { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.check-row input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.login-card { min-width: 0; max-width: 100%; }
+.login-card .btn-block { white-space: normal; height: auto; min-height: 48px; }
+@media (max-width: 479px) { .state-row .state-action { flex: 1 1 100%; margin-left: 0; } .state-action .btn { flex: 1; } }

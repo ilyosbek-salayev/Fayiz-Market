@@ -34,6 +34,8 @@ import { registerInventory } from './inventory';
 import { registerFinance } from './finance';
 import { registerNotices } from './notices';
 import { registerCaseMessages } from './case-messages';
+import { registerSecurity } from './security';
+import { registerPaymentsOverview } from './payments-overview';
 
 export { OrderHub };
 
@@ -98,5 +100,7 @@ registerInventory(app);
 registerFinance(app);
 registerNotices(app);
 registerCaseMessages(app);
+registerSecurity(app);
+registerPaymentsOverview(app);
 
 export default app;

@@ -1,0 +1,55 @@
+// V2.0 Phase 13 — migration and rollback rehearsal on an ISOLATED local D1: a shop with payments made by the PREVIOUS code (git archive
+// of ROLLBACK_COMMIT, default a65c990) gets migration 0016, the new Worker uses it, the previous Worker runs on it, then the new one
+// again. Nobody is locked out and no payment is lost on the way.      node scripts/v1/phase13-rollback.mjs
+import { execFileSync, spawn } from 'node:child_process';
+import { createHmac, randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), OLD = process.env.ROLLBACK_COMMIT || 'a65c990';
+const PORT = Number(process.env.QA_PORT || 8906), API = `http://127.0.0.1:${PORT}`;
+const results = []; const check = (ok, name, detail = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail ? ' — ' + JSON.stringify(detail).slice(0, 400) : ''}`); console.log(results.at(-1)); };
+const alive = () => fetch(API + '/health').then(r => r.json(), () => null), pause = ms => new Promise(r => setTimeout(r, ms));
+if (await alive()) { console.error(`Port ${PORT} is in use`); process.exit(2); }
+const dir = mkdtempSync(path.join(tmpdir(), 'fayz-p13rb-')), db = path.join(dir, 'db'), old = path.join(dir, 'old'); mkdirSync(old); mkdirSync(db);
+execFileSync('bash', ['-c', `git -C "${ROOT}" archive ${OLD} apps/api packages package.json tsconfig.base.json | tar -x -C "${old}"`]);
+// Third-party modules are shared; the workspace package must be the OLD one.
+mkdirSync(path.join(old, 'node_modules/@fayz'), { recursive: true });
+for (const e of readdirSync(path.join(ROOT, 'node_modules'))) if (e !== '@fayz') symlinkSync(path.join(ROOT, 'node_modules', e), path.join(old, 'node_modules', e));
+symlinkSync(path.join(old, 'packages/shared'), path.join(old, 'node_modules/@fayz/shared'));
+const migrate = root => execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'fayz-market', '--local', '--persist-to', db], { cwd: path.join(root, 'apps/api'), env: { ...process.env, CI: '1' }, stdio: 'ignore' });
+const MASTER = randomBytes(32).toString('base64');
+let worker;
+const start = async root => { worker = spawn('npx', ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(PORT), '--inspector-port', '0', '--persist-to', db, ...['ENVIRONMENT:development', 'OTP_DEV_ECHO:1', `INTEGRATIONS_MASTER_KEY:${MASTER}`, 'BOOTSTRAP_SECRET:qa-bootstrap', `PUBLIC_BASE_URL:${API}`, `APP_ORIGIN:${API}`, 'FEATURE_PREVIEW:promotions,loyalty,crm,inventory,finance,smart_search,chat,notification_center,sms_otp,online_payments,admin_2fa,owner_recovery'].flatMap(v => ['--var', v])], { cwd: path.join(root, 'apps/api'), stdio: 'ignore', detached: true }); for (let i = 0; i < 120; i++) { const h = await alive(); if (h) return h; await pause(500); } throw new Error('Worker did not start'); };
+const stop = async () => { try { process.kill(-worker.pid); } catch { /* gone */ } for (let i = 0; i < 40 && await alive(); i++) await pause(250); };
+const call = async (p, method = 'GET', body, auth) => { const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => null) }; };
+const sql = command => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'fayz-market', '--local', '--persist-to', db, '--json', '--command', command], { cwd: path.join(ROOT, 'apps/api'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))[0].results;
+let code = 1;
+const b32 = s => { let bits = ''; for (const c of s) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'); return Buffer.from(bits.match(/.{8}/g).map(x => parseInt(x, 2))); }, totp = secret => { const m = Buffer.alloc(8); m.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000))); const x = createHmac('sha1', b32(secret)).update(m).digest(), o = x[19] & 15; return String((x.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0'); };
+try {
+  // ---------- A working shop before Phase 13, with a Payme transaction made by the old code ----------
+  migrate(old); let h = await start(old); check(h.schema.ok && h.schema.applied < '0016', `previous Worker (${OLD}) on its own schema ${h.schema.applied}`, h.schema); const hasFinance = h.schema.applied >= '0014';
+  const who = { email: 'p13rb@example.invalid', password: 'Phase13Rollback-2026' }; await call('/admin/bootstrap', 'POST', who); const owner = 'Bearer ' + (await call('/admin/login', 'POST', who)).data.token, KEY = 'payme-mock-' + randomBytes(8).toString('hex');
+  await call('/admin/payment-settings', 'PUT', { cash: true, cardTerminal: false, bankTransfer: false, bankTransferDetails: '', pickup: false, deliveryFeeMode: 'free' }, owner); const cat = (await call('/admin/categories', 'POST', { name: 'Sinov', slug: 'sinov' }, owner)).data.id, p = (await call('/admin/products', 'POST', { name: 'Quloqchin', slug: 'quloqchin', description: '', categoryId: cat, price: 100000, stock: 50, active: true, featured: false, images: [] }, owner)).data.id;
+  await call('/admin/integrations/payme', 'PUT', { payme_merchant_id: randomBytes(12).toString('hex'), payme_mode: 'production' }, owner); await call('/admin/integrations/payme/secrets', 'PUT', { PAYME_KEY: KEY }, owner); await call('/admin/integrations/payme', 'PUT', { enabled: true }, owner);
+  const signUp = async phone => { const otp = await call('/auth/otp', 'POST', { phone, purpose: 'login' }); return call('/auth/phone/login', 'POST', { phone, code: otp.data.devCode, name: 'Ali Sinov' }); }, ali = (await signUp('+998905000001')).data, auth = 'Customer ' + ali.token;
+  const buy = async (paymentMethod = 'payme') => (await call('/orders', 'POST', { customerName: 'Ali Sinov', phone: '+998905000001', address: 'Toshkent, 1-uy', note: '', items: [{ productId: p, quantity: 1 }], paymentMethod }, auth)).data.order, payme = (method, params) => call('/payments/payme', 'POST', { jsonrpc: '2.0', id: 1, method, params }, 'Basic ' + Buffer.from('Paycom:' + KEY).toString('base64')), make = (o, id) => payme('CreateTransaction', { id, time: Date.now(), amount: o.total * 100, account: { order_id: String(o.id) } }), status = async id => (await call('/admin/orders/' + id, 'GET', undefined, owner)).data.order.paymentStatus;
+  const o1 = await buy(), o2 = await buy(); await make(o1, 'old-1'); await payme('PerformTransaction', { id: 'old-1' }); await make(o2, 'old-2'); check(await status(o1.id) === 'paid' && await status(o2.id) === 'verifying', 'before: one payment done, one on its way'); await stop();
+
+  // ---------- Migration on real data ----------
+  const COUNT = 'SELECT (SELECT COUNT(*) FROM orders) AS o,(SELECT COUNT(*) FROM payment_transactions) AS t,(SELECT SUM(amount) FROM payment_transactions) AS a,(SELECT COUNT(*) FROM sessions) AS s,(SELECT COUNT(*) FROM customer_sessions) AS c,(SELECT COUNT(*) FROM order_events) AS e,(SELECT SUM(stock) FROM products) AS q'; const before = sql(COUNT)[0]; migrate(ROOT); const after = sql(COUNT)[0]; check(JSON.stringify(before) === JSON.stringify(after), 'the migration changes no existing row', { before, after });
+  h = await start(ROOT); check(h.schema.applied >= '0016_security_payments.sql' && h.schema.ok, 'new Worker on 0016', h.schema); check((await call('/admin/me', 'GET', undefined, owner)).status === 200 && (await call('/auth/me', 'GET', undefined, auth)).status === 200, 'nobody is signed out by the migration'); check((await payme('PerformTransaction', { id: 'old-2' })).data.result?.state === 2 && await status(o2.id) === 'paid', 'a payment started by the old code is confirmed by the new one');
+  if (hasFinance) { await call('/admin/features/finance', 'PUT', { enabled: true }, owner); const d = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10), f = (await call(`/admin/finance/summary?from=${d}&to=${d}`, 'GET', undefined, owner)).data; check(f.received.amount === 200000 && f.unknownMode === 2, 'old transactions are counted and named «mode not recorded»', f); }
+  await call('/admin/features/admin_2fa', 'PUT', { enabled: true }, owner); check((await call('/admin/security/mfa/start', 'POST', {}, owner)).data.error?.code === 'REAUTH_REQUIRED', 'a session opened by the old code has to prove the password before sensitive actions'); await call('/admin/security/verify', 'POST', { password: who.password }, owner); const st = (await call('/admin/security/mfa/start', 'POST', {}, owner)).data, conf = await call('/admin/security/mfa/confirm', 'POST', { code: totp(st.secret) }, owner); check(conf.status === 200 && (await call('/admin/login', 'POST', who)).data.error?.code === 'MFA_REQUIRED', 'two-step sign-in switched on');
+  const o3 = await buy(), otp = await call('/auth/otp', 'POST', { phone: '+998905000002', purpose: 'login' }); await make(o3, 'new-3'); await stop();
+
+  // ---------- The previous Worker on the new schema ----------
+  h = await start(old); check(h.schema.applied >= '0016' && h.schema.ok, `previous Worker (${OLD}) is healthy on the new schema`, h.schema); const inn = await call('/admin/login', 'POST', who); check(inn.status === 200 && inn.data.token && (await call('/admin/me', 'GET', undefined, owner)).status === 200, 'previous Worker: the owner is not locked out (password only), open sessions live on');
+  check((await payme('PerformTransaction', { id: 'new-3' })).data.result?.state === 2 && await status(o3.id) === 'paid' && (await call('/auth/phone/login', 'POST', { phone: '+998905000002', code: otp.data.devCode })).status === 400 && (await signUp('+998905000003')).status === 201, 'previous Worker: confirms a payment the new one started; a code issued a moment before is simply asked again'); const o4 = await buy('cash'); check(o4?.id && (await call(`/admin/orders/${o4.id}/payment/confirm`, 'POST', {}, owner)).status === 200, 'previous Worker: cash works'); await stop();
+
+  // ---------- Forward again ----------
+  await start(ROOT); check((await call('/admin/login', 'POST', who)).data.error?.code === 'MFA_REQUIRED' && sql('SELECT COUNT(*) AS n FROM admin_recovery_codes')[0].n === 10, 'forward again: the second step and the recovery codes are still there'); check(sql("SELECT COUNT(*) AS n FROM payment_transactions WHERE state='performed'")[0].n === 3 && sql("SELECT COUNT(*) AS n FROM order_events WHERE event='payment_received'")[0].n === 3, 'the payment history is whole: three payments, three events');
+} catch (e) { check(false, 'script completed', String(e?.stack || e)); }
+finally { await stop(); rmSync(dir, { recursive: true, force: true }); const failed = results.filter(r => r.startsWith('FAIL')).length; console.log(`\nPASS ${results.length - failed} · FAIL ${failed}`); code = failed ? 1 : 0; }
+process.exit(code);

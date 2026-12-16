@@ -8,6 +8,7 @@
 //  • A module whose `ready` is false cannot be switched on (409), so unfinished V2.0 work stays dark in production.
 //  • A flag only hides or shows a module. It never replaces authorization: register `requireFeature()` AFTER the
 //    route's auth middleware (requireAdmin / customerSession) and keep the role checks inside the handlers.
+import { requireFresh } from './security';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { audit, fail, parse, putSettings, settingsMap, type Env, ownerOnly } from './lib';
@@ -44,7 +45,8 @@ export const FEATURES = {
   notification_center: { default: false, ready: false, phase: 'V2 12', description: 'Bildirishnomalar markazi (oʻqilgan holat serverda)' },
   sms_otp: { default: false, ready: false, phase: 'V2 13', description: 'SMS orqali kirish kodi' },
   online_payments: { default: false, ready: false, phase: 'V2 13', description: 'Onlayn toʻlov (Payme/Click) yangi oqimi' },
-  admin_2fa: { default: false, ready: false, phase: 'V2 13', description: 'Xodimlar uchun ikki bosqichli kirish' },
+  admin_2fa: { default: false, ready: false, phase: 'V2 13', description: 'Xodimlar xavfsizligi: ikki bosqichli kirish, seanslar, qayta tasdiqlash' },
+  owner_recovery: { default: false, ready: false, phase: 'V2 13', description: 'Egasi parolini tiklash kodi bilan qayta qoʻyishi', requires: ['admin_2fa'] },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
@@ -85,7 +87,7 @@ export function registerFeatures(app: Hono<Env>) {
     return c.json({ features: FEATURE_KEYS.map(key => ({ key, ...FEATURES[key], requires: (FEATURES[key] as FeatureDef).requires ?? [], ready: allowed(key, c.env), enabled: isFeatureEnabled(s, key, c.env), stored: s[`feature_${key}`] ?? null })) });
   });
   app.put('/admin/features/:key', async c => {
-    ownerOnly(c);
+    ownerOnly(c); await requireFresh(c);
     const key = c.req.param('key');
     if (!isFeatureKey(key)) fail(404, 'NOT_FOUND', 'Bunday funksiya yoʻq');
     const { enabled } = await parse(c, z.object({ enabled: z.boolean() }));
