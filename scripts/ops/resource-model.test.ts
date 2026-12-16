@@ -20,7 +20,7 @@ describe('resource and cost model (Phase 14)', () => {
   it('every scenario costs less with this phase than before it, and more customers never cost less', () => {
     const days = SCENARIOS.map(s => day(s)), old = SCENARIOS.map(s => day(s, 'before')); for (const k of ['workerRequests', 'd1Read', 'd1Written', 'doRequests'] as const) { days.forEach((d, i) => expect(d[k], `${k} ${i}`).toBeLessThan(old[i][k])); for (let i = 1; i < days.length; i++) expect(days[i][k]).toBeGreaterThan(days[i - 1][k]); }
   });
-  it('one modelled visit is near the measured one (8 230 → about 3 000 rows after the last change, 37 requests without pictures)', () => {
+  it('one modelled visit asks about as often as the measured one (37 requests without pictures)', () => {
     const s = { customers: 1000, deliveries: 0.8, products: 500, dashboards: 1, cache: 0.25 }, d = day(s, 'after', ASSUMED, 1), visits = 1000 * ASSUMED.sessionsPerCustomer; expect((d.asks.shopping + d.asks.statistics + d.asks.waiting) / visits).toBeGreaterThan(22); expect((d.asks.shopping + d.asks.statistics + d.asks.waiting) / visits).toBeLessThan(40); expect(MEASURED.after.analyticsPerSession).toBe(6);
   });
   it('the report names assumptions apart and has all five scenarios', () => { const t = report(); for (const x of ['100 / 10', '1 000 / 50', '5 000 / 100', '10 000 / 500', '20 000 / 1 000', 'Paid: asosiy toʻlov', 'Paid: ortigʻi']) expect(t).toContain(x); });

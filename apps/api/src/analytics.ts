@@ -236,7 +236,7 @@ export function registerAnalytics(app: App) {
         ${reached(8)} - SUM(CASE WHEN stages & 8 AND stages & 32 THEN 1 ELSE 0 END) AS abandonedCarts FROM analytics_sessions WHERE started_at>=? AND started_at<?`).bind(r.start, r.end),
       db.prepare(`SELECT COUNT(DISTINCT s.session_id) AS confirmed, COUNT(DISTINCT CASE WHEN o.payment_status='paid' THEN s.session_id END) AS paid
         FROM analytics_sessions s JOIN analytics_orders ao ON ao.session_id=s.session_id JOIN orders o ON o.id=ao.order_id
-        WHERE s.started_at>=? AND s.started_at<? AND (o.status IN ('confirmed','preparing','shipped','delivered') OR o.payment_status='paid')`).bind(r.start, r.end),
+        WHERE s.started_at>=? AND s.started_at<? AND (+o.status IN ('confirmed','preparing','shipped','delivered') OR +o.payment_status='paid')`).bind(r.start, r.end), // from the visits of the period to their orders, not the other way round
       db.prepare(`SELECT platform, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors, ${reached(32)} AS ordering FROM analytics_sessions WHERE started_at>=? AND started_at<? GROUP BY platform ORDER BY sessions DESC`).bind(r.start, r.end),
       db.prepare(`SELECT platform, app_version AS appVersion, build, os, COUNT(*) AS sessions FROM analytics_sessions WHERE started_at>=? AND started_at<? GROUP BY 1,2,3,4 ORDER BY sessions DESC LIMIT 12`).bind(r.start, r.end),
       db.prepare(`SELECT source, campaign, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors, ${reached(32)} AS ordering FROM analytics_sessions WHERE started_at>=? AND started_at<? GROUP BY source, campaign ORDER BY sessions DESC LIMIT 20`).bind(r.start, r.end),

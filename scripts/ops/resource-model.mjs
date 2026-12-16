@@ -13,7 +13,7 @@ export const MEASURED = {
   after: {
     catalogue: (N) => 191 + 0.4 * N /* the number of goods is counted for the first page of a question */, search: (N) => 60 + 1.15 * N, related: (N) => 60 + 0.42 * N, product: () => 85, home: () => 160,
     quote: () => 65, checkout: () => 233, checkoutWritten: 38, customerOrders: () => 20, guestOrder: () => 20, notices: () => 60, analytics: () => 29, analyticsWritten: 8.5, analyticsPerSession: 6,
-    sync: () => 130, courierSync: () => 110, live: (_N, _M, T) => 60 + T, orders: () => 50, dashboardOpen: (N, M, T) => 3 * M + 1.5 * N + 3 * T + 600, courierList: () => 810, dispatcher: () => 95,
+    sync: () => 130, courierSync: () => 110, live: (_N, _M, T) => 60 + T, orders: () => 50, dashboardOpen: (N, M, T) => 3 * M + 1.5 * N + 6 * T + 700, courierList: () => 810, dispatcher: () => 95,
     step: () => 136, stepWritten: 14, requestsPerSignal: 3, courierHears: 'own', pollFinished: 0, dashboardCalm: true,
   },
   before: {
@@ -23,7 +23,7 @@ export const MEASURED = {
     step: () => 136, stepWritten: 12, requestsPerSignal: 5, courierHears: 'all', pollFinished: 1, dashboardCalm: false,
   },
   /** One delivery of 30 minutes with a live map (scripts/v1/phase14-delivery.mjs): messages in, RPC + upgrades, rows of the object. */
-  delivery: { messages: 280, hubCalls: 24, hubRead: 40, hubWritten: 14, workerRequests: 45 },
+  delivery: { messages: 281, hubCalls: 23, hubRead: 24, hubWritten: 10, workerRequests: 48 },
   /** Requests of one real five-minute session without pictures, orders and notices (scripts/ui-qa/phase14-shopper.mjs). */
   session: { open: 6, catalogue: 3, perProduct: 3 },
   /** Local database file: one row of `analytics_sessions` with its indexes. */
