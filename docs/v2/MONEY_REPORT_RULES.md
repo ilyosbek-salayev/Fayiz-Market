@@ -24,7 +24,7 @@ migration. Whole soʻm. Days are Tashkent days (UTC+5), both ends of a period in
 | Courier fee not agreed yet | «yetkazish narxi hali aniqlanmagan», not added |
 | Whole refund without a recorded day | apart, in no period |
 | Order marked paid without a full payment record | counted orders, no invented sum |
-| Payme in sandbox mode | warning; the records do not tell sandbox and real payments apart (FIN-002) |
+| Sandbox payments | shown apart, never counted (Phase 13, FIN-002); rows older than 0016 are counted and named «mode not recorded» |
 | Whether the owner really handed over the cash of a refund | not known: the figure is «recorded as given back» |
 | Purchase price method | «Foyda: tannarx usuli tanlangach koʻrinadi» — no cost, margin or profit anywhere |
 | Shop expenses | not recorded, so no result is called «sof foyda» |

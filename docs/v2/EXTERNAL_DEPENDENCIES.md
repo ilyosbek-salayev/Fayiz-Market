@@ -19,7 +19,7 @@ Secrets are listed by **name only**; values live in Cloudflare secrets or encryp
 | Payme (Paycom) | online payment | `payments.ts`, `PAYME_KEY`/`PAYME_TEST_KEY` | code only, disabled | commission | no (licensed provider) |
 | Click | online payment | `payments.ts`, `CLICK_SECRET_KEY` | code only, disabled | commission | no |
 | Google Play In-App Updates | customer APK updates | `StoreUpdates.java` | only after Play listing | free | no |
-| Fiscal (OFD / soliq) | receipts | — | NOT IMPLEMENTED | — | legal requirement to confirm (Phase 13) |
+| Fiscal (OFD / soliq) | receipts | — | NOT IMPLEMENTED; needs IKPU, package code, VAT per product ([PAYMENT_PROVIDERS.md](PAYMENT_PROVIDERS.md)) | — | legal requirement still to confirm (owner) |
 
 ## Runtime libraries (licences)
 

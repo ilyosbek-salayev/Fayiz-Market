@@ -61,6 +61,18 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 13 (2026-12-17, local commit `83d05bc`; logs `artifacts/reports/phase13/final/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 286/286 (security 5) |
+| `phase13-verify` · `phase13-rollback` (a65c990, 38e61ce) | 75/75 ×3 · 15/15, 14/14 |
+| 22 other API runs · integration | 1071/1071 · 38/38 |
+| `phase13-ui` · 20 other UI suites | 42/42 ×3 · 812/812 |
+
+Eskiz, FCM, Payme and Click were a local mock: not a sandbox result. Width checks must compare with the size that was asked for: a phone
+browser widens the page when something sticks out (older suites still use `innerWidth`, QA-004).
+
 ## Phase 12 (2026-12-16, local commits `90b1e25`, `ce8a05b`; logs `artifacts/reports/phase12/{final,final-ui}/`)
 
 | Suite | Result |

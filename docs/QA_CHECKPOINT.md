@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-17 — V2.0 Phase 13 sign-in codes, staff security, Payme, Click (local `83d05bc`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 286/286 | vitest |
+| Codes, 2FA, sessions, provider callbacks, races, sandbox money, log without secrets | 75/75 ×3 (local mock) | scripts/v1/phase13-verify.mjs |
+| Migration 0016 and the previous Worker on it | 15/15 · 14/14 | scripts/v1/phase13-rollback.mjs |
+| Owner and customer screens, QR read back | 42/42 ×3 | scripts/ui-qa/phase13-ui.mjs |
+| Other API + integration · other UI | 1071/1071 + 38/38 · 812/812 | scripts/v1/*, scripts/ui-qa/* |
+| NOT verified | — | real SMS, provider sandbox, real payment, staging, phones, CPU |
+
 ## 2026-12-16 — V2.0 Phase 12 search, messages, notices (local; not pushed)
 
 | Check | Result | How |

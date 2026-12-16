@@ -1,6 +1,6 @@
 # Phase 13 preparation — Authentication, Payments & Security
 
-Not started. Starts only after the owner accepts [PHASE_12_REPORT.md](PHASE_12_REPORT.md).
+Done locally: [PHASE_13_REPORT.md](PHASE_13_REPORT.md).
 
 | Ready to reuse | Where |
 |---|---|

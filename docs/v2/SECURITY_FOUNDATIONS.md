@@ -1,5 +1,7 @@
 # Security foundations (V2.0 Phase 02) — design, nothing enabled in production
 
+**Built locally in Phase 13: [ACCOUNT_SECURITY.md](ACCOUNT_SECURITY.md).** This page is the original design.
+
 Findings: [SECURITY_AUDIT.md](SECURITY_AUDIT.md). Code added in Phase 02 is library-level only; no route, migration
 or sign-in change. Implementation is Phase 13, behind the `admin_2fa` feature (registry: `apps/api/src/features.ts`,
 `ready: false` → cannot be switched on).

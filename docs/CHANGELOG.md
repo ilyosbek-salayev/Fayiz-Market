@@ -3,6 +3,16 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 13: sign-in codes, staff security, Payme and Click (local commits only; NOT pushed, flags off)
+
+- One-time codes: the earlier code really ends when a new one is issued (it could be used again before), keyed hash, one SMS for
+  simultaneous requests, no hint who is registered. Staff: two-step sign-in, recovery codes, own sessions, password before sensitive
+  actions. Migration 0016.
+- Payme and Click compared with the official documents and corrected; sandbox payments are never money (FIN-002); unclear payments go
+  to «Tekshirish kerak»; a manual refund and its day are written together (FIN-003). Only a local mock was used.
+- Fixed for every version: two simultaneous provider confirmations wrote two events and notices; the own check of Payme / Click failed
+  until the method was switched on.
+
 ## 2026-12-16 — V2.0 Phase 12: search, similar products, messages, notification centre (local commits only; NOT pushed, flags off)
 
 - Search: Uzbek Latin / Cyrillic / Russian, any apostrophe, word starts, typos, synonyms, SKU and barcode, variant filter, best match
