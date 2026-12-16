@@ -61,6 +61,21 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 10 (2026-12-16, local commit `df77af1`, isolated Workers; logs `artifacts/reports/phase10/final/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 269/269 (inventory 7, xlsx 6) |
+| `phase10-verify` · `phase10-rollback` (`93d145e`, live `38e61ce`) | 75/75 ×3 · 12/12 ×2 |
+| `phase09-verify` · `phase09-rollback` · `phase08-verify` · `phase08-rollback` · `phase07-verify` · 11 other API suites · integration | 93/93 ×3 · 11/11 · 92/92 · 10/10 · 71/71 · 579/579 · 38/38 |
+| `phase10-ui` (admin 320–1440, customer 320–1280, uz/ru, light/dark) | 47/48, then 50/50 twice after the test was corrected |
+| 17 earlier UI suites | 684/684 on the first run |
+
+`phase10-ui` first run: the script pressed «Buyurtma berish» while the price was still loading (button disabled by design), so the second
+customer never ordered. It now checks both checkouts and holds both requests until they reach the server together. Set-up that earlier runs
+missed is fixed in the runner: `CHROME_PATH` and an own Worker on 8788 for `expansion`, `QA_DENY_GEO=1` for `real-device-fixes`.
+NOT TESTED: staging, Android, phones, scanners, Excel, Electron.
+
 ## Phase 09 (2026-12-16, local commit `eb7c91e`, isolated Workers; logs `artifacts/reports/phase09/final/`)
 
 | Suite | Result |

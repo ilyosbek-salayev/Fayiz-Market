@@ -41,11 +41,11 @@ Not done on purpose: subcategories (schema, CX-001), popular-by-sales (CX-002), 
 Customer accounts (OTP/Telegram need providers; 0 customers so far); Payme/Click (not enabled, never run
 against a real provider); routing (no ORS/Google key configured); Android push (device receipt not tested); Web Push
 (real iPhone not tested); Play In-App Updates (only once on Play); iOS native targets (unsigned); discount field
-Promotion engine, promo codes and points: built locally in Phase 08, flags off ([PHASE_08_REPORT.md](PHASE_08_REPORT.md)); `inventory_adjustments` table exists but no inventory UI.
+Promotion engine, promo codes and points: built locally in Phase 08, flags off ([PHASE_08_REPORT.md](PHASE_08_REPORT.md)); inventory UI: Phase 10, flag off.
 
 ## D. Missing for V2.0
 
-Russian localization; CRM (built locally in Phase 09, flag off — [PHASE_09_REPORT.md](PHASE_09_REPORT.md)); advanced inventory
+Russian localization; CRM (built locally in Phase 09, flag off — [PHASE_09_REPORT.md](PHASE_09_REPORT.md)); advanced inventory (built locally in Phase 10, flag off — [PHASE_10_REPORT.md](PHASE_10_REPORT.md))
 (suppliers, purchase orders, low-stock alerts); finance reports (cash reconciliation, exports); own routing/navigation
 engine; offline map packs; live GPS streaming with ETA; full-text search and recommendations; notification center;
 owner self-service account recovery / 2FA; staff permissions finer than three roles; automated quota telemetry.

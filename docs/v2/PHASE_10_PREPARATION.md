@@ -1,6 +1,6 @@
 # Phase 10 preparation — Advanced Inventory
 
-Not started. Starts only after the owner accepts [PHASE_09_REPORT.md](PHASE_09_REPORT.md).
+Done locally on 2026-12-16: [PHASE_10_REPORT.md](PHASE_10_REPORT.md). The text below is the starting point of that phase.
 
 | Ready to reuse | Where |
 |---|---|

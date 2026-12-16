@@ -2,8 +2,8 @@
 
 **Holat (2026-12-16): pushga tayyor, egasi tasdigʻi kutilmoqda.** Push, deploy, production D1 yozuvi bajarilmagan.
 
-> **Phase 09 dan keyin (2026-12-16):** lokal `main` uchida endi Phase 09 (migratsiya 0013) ham bor. Bu reja faqat `14f4600` uchun:
-> aynan shu SHA push qilinadi, `git push origin main` ISHLATILMAYDI — u 0013 ni ham olib chiqadi.
+> **Phase 09 dan keyin (2026-12-16):** lokal `main` uchida endi Phase 09 (migratsiya 0013) va Phase 10 (0014) ham bor. Bu reja faqat `14f4600` uchun:
+> aynan shu SHA push qilinadi, `git push origin main` ISHLATILMAYDI — u 0013 va 0014 ni ham olib chiqadi.
 
 ## 1. Git
 

@@ -3,6 +3,15 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-16 — V2.0 Phase 10: Fayz Inventory Engine (local commits only; NOT pushed, flag off)
+
+- Append-only stock journal written by database triggers; `stock` keeps its meaning for every app. Reservations, suppliers, receipts
+  with purchase prices, returns to suppliers, stock counts, damaged goods, SKU and barcodes, reconciliation.
+- Goods returned by a customer are recorded apart from the money: a refund never puts anything on sale.
+- Import and bulk edit with a server preview; real XLSX besides CSV. Optional reservation time (owner's policy; none by default).
+- API (additive): `/admin/inventory/*`, `reservedUntil` on an order. Migration **0014** (additive, not applied in production), with the
+  missing index on `order_items(order_id)`. A variant with warehouse history is switched off instead of deleted.
+
 ## 2026-12-16 — V2.0 Phase 09: Fayz CRM Engine (local commits only; NOT pushed, flag off)
 
 - Customer list and card from existing data (orders, points, promotions, reviews); owner-defined segments; staff notes; cases

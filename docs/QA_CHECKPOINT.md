@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-16 — V2.0 Phase 10 inventory (local `df77af1`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 269/269 | vitest |
+| TEST A–H, receipts, counts, rights, flag off/on | 75/75 ×3; fails when a protection is removed | scripts/v1/phase10-verify.mjs |
+| Migration of a working shop and rollback: `93d145e`, live `38e61ce` | 12/12 each | scripts/v1/phase10-rollback.mjs |
+| Other API suites + integration | 856/856 + 38/38 | scripts/v1/*, integration.mjs |
+| `phase10-ui` + 17 earlier UI suites | 50/50 (after a test fix) + 684/684 | visible Chrome, temporary profiles |
+| NOT verified | — | staging, Android, phones, scanners, Excel, Electron |
+
 ## 2026-12-16 — V2.0 Phase 09 CRM (local `eb7c91e`; not pushed)
 
 | Check | Result | How |
