@@ -75,6 +75,8 @@ try {
   const open = async (url, width, { height = 844, store = {} } = {}) => {
     const ctx = await browser.createBrowserContext(), page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${url} ${width}: ${e.message}`));
     await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700 });
+    // The page keeps its focus whichever window of the Mac is in front (losing it closes the suggestions, as it should).
+    await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await page.evaluateOnNewDocument(s => { for (const [k, x] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, x); }, store);
     await page.goto(UI + url, { waitUntil: 'networkidle2' }); return { page, ctx };
   };
@@ -95,7 +97,9 @@ try {
 
   // Filters
   await type(me, 'oyna'); await until(me, async () => (await names(me)).length === 1); await tap(me, 'Filtr', '.tool-btn'); check(await sees(me, 'Rang', '.sheet') && await sees(me, 'Shaffof', '.sheet'), 'the filter offers the variants that exist'); await tap(me, 'Shaffof', '.sheet .chip'); await shot(me, 'customer-390-filter'); await tap(me, 'Natijalarni koʻrsatish'); check(await sees(me, 'Rang: Shaffof', '.active-filters') && await until(me, async () => (await names(me)).length === 1), 'an active variant filter is visible');
-  await me.evaluate(() => [...document.querySelectorAll('.tool-btn')].at(-1).click()); await until(me, () => me.$('.sheet input[type=checkbox]')); await me.click('.sheet input[type=checkbox]'); await tap(me, 'Natijalarni koʻrsatish'); check(await sees(me, 'Mahsulot topilmadi') && await tap(me, 'Filtrlarni tozalash', '.main button') && await until(me, async () => (await names(me)).length === 1) && await me.$eval(FIELD, e => e.value) === 'oyna' && !(await text(me, '.active-filters')).includes('Rang'), '«Filtrlarni tozalash» removes the filters and keeps the text'); await me.keyboard.press('Escape');
+  await me.evaluate(() => [...document.querySelectorAll('.tool-btn')].at(-1).click()); await until(me, () => me.$('.sheet input[type=checkbox]')); await me.click('.sheet input[type=checkbox]'); const ticked = await me.$eval('.sheet input[type=checkbox]', e => e.checked).catch(() => null); await tap(me, 'Natijalarni koʻrsatish');
+  const none = await sees(me, 'Mahsulot topilmadi'), seen = await text(me, '.catalog-tools'), cleared = await tap(me, 'Filtrlarni tozalash', '.main button'), again = await until(me, async () => (await names(me)).length === 1 && !(await text(me, '.active-filters')).includes('Rang'));
+  check(ticked && none && cleared && again && await me.$eval(FIELD, e => e.value) === 'oyna', '«Filtrlarni tozalash» removes the filters and keeps the text', { ticked, none, cleared, again, seen, now: (await text(me, '.main')).slice(0, 300), focus: await me.evaluate(() => [document.hasFocus(), document.visibilityState]) }); await me.keyboard.press('Escape');
 
   // Back to the same place
   await type(me, 'gilof'); await until(me, async () => (await names(me)).length >= 20); await me.evaluate(() => document.activeElement?.blur()); await tap(me, 'Filtr', '.tool-btn'); await until(me, () => me.$('.sheet')); await me.evaluate(() => [...document.querySelectorAll('.sheet input.num')][1].focus()); await me.keyboard.type('76000'); await tap(me, 'Natijalarni koʻrsatish'); await sees(me, 'gacha', '.active-filters'); for (let i = 0; i < 12; i++) { await me.evaluate(() => scrollBy(0, 700)); await pause(120); } await pause(900); await me.evaluate(() => scrollTo(0, document.body.scrollHeight * .6)); await pause(400);
