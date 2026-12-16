@@ -29,7 +29,9 @@ export const productExtrasSchema = z.object({
 });
 export type ProductOption = z.infer<typeof productOptionSchema>;
 export type ProductAttribute = z.infer<typeof productAttributeSchema>;
-export type ProductVariant = { id: number; options: Record<string, string>; label: string; price: number; comparePrice: number; stock: number; image: string; active: boolean };
+/** V2.0 Phase 08 (additive): price of one unit with the running product promotion. */
+export type ProductPromo = { id: number; name: string; nameRu: string; price: number; percent: number; endsAt: string | null };
+export type ProductVariant = { id: number; options: Record<string, string>; label: string; price: number; comparePrice: number; stock: number; image: string; active: boolean; promo?: ProductPromo };
 /** «Qora · 128 GB» — option values in the product's axis order. */
 export function variantLabel(options: Record<string, string>, axes?: { name: string }[]): string {
   const keys = axes?.length ? axes.map(a => a.name).filter(k => k in options) : Object.keys(options);
@@ -53,6 +55,7 @@ export type Product = ProductInput & {
   /** V1 1.2.2+: absent on older servers. */
   comparePrice?: number; options?: ProductOption[]; attributes?: ProductAttribute[];
   variantCount?: number; priceFrom?: number; priceTo?: number; variants?: ProductVariant[];
+  promo?: ProductPromo; promoLabels?: { id: number; name: string; nameRu: string; kind: string; buy?: number; get?: number }[];
 };
 export type Category = z.infer<typeof categorySchema> & { id: number };
 export type CartItem = { product: Product; quantity: number };

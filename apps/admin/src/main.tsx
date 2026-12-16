@@ -26,6 +26,7 @@ import { HintButton } from '../../../packages/ui/src/hint';
 import { configureMaps, type MapsConfig } from '../../../packages/ui/src/maps';
 import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { NavigationAdminPanel } from './navigation-admin';
+import { CommerceView, Lines, OrderReturns, type OrderCommerce } from './commerce-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
 import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
@@ -37,8 +38,8 @@ declare global { interface Window { fayzDesktop?: { request: (input: { path: str
 
 const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
 registerServiceWorker();
-type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
-type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
+type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'promos' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
+type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { id?: number; name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
 type Report = { orders: { orders: number; ordered_total: number; delivered_total: number }; payments: { received_total: number; verifying?: number }; inventory: { products: number; units: number; low?: number; out?: number }; daily: { day: string; orders: number; total: number }[]; today?: { orders: number; total: number } };
@@ -53,6 +54,7 @@ const views: [View, string, IconName, string][] = [
   ['products', 'Mahsulotlar', 'box', 'Katalog, narx va qoldiq'],
   ['categories', 'Kategoriyalar', 'layers', 'Katalog boʻlimlari'],
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
+  ['promos', 'Aksiyalar', 'tag', 'Chegirma, promokod, bonus ballar va siyosat'],
   ['couriers', 'Kuryer', 'courier', 'Kuryerlar va faol yetkazmalar'],
   ['staff', 'Xodimlar', 'users', 'Rollar va ruxsatlar'],
   ['banners', 'Bannerlar', 'image', 'Bosh sahifadagi reklama va eʼlonlar'],
@@ -61,7 +63,7 @@ const views: [View, string, IconName, string][] = [
   ['integrations', 'Integratsiyalar', 'plug', 'Toʻlov, xarita, SMS, Telegram, push'],
 ];
 /** Which views a role may open (server checks stay authoritative; this only hides what would answer 403). */
-const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers'].includes(key) || role === 'owner' || role === 'manager');
+const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers', 'promos'].includes(key) || role === 'owner' || role === 'manager');
 /** Phone bottom bar (mockup admin 02): the rest lives in «Barcha boʻlimlar». */
 const TABS: [View, string, IconName][] = [['dashboard', 'Panel', 'grid'], ['orders', 'Buyurtmalar', 'receipt'], ['couriers', 'Kuryer', 'courier'], ['staff', 'Xodimlar', 'users']];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
@@ -101,6 +103,10 @@ function App() {
   const [me, setMe] = useState<Me | null>(null); const [extras, setExtras] = useState<OrderExtras | null>(null);
   const [publicSettings, setPublicSettings] = useState<Record<string, string>>({}); const [notices, setNotices] = useState<Notice[]>([]);
   const mapsKey = publicSettings.google_maps_key || '';
+  // Phase 08: the «Aksiyalar» section exists only while one of its modules is switched on (the server answers 404 otherwise).
+  const promotionsOn = publicSettings.feature_promotions === '1', loyaltyOn = publicSettings.feature_loyalty === '1';
+  const visibleViews = views.filter(([key]) => allowedView(key, role) && (key !== 'promos' || promotionsOn || loyaltyOn));
+  const [orderCommerce, setOrderCommerce] = useState<OrderCommerce>({ pricing: null, returns: [] });
   const [themeMode, setThemeMode, darkTheme] = useAdminTheme();
   const brand = useBrand(publicSettings.store_name !== undefined ? { name: publicSettings.store_name || 'Fayz Market', tagline: publicSettings.brand_tagline ?? '', logoLight: publicSettings.brand_logo_light || '', logoDark: publicSettings.brand_logo_dark || '' } : null);
   const loadPublic = () => request<{ settings: Record<string, string> }>('/settings').then(r => setPublicSettings(r.settings)).catch(() => undefined);
@@ -235,7 +241,7 @@ function App() {
     setProduct(current => current.images.includes(data.url) ? current : ({ ...current, images: [...current.images, data.url] }));
   };
   const saveCategory = (event: React.FormEvent) => { event.preventDefault(); execute(async () => { await request(category.id ? `/admin/categories/${category.id}` : '/admin/categories', { method: category.id ? 'PUT' : 'POST', body: JSON.stringify({ name: category.name, slug: category.slug }) }); setCategory({ id: 0, name: '', slug: '' }); await load('categories'); }); };
-  const fetchOrder = async (id: number) => { const data = await request<{ order: Order; payments: PaymentRow[]; transactions?: any[] } & OrderExtras>(`/admin/orders/${id}`); setSelectedOrder(data.order); setPayments(data.payments); setTransactions(data.transactions || []); setExtras({ delivery: data.delivery, events: data.events, courierLocation: data.courierLocation, courierRating: data.courierRating, reviews: data.reviews }); };
+  const fetchOrder = async (id: number) => { const data = await request<{ order: Order; payments: PaymentRow[]; transactions?: any[] } & OrderExtras & Partial<OrderCommerce>>(`/admin/orders/${id}`); setSelectedOrder(data.order); setOrderCommerce({ pricing: data.pricing ?? null, returns: data.returns ?? [] }); setPayments(data.payments); setTransactions(data.transactions || []); setExtras({ delivery: data.delivery, events: data.events, courierLocation: data.courierLocation, courierRating: data.courierRating, reviews: data.reviews }); };
   // Opening an order marks it seen for this person (badge «unread», synced to their other devices).
   const openOrder = (id: number) => execute(async () => { await fetchOrder(id); void request(`/admin/orders/${id}/view`, { method: 'POST' }).catch(() => undefined); }, '');
   /** A change arrived from the server: reload what is on screen without spinners or messages. */
@@ -331,7 +337,7 @@ function App() {
     <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Boʻlimlar">
       <div className="side-brand"><BrandMark size={40} brand={brand} dark={darkTheme} /><div><strong className="side-title-phone">Barcha boʻlimlar</strong><strong className="side-title-desk">{brand.name}</strong><span>Boshqaruv paneli</span></div><button className="icon-btn side-close" onClick={closeMenu} aria-label="Menyuni yopish"><Icon name="close" /></button></div>
       {/* Phone: «Barcha boʻlimlar» sheet (mockup admin 24). Desktop: icon rail with 2 s hints (mockup admin 23). */}
-      <nav className="side-nav">{views.filter(([key]) => allowedView(key, role)).map(([key, label, icon, hint]) => <HintButton key={key} hint={label} hintText={hint} hintIcon={<Icon name={icon} size={20} />} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : label}><span className="nav-ico"><Icon name={icon} size={20} /></span><span className="nav-text"><span>{label}</span><span className="nav-sub">{hint}</span></span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}<Icon name="chevron" size={18} className="nav-chev" /></HintButton>)}</nav>
+      <nav className="side-nav">{visibleViews.map(([key, label, icon, hint]) => <HintButton key={key} hint={label} hintText={hint} hintIcon={<Icon name={icon} size={20} />} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)} aria-label={key === 'orders' && pending ? `${label}: ${pending} ta tasdiqlanmagan, ${unread} tasi koʻrilmagan` : label}><span className="nav-ico"><Icon name={icon} size={20} /></span><span className="nav-text"><span>{label}</span><span className="nav-sub">{hint}</span></span>{key === 'orders' && pending > 0 && <span className={`count-badge${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}<Icon name="chevron" size={18} className="nav-chev" /></HintButton>)}</nav>
       <div className="side-foot"><div className="side-user"><span className="avatar-sm"><Icon name="user" size={18} /></span><div><span className="t-caption">{me?.name || me?.email || 'Rol'}</span><strong>{roleNames[role] || role}</strong></div></div>{canLock && <HintButton className="btn btn-secondary btn-block" onClick={lockApp} disabled={busy} hint="Ilovani qulflash"><Icon name="lock" size={18} /><span className="nav-text">Ilovani qulflash</span></HintButton>}<HintButton className="btn btn-quiet btn-block" onClick={logout} hint="Hisobdan chiqish" disabled={busy} title="Sessiya yopiladi, barmoq izi bilan kirish oʻchadi"><Icon name="logout" size={18} /><span className="nav-text">Hisobdan chiqish</span></HintButton></div>
     </aside>
     <div className={`drawer-backdrop${menuOpen ? ' show' : ''}`} data-open={menuOpen} onClick={closeMenu} aria-hidden="true" />
@@ -460,6 +466,7 @@ function App() {
         </>}
 
         {view === 'banners' && <BannersView request={request} upload={upload} categories={categories} settings={publicSettings} onDefaultSaved={() => void loadPublic()} />}
+        {view === 'promos' && (promotionsOn || loyaltyOn ? <CommerceView request={request} categories={categories} role={role} promotions={promotionsOn} loyalty={loyaltyOn} /> : <Panel><EmptyState icon="tag" title="Boʻlim yoqilmagan" text="Aksiya va ballar hozircha oʻchiq." /></Panel>)}
         {view === 'reviews' && <ReviewsView request={request} />}
         {view === 'couriers' && (allowedView('couriers', role) ? <CouriersView request={request} orders={orders} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Kuryerlar boʻlimi doʻkon egasi va admin uchun." /></Panel>)}
         {view === 'staff' && (role === 'owner' ? <StaffPanel request={request} meId={me?.id} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Xodimlarni faqat doʻkon egasi boshqaradi." /></Panel>)}
@@ -545,11 +552,12 @@ function App() {
         </div></section>
         <OrderDelivery order={selectedOrder} extras={extras} request={request} mapsKey={mapsKey || undefined} onChanged={() => { openOrder(selectedOrder.id); void load('orders'); }} />
         {nextStatuses[selectedOrder.status] && <section className="od-block"><h4>Holatni oʻzgartirish</h4>{extras?.delivery && !['declined', 'cancelled'].includes(extras.delivery.status) && <p className="t-caption">Kuryer biriktirilgan: «Yoʻlga chiqarildi» va «Yetkazildi» kuryer va mijoz tasdigʻi orqali qoʻyiladi.</p>}<div className="status-actions">{nextStatuses[selectedOrder.status].filter(next => !(extras?.delivery && !['declined', 'cancelled'].includes(extras.delivery.status) && (next === 'shipped' || next === 'delivered'))).map(next => <button key={next} className={`btn ${next === 'cancelled' ? 'btn-danger' : 'btn-primary'}`} onClick={() => status(next)} disabled={busy}>{(selectedOrder.fulfillment === 'pickup' && pickupStatusNames[next]) || statusNames[next] || next}</button>)}</div></section>}
-        <section className="od-block"><h4>Mahsulotlar</h4><ul className="line-items">{selectedOrder.items.map((item, i) => <li key={i}><span className="li-name">{item.name}<span className="t-caption num"> × {item.quantity}</span></span><span className="num">{money(item.price * item.quantity)}</span></li>)}{!!selectedOrder.discountTotal && <li><span className="li-name t-muted">Chegirma (maʼlumot uchun)</span><span className="num t-muted">−{money(selectedOrder.discountTotal)}</span></li>}{!!selectedOrder.deliveryFee && <li><span className="li-name">Yetkazib berish (kuryer)</span><span className="num">{money(selectedOrder.deliveryFee)}</span></li>}{selectedOrder.deliveryFeePending && <li><span className="li-name">Yetkazib berish (kuryer)</span><span className="badge plain badge-new">Aniqlanmagan</span></li>}</ul><div className="li-total"><span>Jami</span><strong className="num">{money(selectedOrder.total)}</strong></div>
+        <section className="od-block"><h4>Mahsulotlar</h4><ul className="line-items">{selectedOrder.items.map((item, i) => <li key={i}><span className="li-name">{item.name}<span className="t-caption num"> × {item.quantity}</span>{orderCommerce.pricing?.lines[i]?.gift && <span className="badge badge-ok"> Sovgʻa</span>}</span><span className="num">{money(item.price * item.quantity)}</span></li>)}{!orderCommerce.pricing && !!selectedOrder.discountTotal && <li><span className="li-name t-muted">Chegirma (maʼlumot uchun)</span><span className="num t-muted">−{money(selectedOrder.discountTotal)}</span></li>}{!!selectedOrder.deliveryFee && <li><span className="li-name">Yetkazib berish (kuryer)</span><span className="num">{money(selectedOrder.deliveryFee)}</span></li>}{selectedOrder.deliveryFeePending && <li><span className="li-name">Yetkazib berish (kuryer)</span><span className="badge plain badge-new">Aniqlanmagan</span></li>}</ul>{orderCommerce.pricing && <><h4>Chegirmalar hisobi</h4><Lines p={orderCommerce.pricing} /></>}<div className="li-total"><span>Jami</span><strong className="num">{money(selectedOrder.total)}</strong></div>
           {selectedOrder.deliveryFeePending && selectedOrder.fulfillment !== 'pickup' && !['shipped', 'delivered', 'cancelled'].includes(selectedOrder.status) && <form className="fee-pending" onSubmit={e => { e.preventDefault(); const id = selectedOrder.id; execute(async () => { await request(`/admin/orders/${id}/delivery-fee`, { method: 'PATCH', body: JSON.stringify({ fee: feeDraft }) }); await openOrder(id); await load('orders'); }, 'Yetkazish narxi saqlandi'); }}>
             <span className="t-caption">Doʻkonda belgilangan tarif yoʻq. Mijoz bilan kelishilgan kuryer narxini kiriting — u buyurtma summasiga qoʻshiladi va mijozga koʻrinadi.</span>
             <div className="fee-form"><NumberInput value={feeDraft} onChange={setFeeDraft} suffix="soʻm" aria-label="Yetkazish narxi" /><button className="btn btn-primary" disabled={busy}>Saqlash</button></div>
           </form>}</section>
+        <OrderReturns key={selectedOrder.id} order={selectedOrder} data={orderCommerce} canReturn={role === 'owner' && (promotionsOn || loyaltyOn || !!orderCommerce.pricing)} request={request} onChanged={() => { openOrder(selectedOrder.id); void load('orders'); }} />
         <OrderPayment order={selectedOrder} payments={payments} transactions={transactions} role={role} request={request} onChanged={() => { openOrder(selectedOrder.id); void load('orders'); }} />
       </div>
     </Modal>}
@@ -557,7 +565,7 @@ function App() {
     {/* Phone bottom bar (mockup admin 02–15): only the sections this role may open. */}
     <nav className="adm-tabs glass" aria-label="Asosiy boʻlimlar">{TABS.filter(([key]) => allowedView(key, role)).map(([key, label, icon]) => <button key={key} type="button" className={view === key ? 'current' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => changeView(key)}><span className="tab-ico"><Icon name={icon} size={22} />{key === 'orders' && pending > 0 && <span className={`count-badge on-icon${unread ? ' unread' : ''}`} aria-hidden="true">{badgeText(pending)}</span>}</span><span className="tab-label">{label}</span></button>)}</nav>
     {bellOpen && <NotificationsModal notices={notices} request={request} webPush={PWA} onOpenOrder={openOrder} onClear={() => setNotices([])} onClose={() => setBellOpen(false)} staffKey={`staff-${me?.id || 0}`} />}
-    {searchOpen && <GlobalSearch request={request} sections={views.filter(([key]) => allowedView(key, role))} canOrders canProducts onClose={() => setSearchOpen(false)} onSection={key => { setSearchOpen(false); changeView(key as View); }} onOrder={id => { setSearchOpen(false); openOrder(id); }} onProduct={p => { setSearchOpen(false); if (view !== 'products') changeView('products'); openProduct(p); }} />}
+    {searchOpen && <GlobalSearch request={request} sections={visibleViews} canOrders canProducts onClose={() => setSearchOpen(false)} onSection={key => { setSearchOpen(false); changeView(key as View); }} onOrder={id => { setSearchOpen(false); openOrder(id); }} onProduct={p => { setSearchOpen(false); if (view !== 'products') changeView('products'); openProduct(p); }} />}
     {keysOpen && <ShortcutsModal onClose={() => setKeysOpen(false)} />}
     {importOpen && <ImportModal request={request} onClose={() => setImportOpen(false)} onDone={text => { setMessage(text); void load('products'); }} />}
     {priceFor && <PriceModal product={priceFor} request={request} onClose={() => setPriceFor(null)} onSaved={before => { const p = priceFor; setPriceFor(null); void load('products'); setUndo({ text: `«${p.name}» narxi saqlandi`, run: async () => { await request(`/admin/products/${p.id}/price`, { method: 'PATCH', body: JSON.stringify(before) }); await load('products'); } }); }} />}

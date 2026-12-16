@@ -5,7 +5,8 @@ import type { Product } from '@fayz/shared';
 import { Icon, type IconName } from '../../../packages/ui/src/Icon';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { t } from '../../../packages/ui/src/i18n';
-import { FavButton } from './ux';
+import { FavButton, PromoBadge } from './ux';
+import { priceTag, promoLabel } from './commerce';
 
 export function ProductImage({ src, alt = '', fit = 'cover' }: { src?: string; alt?: string; fit?: 'cover' | 'contain' }) {
   const [failed, setFailed] = useState(false);
@@ -23,20 +24,21 @@ export function StockLabel({ stock }: { stock: number }) {
 export function ProductCard({ product, inCart, onOpen, onAdd, rail, fav, onFav }: { product: Product; inCart: number; onOpen: () => void; onAdd: () => void; rail?: boolean; fav?: boolean; onFav?: () => void }) {
   const soldOut = !product.stock;
   const multiPrice = !!product.variantCount && !!product.priceTo && product.priceTo !== product.priceFrom;
-  const sale = !!product.comparePrice && product.comparePrice > product.price;
+  const tag = priceTag(product), labels = product.promoLabels || [];
   return <article className={`pcard${rail ? ' pcard-rail' : ''}${soldOut ? ' is-out' : ''}`}>
     <div className="pcard-media">
       <button className="pcard-media-hit" onClick={onOpen} tabIndex={-1} aria-hidden="true"><ProductImage src={product.images[0]} /></button>
+      {!soldOut && <PromoBadge enabled label={product.promo ? `−${product.promo.percent}%` : labels[0] && promoLabel(labels[0])} />}
       {soldOut && <span className="pcard-flag">{t('Sotuvda yoʻq')}</span>}
       {onFav && <FavButton on={!!fav} onToggle={onFav} className="pcard-fav" />}
       <button className={`pcard-add${inCart ? ' has-count' : ''}`} onClick={onAdd} disabled={soldOut || inCart >= product.stock} aria-label={t('{0} — savatga qoʻshish{1}', product.name, inCart ? t(' (savatda {0})', inCart) : '')}>
         {inCart > 0 ? <span className="num">{inCart}</span> : <Icon name="plus" size={18} stroke={2.2} />}
       </button>
     </div>
-    <button className="pcard-hit" onClick={onOpen} aria-label={`${product.name}, ${money(product.price)}${multiPrice ? ' ' + t('dan') : ''}`}>
+    <button className="pcard-hit" onClick={onOpen} aria-label={`${product.name}, ${money(tag.price)}${multiPrice ? ' ' + t('dan') : ''}`}>
       <span className="pcard-cat">{product.categoryName}</span>
       <span className="pcard-name">{product.name}</span>
-      <span className="pcard-foot"><span className="price num">{money(product.price)}{multiPrice && <small> {" "}{t('dan')}</small>}{!multiPrice && sale && <s className="old-price"> {money(product.comparePrice!)}</s>}</span>{!soldOut && <StockLabel stock={product.stock} />}</span>
+      <span className="pcard-foot"><span className="price num">{money(tag.price)}{multiPrice && <small> {" "}{t('dan')}</small>}{!multiPrice && tag.old > 0 && <s className="old-price"> {money(tag.old)}</s>}</span>{!soldOut && <StockLabel stock={product.stock} />}</span>
       {product.variantCount ? <span className="pcard-variants">{t('{0} ta variant', product.variantCount)}</span> : null}
     </button>
   </article>;

@@ -24,6 +24,8 @@ export type Storefront = {
   about?: About;
   // V2.0 Phase 05: independent map engine settings (absent on older servers → the existing map).
   maps?: { engine: 'fayz' | 'legacy'; base: string | null; offline: boolean; search: boolean; deliveryAreaKm: number | null };
+  // V2.0 Phase 08: present only while promotions or loyalty are on.
+  commerce?: { promotions: boolean; loyalty: boolean };
 };
 
 /** Storefront derived from GET /settings — used when the server predates GET /storefront. */

@@ -26,6 +26,8 @@ export type OrderView = {
   canConfirm: boolean; canReview: boolean; reviewed: { products: number[]; courier: boolean; courierRatable: boolean };
   /** Absent on servers older than V1 (then: delivery, cash, no separate fee). */
   fulfillment?: 'delivery' | 'pickup'; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number;
+  /** V2.0 Phase 08: what was applied at checkout (line order = items order). */
+  pricing?: import('./commerce').Pricing;
   payment?: { method: string; status: string; paidAt: string | null; note: string; bankTransferDetails: string; canClaimTransfer: boolean; canPayOnline: boolean };
 };
 const PHONE = /^\+998\d{9}$/;

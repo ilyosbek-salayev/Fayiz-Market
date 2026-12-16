@@ -9,6 +9,7 @@ import { Sheet } from './components';
 import type { Filters, Notice } from './prefs';
 import { activeFilterCount, NO_FILTERS } from './prefs';
 import type { OrderView } from './account';
+import { DiscountLines } from './commerce';
 
 export const SORTS: [string, string][] = [['newest', t('Yangi')], ['price_asc', t('Arzonroq')], ['price_desc', t('Qimmatroq')], ['name', t('Nomi boʻyicha')]];
 
@@ -57,6 +58,7 @@ export function ActiveFilters({ category, categoryName, search, filters, onClear
   if (category) chips.push([categoryName || category, onClearCategory]);
   if (filters.minPrice) chips.push([t('{0} dan', money(filters.minPrice)), () => onChange({ ...filters, minPrice: 0 })]);
   if (filters.maxPrice) chips.push([t('{0} gacha', money(filters.maxPrice)), () => onChange({ ...filters, maxPrice: 0 })]);
+  if (filters.promo) chips.push([t('Aksiyada'), () => onChange({ ...filters, promo: false })]);
   if (filters.inStock) chips.push([t('Sotuvda bor'), () => onChange({ ...filters, inStock: false })]);
   if (!chips.length) return null;
   return <div className="active-filters" role="group" aria-label={t('Faol filtrlar')}>
@@ -138,8 +140,8 @@ export function OrderSheet({ order, onClose, onRepeat }: { order: OrderView; onC
     <p className="t-caption num">{formatTashkent(new Date(/Z|T/.test(order.createdAt) ? order.createdAt : order.createdAt.replace(' ', 'T') + 'Z'))}</p>
     <OrderTimeline order={order} />
     <div className="form-stack"><h3 className="t-h2">{t('Mahsulotlar')}</h3>
-      <ul className="order-items">{order.items.map((i, k) => <li key={k}><span>{i.name}{i.variant ? ` · ${i.variant}` : ''}</span><span className="num">{i.quantity} × {money(i.price)}</span></li>)}</ul>
-      {!!order.discountTotal && <div className="order-fee discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(order.discountTotal)}</span></div>}
+      <ul className="order-items">{order.items.map((i, k) => <li key={k}><span>{i.name}{i.variant ? ` · ${i.variant}` : ''}</span><span className="num">{order.pricing?.lines[k]?.gift ? <span className="badge badge-ok">{t('Sovgʻa')} × {i.quantity}</span> : <>{i.quantity} × {money(i.price)}</>}</span></li>)}</ul>
+      <OrderDiscounts order={order} />
       {!!order.deliveryFee && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="num">{money(order.deliveryFee)}</span></div>}
       {order.deliveryFeePending && order.status !== 'cancelled' && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="badge plain badge-new">{t('Doʻkon aniqlaydi')}</span></div>}
       <div className="order-total"><span>{t('Jami')}</span><strong className="num">{money(order.total)}</strong></div>
@@ -148,6 +150,12 @@ export function OrderSheet({ order, onClose, onRepeat }: { order: OrderView; onC
       {order.delivery?.courier && <p className="t-caption">{t('Kuryer')}: {order.delivery.courier.name}</p>}
     </div>
   </Sheet>;
+}
+
+/** Discounts of a placed order: the full breakdown when it has a price snapshot, otherwise the one former line. */
+export function OrderDiscounts({ order }: { order: OrderView }) {
+  if (order.pricing) return <DiscountLines pricing={order.pricing} compare={Math.max(0, (order.discountTotal || 0) - order.pricing.discountTotal)} className="order-fee" />;
+  return order.discountTotal ? <div className="order-fee discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(order.discountTotal)}</span></div> : null;
 }
 
 /** Device-side history of order status notices (what this phone has seen). */
@@ -164,8 +172,8 @@ export function OfflineBar({ cachedAt }: { cachedAt?: number }) {
 }
 
 /**
- * Promotion label slot for the Phase 08 engine. Renders nothing unless the server switches `promotions` on AND sends
- * a label — today the feature cannot be enabled (apps/api/src/features.ts), so no fake promotions can appear.
+ * Promotion label of the Phase 08 engine. Products carry one only while `promotions` is on and a real rule covers them,
+ * so nothing is shown otherwise.
  */
 export function PromoBadge({ enabled, label }: { enabled: boolean; label?: string }) {
   if (!enabled || !label) return null;

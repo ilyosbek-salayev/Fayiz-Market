@@ -8,6 +8,8 @@ import { ProductCard, ProductImage, SectionHeader } from './components';
 import { ProductReviews, type Api } from './account';
 import { t } from '../../../packages/ui/src/i18n';
 import { FavButton, ImageViewer, QtyPicker } from './ux';
+import { priceTag, promoLabel, promoName } from './commerce';
+import { formatTashkent } from '../../../packages/ui/src/i18n';
 
 export const lineKey = (productId: number, variantId?: number | null) => variantId ? `${productId}:${variantId}` : String(productId);
 export const hasVariants = (p: Product) => !!(p.variantCount || p.variants?.length);
@@ -56,8 +58,8 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
   const variantMode = axes.length > 0 && variants.length > 0;
   const chosen = variantMode ? variants.find(v => axes.every(a => v.options[a.name] === selection[a.name])) ?? null : null;
   const missing = variantMode ? axes.filter(a => !selection[a.name]).map(a => a.name) : [];
-  const price = chosen ? chosen.price : product.price;
-  const compare = chosen ? chosen.comparePrice : product.comparePrice || 0;
+  const { price, old: compare, percent } = priceTag(chosen ?? product);
+  const promo = chosen ? chosen.promo : product.promo;
   const stock = variantMode ? chosen?.stock ?? 0 : product.stock;
   const key = lineKey(product.id, chosen?.id);
   const qty = cartQty(key);
@@ -72,7 +74,6 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
     return fallback ? { ...fallback.options } : next;
   });
   const swatch = (axis: string, value: string) => /rang|color|colour|цвет/i.test(axis) ? variants.find(v => v.options[axis] === value && v.image)?.image : undefined;
-  const percent = discountPercent(price, compare);
   const buttonText = missing.length ? t('{0}ni tanlang', missing[0]) : !stock ? t('Sotuvda yoʻq') : qty >= stock ? t('Hammasi savatda') : t('Savatga qoʻshish');
   return <div className="detail">
     <div className="detail-bar"><button className="icon-btn filled" onClick={onBack} aria-label={t('Orqaga')}><Icon name="back" /></button><span className="detail-bar-end"><FavButton on={fav} onToggle={onFav} className="icon-btn filled" /><button className="icon-btn filled" onClick={() => onShare(product)} aria-label={t('Ulashish')}><Icon name="share" size={20} /></button></span></div>
@@ -82,9 +83,10 @@ export function ProductDetail({ api, product, inCart, cartQty, onAdd, onBack, on
       <span className="t-caption">{product.categoryName}</span>
       <h1 className="t-h1">{product.name}</h1>
       <div className="detail-price-row">
-        <p className="detail-price num">{!chosen && variantMode && product.priceTo && product.priceTo !== product.priceFrom ? <>{money(product.priceFrom ?? price)}<small> {" "}{t('dan')}</small></> : money(price)}</p>
+        <p className="detail-price num">{!chosen && variantMode && product.priceTo && product.priceTo !== product.priceFrom ? <>{money(product.promo ? price : product.priceFrom ?? price)}<small> {" "}{t('dan')}</small></> : money(price)}</p>
         {percent > 0 && <><s className="old-price num">{money(compare)}</s><span className="badge badge-danger discount-badge num">−{percent}%</span></>}
       </div>
+      {(promo || !!product.promoLabels?.length) && <div className="promo-info">{promo && <span><Icon name="tag" size={16} />{promoName(promo)}{promo.endsAt ? ` · ${t('{0} gacha', formatTashkent(new Date(promo.endsAt)))}` : ''}</span>}{product.promoLabels?.map(l => <span key={l.id}><Icon name="tag" size={16} />{promoLabel(l)} · {promoName(l)}</span>)}</div>}
       {variantMode && <div className="variant-picker">{axes.map(axis => <div className="variant-axis" key={axis.name} role="radiogroup" aria-label={axis.name}>
         <span className="t-label">{axis.name}{selection[axis.name] ? <b>: {selection[axis.name]}</b> : null}</span>
         <div className="variant-options">{axis.values.map(value => { const img = swatch(axis.name, value), on = selection[axis.name] === value, ok = available(axis.name, value);

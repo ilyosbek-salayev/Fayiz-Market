@@ -57,7 +57,7 @@ export const promotionState = (r: PromotionRow, now = sqlNow()): 'cancelled' | '
 /** Automatic promotions switched on (running or scheduled), kept 15 s per isolate for the catalogue labels only. */
 let shelf: { at: number; state: Commerce | null; rows: PromotionRow[] } | null = null;
 onCacheClear(() => { shelf = null; });
-const autoRows = (db: D1Database) => db.prepare('SELECT * FROM promotions WHERE enabled=1 AND cancelled_at IS NULL AND code IS NULL AND (ends_at IS NULL OR ends_at>?) ORDER BY priority DESC,id LIMIT 100').bind(sqlNow()).all<PromotionRow>().then(r => r.results);
+const autoRows = (db: D1Database) => db.prepare('SELECT * FROM promotions WHERE enabled=1 AND cancelled_at IS NULL AND code IS NULL AND (ends_at IS NULL OR ends_at>?) ORDER BY priority DESC,id LIMIT 50').bind(sqlNow()).all<PromotionRow>().then(r => r.results);
 async function shelfState(env: Bindings) {
   if (!shelf || Date.now() - shelf.at > 15_000) {
     const state = await commerceState(env, await settingsMap(env.DB));

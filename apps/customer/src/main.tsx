@@ -27,8 +27,9 @@ import './style.css';
 import { activeFilterCount, clearHistory, filterParams, loadCatalog, loadFavorites, loadHistory, loadNotices, logNotice, NO_FILTERS, rememberSearch, saveCatalog, suggest, toggleFavorite, type Filters, type Notice, type FavItem } from './prefs';
 import { LANGS, lang } from '../../../packages/ui/src/i18n';
 import { HintButton } from '../../../packages/ui/src/hint';
-import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
+import { ActiveFilters, CatalogToolbar, FilterSheet, LanguagePicker, NoticeList, OfflineBar, OrderDiscounts, OrderSheet, Row, SearchPanel, SortSheet } from './ux';
 import { t } from '../../../packages/ui/src/i18n';
+import { BonusField, LoyaltySheet, PromoCodeField, QuoteSummary, useQuote, type Quote } from './commerce';
 
 declare global { interface Window { FayzNative?: { share: (text: string) => void; isDebug?: () => boolean; openApiSettings?: () => void; reload?: () => void; setSystemBars?: (color: string, light: boolean) => void } } }
 type Tab = 'home' | 'catalog' | 'cart' | 'orders' | 'profile';
@@ -59,7 +60,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let data: any;
   try { data = await response.json(); } catch { throw new Error(t('Server javobi oʻqilmadi')); }
   // API messages are Uzbek; known ones are shown in the chosen language (unknown ones stay as sent).
-  if (!response.ok) throw Object.assign(new Error(data.error?.message ? t(data.error.message) : t('Server xatosi ({0})', response.status)), { status: response.status, code: data.error?.code });
+  if (!response.ok) throw Object.assign(new Error(data.error?.message ? t(data.error.message) : t('Server xatosi ({0})', response.status)), { status: response.status, code: data.error?.code, data });
   return data as T;
 }
 /**
@@ -153,6 +154,9 @@ function App() {
   const maintenance = storefront?.maintenance?.enabled ? (storefront.maintenance.message || t('Doʻkon vaqtincha buyurtma qabul qilmayapti. Birozdan keyin urinib koʻring.')) : '';
   const [fulfillment,setFulfillment] = useState<'delivery'|'pickup'>('delivery');
   const [paymentMethod,setPaymentMethod] = useState('cash');
+  // Phase 08: promotions and points follow the server; without `commerce` every screen works as before.
+  const commerce = storefront?.commerce; const [promoted,setPromoted] = useState<Product[]>([]); const [loyaltyOpen,setLoyaltyOpen] = useState(false);
+  useEffect(() => { if(!commerce?.promotions) { setPromoted([]); return; } api<{products:Product[]}>('/products?promo=1&limit=10').then(x => setPromoted(x.products)).catch(() => undefined); },[commerce?.promotions]);
   const [paying,setPaying] = useState(0); const [quickLogin,setQuickLogin] = useState(false);
   const checkoutOptions = storefront?.checkout;
   const payOptions: PaymentOption[] = checkoutOptions?.payments?.length ? checkoutOptions.payments : [{ method:'cash', label:t('Naqd pul'), online:false }];
@@ -243,6 +247,9 @@ function App() {
   const cartTotal = cartItems.reduce((sum,x) => sum+x.price*x.quantity,0);
   const cartDiscount = cartItems.reduce((sum,x) => sum+(x.compare>x.price ? (x.compare-x.price)*x.quantity : 0),0);
   const cartCount = Object.values(cart).reduce((a,b)=>a+b,0);
+  const quote = useQuote(api,!!commerce && (tab==='cart' || checkout),cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),fulfillment,profile.phone,customer?.id || 0);
+  /** What the quote says about one cart line (price after product promotions, before points). */
+  const quoted = (productId:number, variantId?:number) => { const l=quote.ready ? quote.quote!.lines.find(x => !x.gift && x.productId===productId && x.variantId===(variantId??null)) : undefined; return l && l.net+l.bonus<l.gross ? l.net+l.bonus : null; };
   const inCartOf = (productId:number) => Object.entries(cart).reduce((n,[k,q]) => n+(k===String(productId) || k.startsWith(productId+':') ? q : 0),0);
   // Courier fee: a separate line on top of the goods, as the shop set it (the server recomputes it on the order).
   // Without a tariff ('quote') nothing is guessed: the line reads "aniqlanadi" and staff confirm the amount.
@@ -295,7 +302,8 @@ function App() {
   /** Puts the items of an earlier order back in the cart at today's prices and stock (the server re-checks at checkout). */
   const repeatOrder = async (order:OrderView) => {
     let added = 0, missing = 0;
-    for (const item of order.items) {
+    for (const [i,item] of order.items.entries()) {
+      if(order.pricing?.lines[i]?.gift) continue; // a gift comes back only with its promotion
       if(!item.slug) { missing++; continue; }
       try {
         const fresh = (await api<{product:Product}>('/products/'+encodeURIComponent(item.slug))).product;
@@ -321,6 +329,9 @@ function App() {
     // Never pretend an order went out while offline: nothing is sent or confirmed until the server answers.
     if(!navigator.onLine) { setCheckoutError(t('Internet yoʻq — buyurtma yuborilmadi. Aloqa tiklangach «Buyurtmani yuborish» ni qayta bosing; savat saqlanadi.')); return; }
     if(maintenance) { setCheckoutError(maintenance); return; }
+    // Only a sum the customer can see is ordered.
+    if(quote.active && !quote.pricing) { setCheckoutError(quote.error || t('Narx hisoblanmoqda. Bir soniyadan keyin qayta bosing.')); return; }
+    const shown = quote.quote?.total;
     setSubmitting(true); setCheckoutError('');
     try {
       const slugs=[...new Set(cartItems.map(x => x.product.slug))];
@@ -331,11 +342,16 @@ function App() {
       // Pickup still sends a readable address so a server that predates pickup accepts the order unchanged.
       const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : profile.address.trim();
       track('button_click',{target:'place_order'});
-      const result=await placeOrder<{order:StoredOrder}>({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod}, checkoutToken.current);
+      const result=await placeOrder<{order:StoredOrder}>({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod,...(quote.pricing ? {pricing:quote.pricing} : {})}, checkoutToken.current);
+      quote.reset();
       checkoutToken.current = newOrderToken();
       (window.FayzNative as { requestNotifications?: () => void } | undefined)?.requestNotifications?.(); // Android 13+: ask once, right after the first order
       setSavedOrders(old => [{...result.order,paymentMethod},...old]); setCart({}); setCartProducts({}); setCheckout(false); setConfirmation(result.order.orderNumber); setTab('orders'); setCartNotice(''); setAttempted(false); setDeliveryDetails('');
-    } catch(e) { setCheckoutError(t('Buyurtma yuborilmadi: ')+friendlyError(e)); } finally { setSubmitting(false); }
+    } catch(e) {
+      const fresh = (e as {code?:string;data?:{quote?:Quote}}).code==='QUOTE_CHANGED' ? (e as {data?:{quote?:Quote}}).data?.quote : undefined;
+      if(fresh) { quote.accept(fresh); setCheckoutError(shown!==undefined && shown!==fresh.total ? t('Narx oʻzgardi: {0} oʻrniga {1}. Tekshirib, buyurtmani qayta tasdiqlang.',money(shown),money(fresh.total)) : t('Buyurtma shartlari oʻzgardi. Yangilangan hisobni tekshirib, qayta tasdiqlang.')); }
+      else setCheckoutError(t('Buyurtma yuborilmadi: ')+friendlyError(e));
+    } finally { setSubmitting(false); }
   }
   const go = (next:Tab) => { setSelected(null); setTab(next); window.scrollTo({top:0}); };
   const openSearch = () => { track('button_click',{target:'search_open'}); go('catalog'); setFocusSearch(true); };
@@ -438,6 +454,7 @@ function App() {
       </div>
       <BannerCarousel banners={storefront?.banners || []} fallback={storefront?.defaultBanner || {title:settings.banner_title||t('Fayz Market'),subtitle:settings.banner_subtitle||t('Siz uchun aksessuarlar')}} onCta={bannerAction} dark={dark} />
       {categories.length>0 && <section className="block"><SectionHeader title={t('Kategoriyalar')} /><div className="rail cats">{categories.map(c => <button key={c.id} className="cat-tile" onClick={() => { setCategory(c.slug); go('catalog'); }}><span className="cat-initial" aria-hidden="true">{c.name.slice(0,1)}</span><span>{c.name}</span></button>)}</div></section>}
+      {promoted.length>0 && <section className="block promoted"><SectionHeader title={t('Aksiyadagi mahsulotlar')} action={<button className="link-btn" onClick={() => { setFilters({...NO_FILTERS,promo:true}); go('catalog'); }}>{t('Barchasi')}<Icon name="chevron" size={16} /></button>} /><div className="rail products-rail">{promoted.map(p => card(p,true))}</div></section>}
       {featured.length>0 && <section className="block"><SectionHeader title={t('Tanlangan mahsulotlar')} /><div className="rail products-rail">{featured.map(p => card(p,true))}</div></section>}
       <section className="block"><SectionHeader title={category ? (categories.find(c => c.slug===category)?.name || t('Mahsulotlar')) : t('Barcha mahsulotlar')} action={<button className="link-btn" onClick={() => go('catalog')}>{t('Katalog')}<Icon name="chevron" size={16} /></button>} />{productGrid}</section>
     </div>;
@@ -446,7 +463,7 @@ function App() {
       <div className="catalog-tools">
         <div className="page-title"><h1 className="t-h1">{t('Katalog')}</h1><p className="t-caption">{t('Doʻkonda mavjud mahsulotlar')}</p></div>
         <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">{t('Mahsulot qidirish')}</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false),150)} onKeyDown={e => { if(e.key==='Enter') pickSearch(search); }} placeholder={t('Mahsulot qidirish')} enterKeyHint="search" autoComplete="off" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('Qidiruvni tozalash')}><Icon name="close" size={18} /></button>}</label>
-        <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
+        <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{commerce?.promotions && <button className={`chip${filters.promo?' active':''}`} aria-pressed={!!filters.promo} onClick={() => setFilters(f => ({...f,promo:!f.promo}))}>{t('Aksiyada')}</button>}{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
         {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(localStorage))} />}
         <CatalogToolbar total={total} loading={loading} sort={sort} filters={filters} onSort={() => setSortOpen(true)} onFilters={() => setFilterOpen(true)} />
         <ActiveFilters category={category} categoryName={categories.find(c => c.slug===category)?.name} search={search} filters={filters} onClearCategory={() => setCategory('')} onClearSearch={() => setSearch('')} onChange={setFilters} onClearAll={clearAll} />
@@ -461,11 +478,13 @@ function App() {
         <div className="cart-list">{cartItems.map(({key,product,variant,quantity:count,price,compare,stock,image}) => <div className="cart-row" key={key}>
           <button className="cart-thumb" onClick={() => openProduct(product)} aria-label={product.name}><ProductImage src={image} /></button>
           <div className="cart-info"><span className="cart-name">{product.name}</span>{variant && <span className="cart-variant">{variant.label}</span>}<span className="t-caption num">{money(price)} {" "}{t('/ dona')}{discountPercent(price,compare) ? <>{' '}<s className="old-price">{money(compare)}</s></> : null}</span>
-            <div className="cart-bottom"><div className="stepper" role="group" aria-label={`${product.name}${variant ? ' '+variant.label : ''} miqdori`}><button onClick={() => quantity(product,-1,variant)} aria-label={count===1?t('Savatdan olib tashlash'):t('Kamaytirish')}><Icon name={count===1?'trash':'minus'} size={17} /></button><b className="num" aria-live="polite">{count}</b><button onClick={() => quantity(product,1,variant)} disabled={count>=stock} aria-label={t('Koʻpaytirish')}><Icon name="plus" size={17} /></button></div><strong className="num">{money(price*count)}</strong></div>
+            <div className="cart-bottom"><div className="stepper" role="group" aria-label={`${product.name}${variant ? ' '+variant.label : ''} miqdori`}><button onClick={() => quantity(product,-1,variant)} aria-label={count===1?t('Savatdan olib tashlash'):t('Kamaytirish')}><Icon name={count===1?'trash':'minus'} size={17} /></button><b className="num" aria-live="polite">{count}</b><button onClick={() => quantity(product,1,variant)} disabled={count>=stock} aria-label={t('Koʻpaytirish')}><Icon name="plus" size={17} /></button></div><strong className="num">{quoted(product.id,variant?.id)!==null ? <><s className="old-price">{money(price*count)}</s> {money(quoted(product.id,variant?.id)!)}</> : money(price*count)}</strong></div>
           </div>
-        </div>)}</div>
-        <div className="summary"><div><span>{t('Mahsulotlar ({0} dona)', cartCount)}</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{t('Yetkazib berish (kuryer)')}</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> {" "}{t('dan oshsa — yetkazib berish bepul')}</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>{t('Kuryer narxini doʻkon tasdiqlaydi')}{pickupOffered ? t('; olib ketishda qoʻshilmaydi') : ''}.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>{t('Jami')}</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div></div>
-        <div className="action-bar"><div className="action-meta"><span className="t-caption">{t('Jami')}</span><strong className="num">{money(cartTotal+feeFor(false))}</strong></div><button className="btn btn-primary btn-lg" onClick={openCheckout}>{t('Buyurtma berish')}</button></div>
+        </div>)}
+          {quote.quote?.lines.filter(l => l.gift).map((l,i) => <div className="cart-row gift-row" key={'g'+i}><span className="gift-ico" aria-hidden="true"><Icon name="star" size={24} /></span><div className="cart-info"><span className="cart-name">{l.name}</span><span className="badge badge-ok">{t('Sovgʻa')} × {l.quantity}</span></div></div>)}</div>
+        {quote.active && <section className="panel commerce-panel">{commerce?.promotions && <PromoCodeField state={quote} />}{commerce?.loyalty && <BonusField state={quote} />}</section>}
+        {quote.active ? <div className="summary"><QuoteSummary state={quote} compare={cartDiscount} pickup={pickup} />{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}</div> : <div className="summary"><div><span>{t('Mahsulotlar ({0} dona)', cartCount)}</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{t('Yetkazib berish (kuryer)')}</span><span className="num">{feeText(false)}</span></div>{feeRule.mode==='fixed' && feeRule.freeFrom>0 && feeFor(false)>0 && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span><span className="num">{money(feeRule.freeFrom)}</span> {" "}{t('dan oshsa — yetkazib berish bepul')}</span></div>}{feePending(false) && <div className="t-caption summary-note"><Icon name="truck" size={16} /><span>{t('Kuryer narxini doʻkon tasdiqlaydi')}{pickupOffered ? t('; olib ketishda qoʻshilmaydi') : ''}.</span></div>}{settings.delivery_info && <div className="t-caption summary-note"><Icon name="truck" size={16} />{settings.delivery_info}</div>}<div className="summary-total"><span>{t('Jami')}</span><strong className="num">{money(cartTotal+feeFor(false))}{feePending(false) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div></div>}
+        <div className="action-bar"><div className="action-meta"><span className="t-caption">{t('Jami')}</span><strong className="num">{quote.active ? (quote.quote ? money(quote.quote.total) : '…') : money(cartTotal+feeFor(false))}</strong></div><button className="btn btn-primary btn-lg" onClick={openCheckout} disabled={quote.active && !quote.ready}>{t('Buyurtma berish')}</button></div>
       </> : <EmptyState icon="bag" title={t('Savat boʻsh')} text={t('Yoqqan mahsulotni savatga qoʻshing — u shu yerda saqlanadi.')} action={<button className="btn btn-primary" onClick={() => go('catalog')}>{t('Katalogga oʻtish')}</button>} />}
     </div>;
   } else if (tab==='orders') {
@@ -479,8 +498,8 @@ function App() {
         <div className="order-top"><div><span className="t-caption">{t('Buyurtma')}{order?.fulfillment==='pickup' ? t(' · olib ketish') : ''}</span><strong className="num order-no">{order?.orderNumber||saved?.orderNumber}</strong></div>{order && stage ? <span className={`badge badge-${order.fulfillment==='pickup' ? (order.status==='shipped' ? 'confirmed' : order.status) : stageBadge[stage]||order.status}`}>{order.fulfillment==='pickup' ? pickupNames[order.status]||order.status : stageNames[stage]||statusNames[order.status]||order.status}</span> : orderError && !ordersLoading ? <span className="t-caption">{t('Yuklanmadi')}</span> : <span className="skeleton" style={{width:84,height:24,borderRadius:99}} />}</div>
         {order ? <>
           <span className="t-caption">{formatDateTime(order.createdAt)}</span>
-          <ul className="order-items">{order.items.map((item,i) => <li key={i}><span>{item.name}</span><span className="num">× {item.quantity}</span></li>)}</ul>
-          {!!order.discountTotal && <div className="order-fee discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(order.discountTotal)}</span></div>}
+          <ul className="order-items">{order.items.map((item,i) => <li key={i}><span>{item.name}{order.pricing?.lines[i]?.gift ? ` · ${t('Sovgʻa')}` : ''}</span><span className="num">× {item.quantity}</span></li>)}</ul>
+          <OrderDiscounts order={order} />
           {!!order.deliveryFee && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="num">{money(order.deliveryFee)}</span></div>}
           {order.deliveryFeePending && order.status!=='cancelled' && <div className="order-fee"><span>{t('Yetkazib berish')}</span><span className="badge plain badge-new">{t('Doʻkon aniqlaydi')}</span></div>}
           <div className="order-total"><span>{t('Jami')}</span><strong className="num">{money(order.total)}</strong></div>
@@ -506,6 +525,7 @@ function App() {
       {/* Profil (mockup customer 17): one list; each row opens its screen. Nothing from the former panels is removed. */}
       <section className="row-cards">
         <Row icon="heart" title={t('Sevimlilar')} caption={favorites.length ? t('{0} ta mahsulot', favorites.length) : t('Saqlangan mahsulotlar')} onClick={() => setFavOpen(true)} />
+        {commerce?.loyalty && customer && <Row icon="star" title={t('Bonus ballar')} caption={t('Balans, daraja va tarix')} onClick={() => setLoyaltyOpen(true)} />}
         <Row icon="pin" title={t('Manzillarim')} caption={addresses.list.length ? t('Saqlangan manzillar: {0} ta', addresses.list.length) : t('Saqlangan manzillar')} onClick={() => setAddressSheet({for:'profile'})} />
         <Row icon="palette" title={t('Til va koʻrinish')} caption={`${LANGS.find(l => l.code===lang())?.label} · ${themes[theme]?.label || ''}`} onClick={() => setLookOpen(true)} />
         <Row icon="bell" title={t('Bildirishnomalar')} caption={t('Qurilmadagi tarix')} onClick={() => setNoticeOpen(true)} />
@@ -551,10 +571,11 @@ function App() {
     {showHeader && <header className="app-header glass"><div className="brand"><BrandMark size={40} brand={brand} dark={dark} /><div><strong>{brand.name}</strong><span>{brand.tagline || storefront?.store.address || t('Fayz Market')}</span></div></div><span className="header-acts"><HintButton hint={t('Doʻkonga yoʻl — xaritada')} hintText={t('Doʻkon manzili va yoʻnalish')} className="icon-btn header-go" onClick={() => setStoreOpen(true)}><Icon name="directions" size={22} /></HintButton><HintButton hint={t('Mahsulot qidirish')} hintText={t('Katalogdan nom boʻyicha qidirish')} className="icon-btn header-search" onClick={openSearch}><Icon name="search" size={22} /></HintButton></span></header>}
     <main key={selected ? 'p'+selected.id : tab} className="main">{screen}</main>
     <nav className="tabbar" aria-label={t('Asosiy menyu')}><div className="tabbar-inner">{navItems.map(([key,label,icon]) => { const current = tab===key && !selected; return <button key={key} className={current?'current':''} aria-current={current?'page':undefined} aria-label={key==='cart' ? t('Savat, {0} ta mahsulot', cartCount) : undefined} onClick={() => go(key)}><span className="tab-icon"><Icon name={icon} size={22} stroke={current?2:1.8} />{key==='cart' && cartCount>0 && <span className="tab-badge num">{cartCount>99?'99+':cartCount}</span>}</span><span className="tab-label">{label}</span></button>; })}</div></nav>
-    {checkout && <Sheet title={t('Buyurtmani rasmiylashtirish')} onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting}>{submitting ? <><span className="spinner" />{t('Yuborilmoqda...')}</> : <>{t('Buyurtmani yuborish')}<span className="btn-total num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? ' +' : ''}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>{t('Bekor qilish')}</button></>}>
+    {checkout && <Sheet title={t('Buyurtmani rasmiylashtirish')} onClose={closeCheckout} footer={<><button className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={submitting || (quote.active && !quote.ready)}>{submitting ? <><span className="spinner" />{t('Yuborilmoqda...')}</> : <>{t('Buyurtmani yuborish')}<span className="btn-total num">{quote.active ? (quote.quote ? `${money(quote.quote.total)}${quote.quote.delivery.pending ? ' +' : ''}` : '…') : `${money(cartTotal+feeFor(pickup))}${feePending(pickup) ? ' +' : ''}`}</span></>}</button><button className="btn btn-quiet btn-block" onClick={closeCheckout} disabled={submitting}>{t('Bekor qilish')}</button></>}>
       <div className="co-summary"><div className="co-items">{cartItems.map(({key,product,variant,quantity:count,price,image}) => <div key={key} className="co-item"><span className="co-thumb"><ProductImage src={image} /></span><span className="co-name"><span className="co-title">{product.name}<span className="t-caption num"> × {count}</span></span>{variant && <span className="co-variant">{variant.label}</span>}</span><span className="num">{money(price*count)}</span></div>)}</div>
+        {quote.active ? <QuoteSummary state={quote} compare={cartDiscount} pickup={pickup} /> : <>
         <div className="co-lines"><div><span>{t('Mahsulotlar summasi')}</span><span className="num">{money(cartTotal+cartDiscount)}</span></div>{cartDiscount>0 && <div className="discount-line"><span>{t('Chegirma')}</span><span className="num">−{money(cartDiscount)}</span></div>}<div><span>{pickup ? t('Yetkazish haqi') : t('Kuryer / yetkazish haqi')}</span><span className="num">{feeText(pickup)}</span></div></div>
-        <div className="summary-total"><span>{t('Yakuniy jami')}</span><strong className="num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div>
+        <div className="summary-total"><span>{t('Yakuniy jami')}</span><strong className="num">{money(cartTotal+feeFor(pickup))}{feePending(pickup) ? <small> {" "}{t('+ yetkazish')}</small> : null}</strong></div></>}
         {feePending(pickup) && <p className="t-caption">{t('Kuryer narxi tasdiqlangach buyurtmangizda alohida qatorda koʻrinadi.')}</p>}</div>
       {checkoutError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{checkoutError}</div></div>}
       <div className="form-stack"><h3 className="t-h2">{t('Qabul qilish usuli')}</h3>
@@ -579,6 +600,7 @@ function App() {
       <div className="form-stack"><h3 className="t-h2">{t('Qabul qiluvchi')}</h3>{profileFields(true,!pickup)}<Field label={t('Izoh')} hint={t('Ixtiyoriy: qulay vaqt va boshqalar')}><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
     </Sheet>}
     {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
+    {loyaltyOpen && <LoyaltySheet api={api} onClose={() => setLoyaltyOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
     {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} area={storefront?.maps?.deliveryAreaKm && storefront.store.lat!=null && storefront.store.lng!=null ? { center: { lat: storefront.store.lat, lng: storefront.store.lng }, km: storefront.maps.deliveryAreaKm } : null} />}
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}

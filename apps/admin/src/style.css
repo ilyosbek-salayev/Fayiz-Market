@@ -810,3 +810,29 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
 .dispatcher select.input { min-height: 44px; max-width: 240px; }
 .dispatcher .stop-no { margin-right: 6px; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 32px; }
+
+/* ---------- V2.0 Phase 08: promotions, points, policy ---------- */
+.promo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.promo-card { display: grid; gap: 8px; align-content: start; margin: 0; }
+.promo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.promo-head > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.promo-head .badge { flex: none; }
+.promo-card code { font-weight: 700; }
+.promo-actions .btn { min-height: 44px; }
+.picker { position: relative; display: grid; gap: 6px; }
+.picker-list { display: grid; max-height: 264px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.picker-list button { min-height: 44px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.picker-list button:first-child { border-top: 0; }
+.picker-list button:hover, .picker-list button:focus-visible { background: var(--surface-2); }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pick-chips .chip { min-height: 44px; }
+.pick-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding-left: 12px; border-radius: 999px; background: var(--surface-2); font-size: 14px; }
+.pick-chip > span { min-width: 0; overflow-wrap: anywhere; }
+.pick-chip button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.promo-preview { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.promo-preview .btn { justify-self: start; }
+.preview-total { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; font-weight: 600; }
+.policy-form { margin: 14px 0; padding: 0; border: 0; min-width: 0; }
+.tier-row { display: grid; grid-template-columns: 1.2fr 1.4fr .7fr 44px; gap: 8px; margin: 8px 0; align-items: center; }
+@media (max-width: 560px) { .tier-row { grid-template-columns: minmax(0, 1fr) 44px; } .tier-row > :nth-child(2), .tier-row > :nth-child(3) { grid-column: 1 / -1; } .tier-row > :nth-child(4) { grid-row: 1; grid-column: 2; } }
+.promo-form, .policy-form { align-items: start; }

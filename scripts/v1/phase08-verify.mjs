@@ -124,6 +124,8 @@ try {
   const bq = (await quote(cups, { promoCode: 'BURST3' })).data.quote;
   const many = await Promise.all(Array.from({ length: 12 }, (_, i) => post('/orders', { customerName: 'Mehmon', phone: `+99890777${String(1000 + i)}`, address: 'Toshkent, 1-uy', note: '', items: cups, pricing: { quote: bq.quote, promoCode: 'BURST3' } })));
   check(many.filter(r => r.status === 201).length === 3 && many.filter(r => r.status === 409).length === 9, 'TEST B: 12 parallel checkouts for 3 uses → 3 orders', many.map(r => r.status));
+  const loser = race[0].status === 409 ? ali : vali, agreed = await place(loser, cups, { quote: lost.data.quote.quote, ...B });
+  check(agreed.status === 201 && agreed.data.order.total === 60_000, 'TEST B: after agreeing to the shown price the second customer orders without the discount', agreed.data);
   await off(burst); await off(last);
   // Per-customer limit, also for a guest by phone.
   const once = await live({ name: 'Bir marta', kind: 'fixed', target: 'cart', code: 'ONCE', customerLimit: 1, rules: { value: 1000, scope: { type: 'all', ids: [] } } }), guest = { name: 'Mehmon', phone: '+998905554433' };
@@ -148,6 +150,8 @@ try {
   const dr = await Promise.all([place(guli, cups, { quote: dq.quote, ...D }), place(guli, cups, { quote: dq.quote, ...D })]);
   check(dr.filter(r => r.status === 201).length === 1 && dr.find(r => r.status === 409)?.data.quote.bonus.points === 20, 'TEST D: one order takes 80, the other is offered the remaining 20', dr.map(r => r.status));
   check(await balance(guli) === 20, 'TEST D: balance 20, never negative');
+  const d2 = await place(guli, cups, { quote: dr.find(r => r.status === 409).data.quote.quote, ...D });
+  check(d2.status === 201 && d2.data.order.total === 59_980 && await balance(guli) === 0, 'TEST D: the same request confirmed again uses the 20 points that are left', d2.data); await grant(guli, 20);
   check(String(sql(`INSERT INTO loyalty_ledger(customer_id,kind,points,idem_key) VALUES(${guli.id},'REDEEM',-21,'raw')`)).includes('BONUS_INSUFFICIENT'), 'TEST D: the database itself refuses a negative balance');
   check((await quote(cups, { bonusPoints: 50 })).data.quote.bonus.points === 0, 'a guest cannot use points');
 
