@@ -766,4 +766,6 @@ export const RU: Record<string, string | [string, string, string]> = {
   "Oʻchiq": "Выключено",
   "Doʻkon hozir reklama xabarlari yubormaydi.": "Магазин сейчас не отправляет рекламные сообщения.",
   "Buyurtma holati va yetkazish haqidagi xabarlar bunga bogʻliq emas — ular kelaveradi. Rozilikni istalgan payt shu yerda qaytarib olasiz.": "Сообщения о статусе заказа и доставке от этого не зависят и будут приходить. Отозвать согласие можно здесь в любой момент.",
+  // V2.0 Phase 10 — reservation time
+  "Mahsulot {0} gacha siz uchun band qilingan. Shu vaqtgacha toʻlanmasa yoki tasdiqlanmasa, buyurtma bekor boʻladi.": "Товар забронирован для вас до {0}. Если до этого времени заказ не оплачен или не подтверждён, он будет отменён.",
 };

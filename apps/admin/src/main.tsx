@@ -28,6 +28,7 @@ import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { NavigationAdminPanel } from './navigation-admin';
 import { CommerceView, Lines, OrderReturns, type Offer, type OrderCommerce } from './commerce-admin';
 import { CrmView, OrderCase, type Cap } from './crm-admin';
+import { GoodsBack, InventoryView, type StockCap } from './inventory-admin';
 import { CouriersView, DashboardOverview, NotificationsModal, SettingsIndex, type Focus } from './admin-v2';
 import { GlobalSearch, ImportModal, PriceModal, ShortcutsModal, StockBadge, exportOrders, exportProducts, stockState, useDebounced, workspace } from './admin-ops';
 import '../../../packages/ui/src/tokens.css';
@@ -39,7 +40,7 @@ declare global { interface Window { fayzDesktop?: { request: (input: { path: str
 
 const API = import.meta.env.VITE_API_URL || (window.location.pathname.startsWith('/__app/') || PWA ? window.location.origin : 'http://localhost:8787');
 registerServiceWorker();
-type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'crm' | 'promos' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
+type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | 'inventory' | 'crm' | 'promos' | 'couriers' | 'staff' | 'banners' | 'reviews' | 'settings' | 'integrations';
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { id?: number; name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
@@ -55,6 +56,7 @@ const views: [View, string, IconName, string][] = [
   ['products', 'Mahsulotlar', 'box', 'Katalog, narx va qoldiq'],
   ['categories', 'Kategoriyalar', 'layers', 'Katalog boʻlimlari'],
   ['orders', 'Buyurtmalar', 'receipt', 'Holat, kuryer va toʻlovlar'],
+  ['inventory', 'Ombor', 'store', 'Qoldiq, kirim, inventarizatsiya va harakatlar'],
   ['crm', 'Mijozlar', 'user', 'Xaridlar, segmentlar, murojaatlar va rozilik'],
   ['promos', 'Aksiyalar', 'tag', 'Chegirma, promokod, bonus ballar va siyosat'],
   ['couriers', 'Kuryer', 'courier', 'Kuryerlar va faol yetkazmalar'],
@@ -65,7 +67,7 @@ const views: [View, string, IconName, string][] = [
   ['integrations', 'Integratsiyalar', 'plug', 'Toʻlov, xarita, SMS, Telegram, push'],
 ];
 /** Which views a role may open (server checks stay authoritative; this only hides what would answer 403). */
-const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers', 'promos', 'crm'].includes(key) || role === 'owner' || role === 'manager');
+const allowedView = (key: View, role: string) => (key !== 'integrations' && key !== 'staff' || role === 'owner') && (!['analytics', 'couriers', 'promos', 'crm', 'inventory'].includes(key) || role === 'owner' || role === 'manager');
 /** Phone bottom bar (mockup admin 02): the rest lives in «Barcha boʻlimlar». */
 const TABS: [View, string, IconName][] = [['dashboard', 'Panel', 'grid'], ['orders', 'Buyurtmalar', 'receipt'], ['couriers', 'Kuryer', 'courier'], ['staff', 'Xodimlar', 'users']];
 const nextStatuses: Record<string, string[]> = { new: ['confirmed', 'cancelled'], confirmed: ['preparing', 'cancelled'], preparing: ['shipped', 'cancelled'], shipped: ['delivered'] };
@@ -110,7 +112,9 @@ function App() {
   // Phase 09: «Mijozlar» needs the flag and at least one right the owner granted to this person.
   const crmOn = publicSettings.feature_crm === '1'; const [crmCaps, setCrmCaps] = useState<Cap[]>([]); const [offer, setOffer] = useState<Offer | null>(null);
   const crmOpen = crmOn && (crmCaps.includes('view') || crmCaps.includes('cases'));
-  const visibleViews = views.filter(([key]) => allowedView(key, role) && (key !== 'promos' || promotionsOn || loyaltyOn) && (key !== 'crm' || crmOpen));
+  // Phase 10: the same rule for «Ombor».
+  const inventoryOn = publicSettings.feature_inventory === '1'; const [stockCaps, setStockCaps] = useState<StockCap[]>([]); const stockOpen = inventoryOn && stockCaps.includes('view');
+  const visibleViews = views.filter(([key]) => allowedView(key, role) && (key !== 'promos' || promotionsOn || loyaltyOn) && (key !== 'crm' || crmOpen) && (key !== 'inventory' || stockOpen));
   const [orderCommerce, setOrderCommerce] = useState<OrderCommerce>({ pricing: null, returns: [] });
   const [themeMode, setThemeMode, darkTheme] = useAdminTheme();
   const brand = useBrand(publicSettings.store_name !== undefined ? { name: publicSettings.store_name || 'Fayz Market', tagline: publicSettings.brand_tagline ?? '', logoLight: publicSettings.brand_logo_light || '', logoDark: publicSettings.brand_logo_dark || '' } : null);
@@ -194,6 +198,7 @@ function App() {
     setWsReady(true);
   }, [me]);
   useEffect(() => { if (me && wsReady) workspace.write(me.id, { view, orderStatus, orderSort, paymentFilter, productFilter, productSort }); }, [me, wsReady, view, orderStatus, orderSort, paymentFilter, productFilter, productSort]);
+  useEffect(() => { if (!inventoryOn || !me || me.role === 'courier') { setStockCaps([]); return; } request<{ caps: StockCap[] }>('/admin/inventory/me').then(r => setStockCaps(r.caps)).catch(() => setStockCaps([])); }, [inventoryOn, me]);
   useEffect(() => { if (!crmOn || !me || me.role === 'courier') { setCrmCaps([]); return; } request<{ caps: Cap[] }>('/admin/crm/me').then(r => setCrmCaps(r.caps)).catch(() => setCrmCaps([])); }, [crmOn, me]);
   useEffect(() => { if (!undo) return; const timer = setTimeout(() => setUndo(null), 8000); return () => clearTimeout(timer); }, [undo]);
   useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(''), 3200); return () => clearTimeout(timer); }, [message]);
@@ -473,6 +478,7 @@ function App() {
 
         {view === 'banners' && <BannersView request={request} upload={upload} categories={categories} settings={publicSettings} onDefaultSaved={() => void loadPublic()} />}
         {view === 'promos' && (promotionsOn || loyaltyOn ? <CommerceView request={request} categories={categories} role={role} promotions={promotionsOn} loyalty={loyaltyOn} offer={offer} onOfferDone={() => setOffer(null)} /> : <Panel><EmptyState icon="tag" title="Boʻlim yoqilmagan" text="Aksiya va ballar hozircha oʻchiq." /></Panel>)}
+        {view === 'inventory' && (stockOpen ? <InventoryView request={request} role={role} caps={stockCaps} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Ombor boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
         {view === 'crm' && (crmOpen ? <CrmView request={request} role={role} caps={crmCaps} promotions={promotionsOn} onOpenOrder={openOrder} onOffer={(people, name) => { setOffer({ people, name }); changeView('promos'); }} onGuests={phone => { setOrderStatus(''); setPaymentFilter(''); setOrderQ(phone); changeView('orders'); }} /> : <Panel><EmptyState icon="lock" title="Boʻlim yopiq" text="Mijozlar boʻlimi yoqilmagan yoki doʻkon egasi sizga ruxsat bermagan." /></Panel>)}
         {view === 'reviews' && <ReviewsView request={request} />}
         {view === 'couriers' && (allowedView('couriers', role) ? <CouriersView request={request} orders={orders} onOpenOrder={openOrder} /> : <Panel><EmptyState icon="lock" title="Ruxsat yoʻq" text="Kuryerlar boʻlimi doʻkon egasi va admin uchun." /></Panel>)}
@@ -565,6 +571,7 @@ function App() {
             <div className="fee-form"><NumberInput value={feeDraft} onChange={setFeeDraft} suffix="soʻm" aria-label="Yetkazish narxi" /><button className="btn btn-primary" disabled={busy}>Saqlash</button></div>
           </form>}</section>
         <OrderReturns key={selectedOrder.id} order={selectedOrder} data={orderCommerce} canReturn={role === 'owner' && (promotionsOn || loyaltyOn || !!orderCommerce.pricing)} request={request} onChanged={() => { openOrder(selectedOrder.id); void load('orders'); }} />
+        {stockOpen && <GoodsBack key={`goods-${selectedOrder.id}-${selectedOrder.status}`} request={request} orderId={selectedOrder.id} canEdit={stockCaps.includes('adjust')} />}
         {crmOn && crmCaps.includes('cases') && <OrderCase key={`case-${selectedOrder.id}`} request={request} orderId={selectedOrder.id} />}
         <OrderPayment order={selectedOrder} payments={payments} transactions={transactions} role={role} request={request} onChanged={() => { openOrder(selectedOrder.id); void load('orders'); }} />
       </div>

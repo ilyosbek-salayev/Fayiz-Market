@@ -28,6 +28,8 @@ export type OrderView = {
   fulfillment?: 'delivery' | 'pickup'; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number;
   /** V2.0 Phase 08: what was applied at checkout (line order = items order). */
   pricing?: import('./commerce').Pricing;
+  /** V2.0 Phase 10: only with the owner's reservation policy. */
+  reservedUntil?: string;
   payment?: { method: string; status: string; paidAt: string | null; note: string; bankTransferDetails: string; canClaimTransfer: boolean; canPayOnline: boolean };
 };
 const PHONE = /^\+998\d{9}$/;

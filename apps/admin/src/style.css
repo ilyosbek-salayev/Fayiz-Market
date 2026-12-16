@@ -874,3 +874,27 @@ kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; border: 1px s
   .crm-case .crm-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .crm-tags:empty { display: none; }
 }
+
+/* ---------- V2.0 Phase 10: warehouse ---------- */
+.inv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.inv-tools > [role=status] { flex: 1 1 140px; }
+.inv-tools .btn { min-height: 44px; }
+.inv-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px; }
+.inv-row > .crm-row:only-child { grid-column: 1 / -1; }
+.inv-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.inv-lines { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.inv-line { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.inv-line:first-child { border-top: 0; }
+.inv-line > div { display: grid; flex: 1 1 200px; gap: 2px; min-width: 0; align-self: center; overflow-wrap: anywhere; }
+.inv-line .variant-field { flex: 0 1 160px; min-width: 120px; }
+.inv-diff { align-self: center; min-width: 84px; text-align: right; font-weight: 600; }
+.inv-back { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.inv-plan { grid-template-columns: minmax(0, 1fr); }
+.inv-plan li, .inv-moves li { align-items: center; }
+.inv-plan .li-name, .inv-moves .li-name { min-width: 0; overflow-wrap: anywhere; }
+.inv-plan .t-caption.num { white-space: normal; font-weight: 400; }
+.inv-checks { display: grid; gap: 16px; }
+.inv-checks .line-items .num:not(.t-caption) { white-space: normal; text-align: right; }
+.crm-card .form-grid > .form-actions { align-self: end; }
+.preview-total strong { white-space: nowrap; }
+.crm-card .li-name.num { white-space: normal; font-weight: 400; }

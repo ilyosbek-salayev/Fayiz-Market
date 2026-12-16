@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { formatMoney as money } from '../../../packages/ui/src/i18n';
+import { formatMoney as money, formatTashkent } from '../../../packages/ui/src/i18n';
 import type { Category, Product, ProductVariant } from '@fayz/shared';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { BrandMark, useBrand } from '../../../packages/ui/src/brand';
@@ -506,6 +506,7 @@ function App() {
           <div className="order-total"><span>{t('Jami')}</span><strong className="num">{money(order.total)}</strong></div>
           {order.payment && <div className="order-pay">
             <div className="pay-line"><span className="t-caption"><Icon name={paymentIcons[order.payment.method]||'wallet'} size={15} /> {paymentMethodNames[order.payment.method]||order.payment.method}</span><span className={`badge plain badge-${paymentStatusBadge[order.payment.status]||'new'}`}>{paymentStatusNames[order.payment.status]||order.payment.status}</span></div>
+            {order.reservedUntil && <p className="t-caption">{t('Mahsulot {0} gacha siz uchun band qilingan. Shu vaqtgacha toʻlanmasa yoki tasdiqlanmasa, buyurtma bekor boʻladi.', formatTashkent(new Date(order.reservedUntil)))}</p>}
             {order.payment.note && <p className="t-caption">{t('Sabab:')}{" "}{order.payment.note}</p>}
             {order.payment.bankTransferDetails && <><p className="t-caption">{t('Quyidagi rekvizitlarga')}{" "}<b className="num">{money(order.total)}</b> {" "}{t('oʻtkazing, izohga buyurtma raqamini yozing:')}</p><div className="pay-details">{order.payment.bankTransferDetails}</div></>}
             {order.payment.canClaimTransfer && <button className="btn btn-sm btn-secondary" disabled={paying===order.id} onClick={() => claimTransfer(order)}><Icon name="check" size={16} />{t('Pulni oʻtkazdim')}</button>}
