@@ -1,5 +1,7 @@
 # Cloudflare resource audit — Free plan (2026-12-13)
 
+> Limits, prices and scenarios were read and calculated again on 2026-12-17: [RESOURCE_MODEL.md](RESOURCE_MODEL.md). Where they differ, that page is right.
+
 Limits were read from the official docs on 2026-12-13 (pages modified 2026-10-30 … 2026-12-11):
 workers/platform/limits, workers/platform/pricing, d1/platform/{pricing,limits}, r2/pricing,
 durable-objects/platform/{pricing,limits}, kv/platform/pricing, queues/platform/pricing. Re-check before any

@@ -3,6 +3,15 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-17 — V2.0 Phase 14: Cloudflare resources, speed, cost (local commits only; NOT pushed, flags off)
+
+- D1 reads: a catalogue page 59 226 → 691 rows, a search 6 203 → 579, the dashboard's check 9 367 → 394 (500 goods, 3 000 orders).
+  «Buyurtmalarim» with 50 orders: 202 statements → 7 (D1 Free allows 50 per request). Migration 0017: eight indexes.
+- Requests: the customer app waits only for open orders; a change of the shop wakes only the courier concerned; signals are merged in a
+  busy shop; a hidden dashboard only keeps its badge; the phone's background service is silent while the app's socket sends.
+- Pictures: ETag, a year in the phone, 304 without reading R2.
+- Scripts: `scripts/ops/measure/` (rows, requests, old/new comparison), `resource-model.mjs` (five scenarios, Free and Paid).
+
 ## 2026-12-16 — V2.0 Phase 13: sign-in codes, staff security, Payme and Click (local commits only; NOT pushed, flags off)
 
 - One-time codes: the earlier code really ends when a new one is issued (it could be used again before), keyed hash, one SMS for

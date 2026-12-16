@@ -61,6 +61,19 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 14 (2026-12-17, local commit `ead0528`; logs `artifacts/reports/phase14/`)
+
+| Suite | Result |
+|---|---|
+| Typecheck · unit | PASS · 302/302 (microcache 3, live 3, resource model 6, order history 8) |
+| `phase14-verify` · `phase14-rollback` (956dca3, 38e61ce) | 39/39 ×3 · 13/13, 13/13 |
+| `compare.mjs` · `phase14-delivery` (29 real minutes) | 13/13 · 14/14 |
+| 25 other API runs · integration | 1175/1175 · 38/38 |
+| `phase14-ui` · 21 other UI suites | 29/29 ×3 · 854/854 |
+
+Do not edit sources while a long local run is on: `wrangler dev` reloads the Worker and drops its sockets. More than ~128 connections at once
+can be refused by macOS («fetch failed», ECONNRESET at 400; QA-002 stays open).
+
 ## Phase 13 (2026-12-17, local commit `83d05bc`; logs `artifacts/reports/phase13/final/`)
 
 | Suite | Result |

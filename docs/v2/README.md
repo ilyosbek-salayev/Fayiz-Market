@@ -14,6 +14,7 @@ approves a change ([PRODUCTION_RULES.md §1](../PRODUCTION_RULES.md)). The bindi
 | [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md) | Schema, migrations, row counts, integrity |
 | [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) | Backups, restore rehearsal, rollback |
 | [CLOUDFLARE_RESOURCE_AUDIT.md](CLOUDFLARE_RESOURCE_AUDIT.md) | Resources, Free-plan limits, usage, risks |
+| [RESOURCE_MODEL.md](RESOURCE_MODEL.md) | Phase 14: official allowances and prices, five scenarios, when Free ends, what Paid costs |
 | [CONTINUOUS_DEPLOYMENT.md](CONTINUOUS_DEPLOYMENT.md) | Push → deploy → verify, staging-first workflow |
 | [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md) | What reaches installed apps without a native build |
 | [EXTERNAL_DEPENDENCIES.md](EXTERNAL_DEPENDENCIES.md) | Providers, libraries, licences, legal notes |

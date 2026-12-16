@@ -3,6 +3,19 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-17 — V2.0 Phase 14 Cloudflare resources, speed, cost (local `ead0528`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit | PASS · 302/302 | vitest |
+| Row limits, caches, private answers, signals, used-up D1 | 39/39 ×3 | scripts/v1/phase14-verify.mjs |
+| Old and new code give the same answers | 13/13 | scripts/ops/measure/compare.mjs |
+| One delivery, 29 real minutes | 14/14 | scripts/v1/phase14-delivery.mjs |
+| Migration 0017, back and forward, without its indexes | 13/13 ×2 | scripts/v1/phase14-rollback.mjs |
+| Customer, dashboard, courier screens | 29/29 ×3 | scripts/ui-qa/phase14-ui.mjs |
+| Other API + integration · other UI | 1175/1175 + 38/38 · 854/854 | scripts/v1/*, scripts/ui-qa/* |
+| NOT verified | — | billed D1 rows, Worker CPU, DO duration, staging, phones |
+
 ## 2026-12-17 — V2.0 Phase 13 sign-in codes, staff security, Payme, Click (local `83d05bc`; not pushed)
 
 | Check | Result | How |

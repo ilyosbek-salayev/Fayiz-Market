@@ -1,5 +1,8 @@
 # Live delivery resource budget (V2.0 Phase 07)
 
+> Measured on 2026-12-17 over 29 real minutes (local): 281 messages, 23 calls and upgrades ≈ 38 billed requests, 10 rows written in the object, 48 Worker
+> requests (28 of them the customer app's slow check). The phone's background service no longer posts beside the socket. [PHASE_14_REPORT.md](PHASE_14_REPORT.md)
+
 Sources (official, fetched 2026-12-15): Durable Objects pricing (page dated 2026-12-11) and limits (2026-11-13),
 Workers limits (2026-11-25), DO WebSockets best practices (2026-11-18). Free plan, daily limits reset 00:00 UTC:
 **Workers 100,000 requests/day** (10 ms CPU, 50 subrequests per request); **Durable Objects 100,000 requests/day**

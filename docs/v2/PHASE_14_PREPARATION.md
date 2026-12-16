@@ -1,6 +1,6 @@
 # Phase 14 preparation — Cloudflare Free optimization
 
-Not started. Starts only after the owner accepts [PHASE_13_REPORT.md](PHASE_13_REPORT.md).
+Done locally: [PHASE_14_REPORT.md](PHASE_14_REPORT.md).
 
 | Ready to reuse | Where |
 |---|---|

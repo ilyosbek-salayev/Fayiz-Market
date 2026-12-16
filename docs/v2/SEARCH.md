@@ -38,6 +38,9 @@ the previous search answers. Deleting both tables loses nothing.
 | 2 000 | 3–4 ms | 7–16 ms | 26 ms | 0,5 s |
 | 5 000 | 5–6 ms | 20–37 ms | 63 ms | 2,7 s |
 
+Since Phase 14 each product is read once per search, not once per spelling: 579 rows for 500 products, 2 313 for 2 000 (before 6 203 and
+61 021, pictures included); 2 000 products take 5–10 ms. The order of the answers is the same (`compare.mjs`, 68 texts).
+
 The old search is faster because it finds less: «чехол», «telfon gilof», «telefon g'ilofi samsung» gave 0 products, now 50 / 50 / 17
 of 500. SQL statements per search: 2 before, 5 now, 7 with a correction. HTTP: one request per pause in typing (350 ms); suggestions
 come from that same answer. Above about 5 000 products measure again on staging.

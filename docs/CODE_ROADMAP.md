@@ -37,6 +37,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `notices.ts` (Phase 12) | Notification centre lists and read state; rows and event keys are written in `push.ts` | `/customer/notices*`, `/admin/notifications/feed`, `/read` (flag `notification_center`) |
 | `security.ts` (Phase 13) | Staff two-step sign-in, recovery codes, sessions, `requireFresh`. docs/v2/ACCOUNT_SECURITY.md | `/admin/security*`, `/admin/login/mfa` (flag `admin_2fa`), `/admin/recover` (flag `owner_recovery`) |
 | `payments-overview.ts` (Phase 13) | States of payment methods and the cases a person must check. docs/v2/PAYMENT_PROVIDERS.md | `/admin/payments/overview`, `/reviews*` (flag `online_payments`, owner) |
+| `scripts/ops/measure/` (Phase 14) | Local Worker that counts rows, R2 and Durable Object calls; `operations.mjs` (cost per operation), `compare.mjs` (old and new code, same answers). `scripts/ops/resource-model.mjs` → docs/v2/RESOURCE_MODEL.md | — |
 | `orders.ts` | idempotent checkout + abuse guard, customer order view | `POST /orders`, `/orders/:id` |
 | `abuse.ts` | order rate limits without D1 writes: in-isolate window + Workers Rate Limiting bindings `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` | — |
 | `admin-auth.ts` | staff login/bootstrap, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
@@ -155,6 +156,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Phase 11 money report (events, days, refunds, export, rights, 08–11 chain) | `npx vitest run apps/api/src/finance.test.ts` · `node scripts/v1/phase11-verify.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase11-ui.mjs` |
 | Phase 12 search, messages, notices | `npx vitest run apps/api/src/search.test.ts` · `node scripts/v1/phase12-verify.mjs` · `node scripts/v1/phase12-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase12-ui.mjs` |
 | Phase 13 codes, staff security, Payme, Click | `npx vitest run apps/api/src/security.test.ts` · `node scripts/v1/phase13-verify.mjs` · `node scripts/v1/phase13-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase13-ui.mjs` |
+| Phase 14 reads, caches, signals, delivery | `node scripts/v1/phase14-verify.mjs` · `phase14-rollback.mjs` · `phase14-delivery.mjs` (30 real minutes; do not edit sources while it runs) · `phase14-android-rule.sh` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase14-ui.mjs` |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |
