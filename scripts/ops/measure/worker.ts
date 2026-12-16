@@ -12,9 +12,9 @@ let total = empty(), routes = new Map<string, Bucket>(), sqls = new Map<string, 
 let hub = { requests: 0, upgrades: 0, messagesIn: 0, bytesIn: 0, alarms: 0, read: 0, written: 0, activeMs: 0 };
 const reset = () => { total = empty(); routes = new Map(); sqls = new Map(); hub = { requests: 0, upgrades: 0, messagesIn: 0, bytesIn: 0, alarms: 0, read: 0, written: 0, activeMs: 0 }; };
 
-/** ?break=d1: every statement fails the way it does when the account's daily D1 allowance is used up; ?break= ends it. */
+/** ?break=signals: only the question «which couriers» (realtime.ts) fails. ?break=d1: every statement fails the way it does when the account's daily D1 allowance is used up; ?break= ends it. */
 let broken = '';
-const guard = () => { if (broken === 'd1') throw new Error('D1_ERROR: Your account has exceeded D1\'s daily read limit (simulated)'); };
+const guard = (sql = '') => { if (broken === 'signals' && sql.includes('courier_reassigned')) throw new Error('D1_ERROR: simulated'); if (broken === 'd1') throw new Error('D1_ERROR: Your account has exceeded D1\'s daily read limit (simulated)'); };
 const RAW = Symbol('raw');
 function countedDb(db: any, b: Bucket): any {
   const note = (sql: string, meta: any) => {
@@ -26,7 +26,7 @@ function countedDb(db: any, b: Bucket): any {
   const wrap = (sql: string, st: any): any => ({
     [RAW]: st, sql,
     bind: (...v: unknown[]) => wrap(sql, st.bind(...v)),
-    all: async () => { guard(); const r = await st.all(); note(sql, r.meta); return r; },
+    all: async () => { guard(sql); const r = await st.all(); note(sql, r.meta); return r; },
     run: async () => { guard(); const r = await st.run(); note(sql, r.meta); return r; },
     first: async (column?: string) => { guard(); const r = await st.all(); note(sql, r.meta); const row = r.results[0]; return row === undefined ? null : column ? row[column] : row; },
     raw: (...v: unknown[]) => st.raw(...v),

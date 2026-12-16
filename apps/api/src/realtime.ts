@@ -100,6 +100,7 @@ export const hub = (env: Bindings) => env.HUB?.getByName('store');
 /** Fire-and-forget signal; a failure never affects the request that changed data. */
 export function publishSync(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void } | undefined) {
   const h = hub(env); if (!h) return;
-  const job = concerned(env).then(couriers => h.ping(couriers)).catch(error => console.error(JSON.stringify({ event: 'realtime_ping_failed', error: String(error) })));
+  // When that read fails everybody is told, as before: a dashboard must never miss an order because of it.
+  const job = concerned(env).catch(() => undefined).then(couriers => h.ping(couriers)).catch(error => console.error(JSON.stringify({ event: 'realtime_ping_failed', error: String(error) })));
   if (ctx) ctx.waitUntil(job);
 }
