@@ -79,7 +79,7 @@ try {
   let good = 0; const odd = []; const ROUNDS = 6, s0 = await stock();
   for (let i = 0; i < ROUNDS; i++) { const code = `QB${i}-${stamp}`.toUpperCase(), p = await live({ code, totalLimit: 1, rules: { value: 15_000 } }), [x, y] = [(await quote(cups, { promoCode: code })).data.quote, (await quote(cups, { promoCode: code })).data.quote]; await budget(2); const r = await Promise.all([x, y].map(q => place(null, cups, { quote: q.quote, promoCode: code }))); const win = r.filter(z => z.status === 201), lose = r.find(z => z.status === 409); if (win.length === 1 && win[0].data.order.total === 45_000 && lose?.data.quote?.total === 60_000 && lose.data.quote.promo.reason === 'LIMIT') good++; else odd.push(r.map(z => [z.status, z.data?.error?.code])); await state(p, 'cancel'); }
   check(good === ROUNDS, `TEST B: last use, two parallel checkouts, ${ROUNDS} rounds → exactly one discount each time`, odd); check(await stock() === s0 - ROUNDS * 2, 'TEST B: refused checkouts took no stock');
-  const c3 = `QB3-${stamp}`.toUpperCase(), p3 = await live({ code: c3, totalLimit: 3, rules: { value: 1000 } }), b3 = (await quote(cups, { promoCode: c3 })).data.quote; await budget(12);
+  const c3 = `QBURST-${stamp}`.toUpperCase(), p3 = await live({ code: c3, totalLimit: 3, rules: { value: 1000 } }), b3 = (await quote(cups, { promoCode: c3 })).data.quote; await budget(12);
   const burst = await Promise.all(Array.from({ length: 12 }, () => place(null, cups, { quote: b3.quote, promoCode: c3 }))); check(burst.filter(r => r.status === 201).length === 3 && burst.filter(r => r.status === 409).length === 9, 'TEST B: 12 parallel checkouts, 3 uses → 3 orders', burst.map(r => [r.status, r.data?.error?.code])); await state(p3, 'cancel');
 
   // ---------- TEST C ----------

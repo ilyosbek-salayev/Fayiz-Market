@@ -73,7 +73,10 @@ change), Android emulator (no native change), load test (quota). BLOCKED: real d
 
 First-run failures: `expansion` (no CHROME_PATH / own Worker) and `real-device-fixes` (location not set to «denied») were set-up
 errors; `v1-storefront` 77/78 missed the external OpenFreeMap map once; `phase05` 24/28 because the offline download did not start
-once, then 42/42 three times — cause unknown (QA-001). NOT TESTED: staging, phones, APK, production.
+once, then 42/42 three times — cause unknown (QA-001). 
+
+Staging (`1e8e806`, real D1, production rules): `phase08-staging` 33/33 after one run stopped by a duplicate code name in the
+script; `phase07-staging` 23/23. Production read-only 16/16. NOT TESTED: phones, APK, interface and Payme/Click on staging.
 
 ## Phase 07 acceptance (2026-12-15, local commits, isolated Workers and staging)
 

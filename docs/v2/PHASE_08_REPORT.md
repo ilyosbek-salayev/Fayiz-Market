@@ -1,11 +1,11 @@
 # FAYZ MARKET V2.0 — PHASE 08 HISOBOTI (Fayz Commerce Engine)
 
-**Sana:** 2026-12-16 · **Muhit:** faqat lokal (izolyatsiyalangan Worker va yangi D1, sintetik maʼlumot) · **Kod:** `33aa276`
+**Sana:** 2026-12-16 · **Muhit:** lokal va (egasi ruxsati bilan) ajratilgan staging, sintetik maʼlumot · **Kod:** `33aa276`, staging `1e8e806` (ilova kodi bir xil)
 
 | | Baho |
 |---|---|
-| Minimum hajm (server narxi, promokod, bonus ledger, snapshot, A–G) | **PASS** (lokal) |
-| Toʻliq hajm | **PARTIAL** — staging, telefon va yangi APK sinalmagan; tijoriy siyosat tasdiqlanmagan |
+| Minimum hajm (server narxi, promokod, bonus ledger, snapshot, A–G) | **PASS** (lokal va staging D1) |
+| Toʻliq hajm | **PARTIAL** — telefon va yangi APK sinalmagan; tijoriy siyosat tasdiqlanmagan |
 | Productionda yoqish | **BLOCKED** — egasining siyosati va ruxsati kerak ([roʻyxat](PHASE_08_ACTIVATION_CHECKLIST.md)) |
 
 ## Kirish holati
@@ -71,6 +71,22 @@ oʻzgartirilmagan, bu modullarda Phase 08 oʻzgarishi yoʻq.
 
 UI sinovi koʻrinadigan Chrome oynasida, yangi vaqtinchalik profil bilan oʻtdi: macOS fon Chromeʼini ~30 soniyada yopadi.
 
+## Staging (2026-12-16, `1e8e806`, versiya `bc6aa3f8`)
+
+`phase08-staging` **33/33** haqiqiy D1 da, production qoidalari bilan (`ENVIRONMENT=production`):
+
+- tasdiqlanmagan siyosat bilan dvigatel ishlamaydi; tasdiqlangach ishlaydi;
+- B — 6 raund (ikki parallel checkout) va 12 parallel soʻrov; D — 5 raund; E — parallel bekor qilish, qaytarish; A, C, F, G;
+- bazaning oʻzi snapshot va ledgerni oʻzgartirishni hamda manfiy balansni rad etadi.
+
+Birinchi yugurtirish skriptdagi takroriy kod nomi sabab yarmida toʻxtagan (oʻtgan tekshiruvlar PASS), nom tuzatilib toʻliq
+qaytarildi. `phase07-staging` shu versiyada 23/23. Kechikish (Mac → staging, kichik namuna): quote p50 134–401 ms, p95
+240–940 ms; buyurtma p50 254–722 ms, p95 394–1 441 ms (parallel yuk bilan).
+
+Tiklash nuqtasi (0012 dan oldin): `0000007b-00000000-00005143-937ed80013db174e20a3c28ad3024a8b`. Sinovdan keyin staging'da
+aksiyalar bekor qilingan, flaglar oʻchiq, ustki siyosat tasdiqlanmagan, QA hisoblari yopilgan; ledger va buyurtmalar qolgan.
+Staging'da sinalmagan: interfeys (u yerda veb ilova yoʻq) va Payme/Click (kalit yoʻq) — ikkalasi faqat lokal.
+
 ## Yoʻlda topilib tuzatilgan xatolar (barchasi shu fazaning yangi kodida)
 
 Foiz belgisi 10 oʻrniga 9 chiqishi (kasr yaxlitlash); qisman qaytarishda chegirma −1 boʻlishi; 320 px da hisob va ball matni
@@ -78,7 +94,6 @@ kesilishi; 390 px dan tor ekranda tugmada summa koʻrinmasligi (eski xatti-harak
 
 ## Cheklovlar
 
-- D1 parallelligi lokal D1 da isbotlangan; staging'dagi haqiqiy D1 da NOT TESTED.
 - Payme/Click orqali toʻlangan buyurtmani qisman qaytarish yoʻq (COM-002). Qaytgan mahsulot omborga avtomatik qoʻshilmaydi (COM-003).
 - Qaytarishda ball olib qoʻyilsa, balans noldan pastga tushmaydi: ball sarflab yuborilgan boʻlsa, farq doʻkon hisobiga.
 - Birinchi xarid hisob boʻyicha aniqlanadi; yangi telefon bilan yangi hisob ochish toʻsilmaydi.
@@ -90,5 +105,6 @@ Flaglarni oʻchirish yoki eski Worker versiyasiga qaytish; ikkalasi lokal sinald
 
 ## Tasdiq
 
-Push, merge, deploy, staging, production D1/R2/DO/flag yozuvi, haqiqiy toʻlov — **bajarilmadi**. `origin/main` = `38e61ce`.
+Push, merge, production deploy, production D1/R2/DO/flag yozuvi, haqiqiy toʻlov — **bajarilmadi**. `origin/main` = `38e61ce`;
+production (faqat oʻqish): `38e61ce`, deployment `20a86306`, sxema 0011, 16/16.
 Phase 09 boshlanmadi ([tayyorgarlik](PHASE_09_PREPARATION.md)).

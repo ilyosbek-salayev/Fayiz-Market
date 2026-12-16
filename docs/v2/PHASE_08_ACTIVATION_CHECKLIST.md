@@ -22,7 +22,7 @@ owner-approved policy the engine does nothing.
 |---|---|---|
 | A | Owner accepts the report and authorises the push | pending |
 | B | Migration 0012 in production: additive; the deploy gate records a restore point and applies it, or stops the build while its token lacks D1:Edit | not applied |
-| C | Staging: deploy, `FEATURE_PREVIEW` + the two flags, repeat TEST A–G on real D1 | NOT TESTED (no permission in this phase) |
+| C | Staging: deploy, `FEATURE_PREVIEW` + the two flags, repeat TEST A–G on real D1 | done 2026-12-16 — 33/33 on `1e8e806` (API; no interface or Payme/Click there) |
 | D | Customer apps with the breakdown (PWA by push; Android APK versionCode + 1) | not built |
 | E | Who may create promotions: now owner and manager | confirm |
 | F | Public rules of the points programme (text for customers), lawyer/accountant view | open |

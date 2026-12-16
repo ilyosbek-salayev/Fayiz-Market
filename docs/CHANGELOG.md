@@ -3,7 +3,7 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
-## 2026-12-16 — V2.0 Phase 08: Fayz Commerce Engine (local commits only; NOT pushed, flags off)
+## 2026-12-16 — V2.0 Phase 08: Fayz Commerce Engine (local commits + isolated staging; NOT pushed, flags off)
 
 - Server pricing engine in whole soʻm: promotions (percent, fixed, X+Y, gift, bundle, free delivery), promo codes with
   limits and audiences, points ledger, immutable price snapshot, partial returns, sales figures foundation.
