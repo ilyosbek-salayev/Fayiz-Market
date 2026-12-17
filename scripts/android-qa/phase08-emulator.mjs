@@ -4,7 +4,7 @@
 // Taps and typing are real Android input events; the WebView is only READ through DevTools to find controls and text.
 // The API is used for fixtures, the local flags/policy, a code with a 3-second life, and as the independent witness.
 //   ANDROID_SERIAL=emulator-5554 node scripts/android-qa/phase08-emulator.mjs
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { adb, launch, pause, requireEmulator, screenshot, sh, tapNode, versionOf, webview } from './lib.mjs';
@@ -14,6 +14,8 @@ const API = 'http://127.0.0.1:8791', C = 'uz.fayzmarket.customer', A = 'uz.fayzm
 const OUT = process.env.SHOTS || path.join(new URL('../..', import.meta.url).pathname, 'artifacts/reports/phase08/android/run'); mkdirSync(OUT, { recursive: true });
 const results = []; const check = (ok, name, detail = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail !== '' ? ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 600) : ''}`); console.log(results.at(-1)); return !!ok; };
 const call = async (p, method = 'GET', body, auth) => { const r = await fetch(API + p, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(p === '/admin/bootstrap' ? { 'X-Bootstrap-Secret': 'qa-bootstrap' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
+/** The version code this checkout builds (it rises with every distributed build). */
+const codeOf = app => Number(readFileSync(new URL(`../../apps/android/${app}/build.gradle`, import.meta.url), 'utf8').match(/versionCode (\d+)/)[1]);
 let shots = 0; const shot = async name => { await pause(500); writeFileSync(path.join(OUT, `${String(++shots).padStart(2, '0')}-${name}.png`), screenshot()); };
 const norm = s => String(s).replace(/[  \s]+/g, ' ');
 let w = null, pkg = '', origin = null;
@@ -77,7 +79,7 @@ try {
   product = (await call('/admin/products', 'POST', { name: 'Quloqchin Pro', slug: 'quloqchin', description: 'Sinov mahsuloti', categoryId: cat, price: 200000, stock: 20, active: true, featured: false, images: [] }, auth)).data.id;
   await call('/admin/payment-settings', 'PUT', { cash: true, cardTerminal: false, bankTransfer: false, bankTransferDetails: '', pickup: false, deliveryFeeMode: 'fixed', deliveryFee: 15000 }, auth);
   const otp = (await call('/auth/otp', 'POST', { phone, purpose: 'register' })).data.devCode, reg = (await call('/auth/register', 'POST', { phone, code: otp, password: custPw, name: 'Dilnoza Sinov' })).data; me = { id: reg.customer.id, auth: 'Customer ' + reg.token };
-  const vc = versionOf(C), va = versionOf(A); check(vc.code === 15 && va.code === 14 && product && me.id, `fixtures ready; ${device.avd || device.model} Android ${device.android} (API ${device.api}), Customer ${vc.name}/${vc.code}, Admin ${va.name}/${va.code}`);
+  const vc = versionOf(C), va = versionOf(A); check(vc.code === codeOf('customer') && va.code === codeOf('admin') && product && me.id, `fixtures ready; ${device.avd || device.model} Android ${device.android} (API ${device.api}), Customer ${vc.name}/${vc.code}, Admin ${va.name}/${va.code}`);
 
   // ---------- 1. flags off ----------
   await front(C, true); check(await w.evaluate(() => location.origin) === API, 'Customer APK runs against the local Worker', await w.evaluate(() => location.href));

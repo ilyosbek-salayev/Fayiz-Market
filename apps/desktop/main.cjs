@@ -1,7 +1,7 @@
 const { app, BrowserWindow, shell, ipcMain, Notification, safeStorage, session, Tray, Menu, nativeImage, dialog, powerMonitor } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { trustedSender } = require('./bridge-policy.cjs');
+const { allowedPath, trustedSender } = require('./bridge-policy.cjs');
 const { readFileSync, writeFileSync, rmSync, existsSync } = require('node:fs');
 const apiUrl = JSON.parse(readFileSync(path.join(__dirname, 'api-url.json'), 'utf8')).apiUrl;
 if (!/^https:\/\//.test(apiUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(apiUrl)) throw new Error('A secure API URL is required');
@@ -19,7 +19,7 @@ const expectedURL = pathToFileURL(path.join(__dirname, 'web', 'index.html')).hre
 function requireTrusted(event) { if (!trustedSender(event, mainWindow, expectedURL)) throw new Error('Untrusted IPC sender'); }
 ipcMain.handle('api-request', async (_event, input) => {
   requireTrusted(_event);
-  if (!/^\/(admin|courier|categories|settings|products|orders|images|p)(\/|\?|$)/.test(input.path) || input.path.includes('..') || input.path.includes('//')) throw new Error('Invalid API path');
+  if (!allowedPath(input.path)) throw new Error('Invalid API path');
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(input.method)) throw new Error('Invalid method');
   const headers = {};
   if (typeof input.authorization === 'string' && /^Bearer [a-f0-9]{64}$/.test(input.authorization)) headers.Authorization = input.authorization;
