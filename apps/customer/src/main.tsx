@@ -176,15 +176,15 @@ function App() {
     setProfile(old => ({ ...old, customerName: old.customerName.trim() || who.name, phone: who.phone && who.phoneVerified ? who.phone : old.phone }));
     setToast({message:t('Xush kelibsiz, {0}!', who.name || 'mijoz')});
   },[]);
-  const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
+  const [pending,setPending] = useState(''); // a saved session the server could not confirm yet
+  const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setPending(''); setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
   // Account deletion (store requirement): the server erases the login identity; orders stay as business records.
   const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:t('Hisobingiz oʻchirildi')}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
   // Only the server may end a session (401). No network or a busy server keeps the sign-in: it is tried again by itself.
-  const [pending,setPending] = useState('');
-  const restore = useCallback(async (token:string): Promise<'ok'|'over'|'later'> => {
+  const restore = useCallback(async (token:string): Promise<'ok'|'over'|'later'|'stale'> => {
     customerToken = token; let answer: 'ok'|'over'|'later' = 'ok', who: Customer|null = null;
     try { who = (await api<{customer:Customer}>('/auth/me')).customer; } catch(e) { answer = sessionOver(e) ? 'over' : 'later'; }
-    if(customerToken!==token) return 'ok'; // signed in or out by hand meanwhile
+    if(customerToken!==token) return 'stale'; // signed in or out by hand meanwhile: this answer says nothing and opens nothing
     if(who) setCustomer(who); if(answer==='over') customerToken=''; setPending(answer==='later' ? token : ''); return answer;
   },[]);
   useEffect(() => {
@@ -202,7 +202,12 @@ function App() {
       if(tg) { try { const r = await api<{token?:string;customer:Customer}>(tg.intent==='link' && customerToken ? '/auth/telegram/link' : '/auth/telegram',{method:'POST',body:JSON.stringify({auth:tg.auth})}); if(r.token) signIn(r.token,r.customer); else { setCustomer(r.customer); setToast({message:t('Telegram hisobingiz bogʻlandi')}); } setTab('profile'); } catch(e) { setAccountError(friendlyError(e)); setTab('profile'); } }
     })();
   },[]);
-  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); const session = r.ok ? await restore(r.value) : ''; if(session==='ok') { setLocked(false); return; }
+  const unlocking = useRef(false);
+  // The lock opens for one answer only: the server confirmed the session that the fingerprint released.
+  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); if(r.ok && unlocking.current) return; let session = '';
+    if(r.ok) { unlocking.current = true; try { session = await restore(r.value); } finally { unlocking.current = false; } }
+    if(session==='ok') { setLocked(false); return; }
+    if(session==='stale') return;
     if(session==='later') { customerToken=''; setPending(''); setAccountError(NETWORK_MESSAGE); return; } // stays locked
     // A new fingerprint enrolled on the phone (or a removed screen lock) permanently invalidates the Keystore key.
     if(!r.ok && (r.value==='invalidated' || r.value==='empty')) { localStorage.removeItem(BIO_FLAG); setAccountError(t('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.')); return; }
