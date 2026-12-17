@@ -2,7 +2,7 @@
 // Production deploy gate. Wrangler runs this as the custom `build` command of the production config
 // (/wrangler.toml and apps/api/wrangler.toml [env.production]) BEFORE it bundles and uploads the Worker, so it runs on
 // every Cloudflare Workers Builds deploy (push to `main`) and on every manual production deploy. Any failure here
-// stops the deploy and production keeps serving the previous Worker version.
+// stops the deploy and production keeps serving the previous Worker version. Everybody else is refused at once (gate.mjs).
 //
 //   1. typecheck + unit tests (incl. config drift and migration-lock tests)
 //   2. production D1 schema: list pending migrations; refuse destructive ones; otherwise record the D1 Time Travel
@@ -10,6 +10,7 @@
 //   3. in Workers Builds only: stamp apps/api/src/build-info.ts with the commit SHA and build time (GET /health)
 //
 // Environment switches (set in the Workers Builds dashboard only in an emergency, see docs/DEPLOYMENT.md):
+//   FAYZ_PRODUCTION_DEPLOY=fayz-market-api   a manual deploy by a person; pending migrations are never applied in this mode
 //   FAYZ_AUTO_MIGRATE=0             fail instead of applying pending migrations (apply them by hand first)
 //   FAYZ_ALLOW_DESTRUCTIVE=<file>   allow exactly this pending migration although it drops/deletes/updates data
 //   FAYZ_PREDEPLOY_SKIP_TESTS=1     skip step 1 (never for a normal release)
@@ -17,12 +18,17 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gateMode, mayMigrate, refusal } from './gate.mjs';
+
+// Before anything else: a local command that merely picked the production config stops here (OPS-003).
+const gate = gateMode(process.env);
+if (gate.mode === 'refuse') { console.error(`[predeploy] ${refusal(gate.why)}`); process.exit(1); }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CONFIG = join(root, 'wrangler.toml'); // top level = production resources (kept identical by deploy-config.test.ts)
 const DB = 'fayz-market';
 const MIGRATIONS = join(root, 'apps/api/migrations');
-const inCI = process.env.WORKERS_CI === '1';
+const inCI = gate.mode === 'ci';
 const log = msg => console.log(`[predeploy] ${msg}`);
 const die = msg => { console.error(`[predeploy] FAILED: ${msg}`); process.exit(1); };
 
@@ -79,7 +85,7 @@ if (!pending.length) log(`production schema up to date (${files.at(-1)})`);
 else {
   log(`pending migrations: ${pending.join(', ')}`);
   if (!appliedFromD1()) die('pending migrations but this token cannot write D1 — give the Workers Builds token "D1: Edit" (docs/DEPLOYMENT.md) or apply them manually (docs/DATABASE_POLICY.md); production keeps the previous version');
-  if (process.env.FAYZ_AUTO_MIGRATE === '0') die('FAYZ_AUTO_MIGRATE=0 — apply these migrations manually (docs/DATABASE_POLICY.md), then redeploy');
+  if (!mayMigrate(gate.mode, process.env)) die(inCI ? 'FAYZ_AUTO_MIGRATE=0 — apply these migrations manually (docs/DATABASE_POLICY.md), then redeploy' : 'a manual deploy (or its dry run) never applies migrations — apply these migrations manually (docs/DATABASE_POLICY.md), then redeploy');
   for (const f of pending) {
     const m = sqlBody(readFileSync(join(MIGRATIONS, f), 'utf8')).match(DESTRUCTIVE);
     if (m && process.env.FAYZ_ALLOW_DESTRUCTIVE !== f) die(`${f} contains "${m[0]}" — data-changing migrations need the owner's approval and a manual, backed-up apply (docs/DATABASE_POLICY.md)`);

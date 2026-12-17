@@ -11,6 +11,7 @@
 #   repository root:  npx wrangler deploy --env production   (2026-11-25: without [env.production] this
 #                     created a separate Worker "fayz-market-api-production" — never let that come back)
 #   apps/api:         npx wrangler deploy --env production   (documented manual deploy)
+# From a developer's machine these commands are refused by the gate (scripts/deploy/gate.mjs) unless a person names the Worker.
 # Local development and QA scripts keep using apps/api/wrangler.toml. Do not run remote D1/R2 commands from
 # the repository root by accident: everything below points at production resources.
 # Secrets (BOOTSTRAP_SECRET) are never stored here.

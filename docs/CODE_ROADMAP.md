@@ -14,7 +14,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `apps/ios` | iPhone apps — `FayzMarket.xcodeproj`: targets **FayzCustomer** (`uz.fayzmarket.customer`) and **FayzAdmin** (`uz.fayzmarket.admin`) sharing `Shared/` (shell, scheme handler, bridge, QA overrides in `AppRuntime.swift`, DEBUG only); per-target `AppConfig.swift`, icons, privacy manifest. Formerly: iPhone customer app: SwiftUI + WKWebView shell around the customer bundle (`FayzCustomer.xcodeproj`, `scripts/build-ios.sh`; App Store checklist [IOS_APP_STORE.md](IOS_APP_STORE.md)) |
 | `packages/shared` | Zod schemas, money/variant helpers shared by API and apps (`src/index.ts`) |
 | `packages/ui` | Design tokens, icons, storefront components, native bridge (`native.ts`), maps, formatting |
-| `scripts/deploy` | `predeploy.mjs` (deploy gate), `verify-production.mjs`, `rollback.mjs` (`--only-if-live-commit`) |
+| `scripts/deploy` | `predeploy.mjs` (deploy gate; who may run it: `gate.mjs`, proof: `gate-check.mjs`), `verify-production.mjs`, `rollback.mjs` (`--only-if-live-commit`) |
 | `scripts/release/build-manifest.mjs` | writes `artifacts/metadata/BUILD_MANIFEST.json` + `SHA256SUMS.txt` |
 | `scripts/build-ios.sh`, `scripts/package-desktop.sh`, `scripts/build-apks.sh` | installers → `dist/{iPhone,macOS+Windows,Android}`, technical output → `artifacts/` |
 | `scripts/v1`, `scripts/ui-qa`, `scripts/android-qa`, `scripts/deploy-qa` | API, browser, emulator and production-read-only QA |

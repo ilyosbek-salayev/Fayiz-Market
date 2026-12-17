@@ -31,8 +31,8 @@ push to main ──► Cloudflare Workers Builds (Git integration, root dir "/",
 |---|---|
 | What is live | `curl -s https://fayz-market-api.ilyosbeksalayev240.workers.dev/health` |
 | Verify production (read-only) | `node scripts/deploy/verify-production.mjs` (`EXPECT_COMMIT=<sha>` to wait for a build) |
-| Gate without uploading | `npx wrangler deploy --dry-run --outdir <tmp>` (runs predeploy). **Not read-only while a migration is pending:** with a login that can write D1 the gate APPLIES it to production even in a dry run — set `FAYZ_AUTO_MIGRATE=0` |
-| Manual deploy (fallback) | `cd apps/api && npx wrangler deploy --env production` (same gate via `[env.production].build`) |
+| Check the gate itself | `node scripts/deploy/gate-check.mjs` (offline, test config). The gate refuses every local command that picks the production config, dry runs included (`scripts/deploy/gate.mjs`, OPS-003) |
+| Manual deploy (fallback, owner's approval) | `cd apps/api && FAYZ_PRODUCTION_DEPLOY=fayz-market-api npx wrangler deploy --env production` (same gate; a pending migration stops it, nothing is migrated on the way) |
 | List / roll back code | `node scripts/deploy/rollback.mjs` · `--previous --yes` · `<version-id> --yes` |
 | Deployments | `cd apps/api && npx wrangler deployments list --env production` |
 
@@ -43,6 +43,14 @@ push to main ──► Cloudflare Workers Builds (Git integration, root dir "/",
 Workers Builds checkout works. Installed iPhones pick up the new interface on the next open (network-first HTML).
 Web Push key: secret `WEB_PUSH_VAPID_JWK` (P-256 JWK). Replacing it makes every phone re-subscribe automatically
 on its next open (the app compares the server key) — no reinstall.
+
+## First V2.0 deploy: migrations 0012–0017 by hand
+
+Production is on 0011 (last seen 2026-12-17). The gate refuses 0013–0016 before the first write: their triggers contain `UPDATE … SET` and
+`DELETE FROM`. At apply time they only create tables, indexes, triggers and columns and insert opening rows (0014, 0015); no existing row is
+changed. The rule stays strict on purpose, so the order is: owner's approval → backup → `wrangler d1 migrations apply` by hand
+([DATABASE_POLICY.md](DATABASE_POLICY.md)) → `/health` shows 0017 → push `main`. The Worker that is live now runs on the new schema
+(`phase08…14-rollback.mjs`).
 
 ## Rollback
 
