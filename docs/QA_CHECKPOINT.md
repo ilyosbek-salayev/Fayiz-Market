@@ -3,6 +3,16 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-17 — Final packages `v2-rc3` (local `fd63733`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Sign-in without a network: old / rc2 / new | 9 FAIL / 2 FAIL / 23 of 23 | scripts/ui-qa/phase15-session.mjs |
+| Web regression, 22 suites | 883/883 | clean clone |
+| API · integration · unit · gate | 1240 · 38 · 309 · 18 | clean clone |
+| The release APKs on the EMULATOR · same commit as a dmg on this Mac | 30/30 · 10/10 | phase15-emulator.mjs, phase15-desktop.mjs |
+| REAL Samsung A17, offline sign-in | 19/19, 2 fingerprint steps NOT TESTED | phase15-a17.mjs `--offline` |
+
 ## 2026-12-17 — Samsung A17 and push preparation, candidate `v2-rc2` (local `1a382bf`; not pushed)
 
 | Check | Result | How |

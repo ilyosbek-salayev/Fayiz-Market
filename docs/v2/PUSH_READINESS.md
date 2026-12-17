@@ -1,79 +1,83 @@
-# Push oldi holat — Samsung A17 va D1 (2026-12-17)
+# Yakuniy buildlar va push oldi holat (2026-12-17, nomzod `v2-rc3`)
 
-## Qaror: **PUSH BLOKLANGAN**
+| Savol | Javob |
+|---|---|
+| **Buildlar tayyormi?** | **HA**: 7 ta fayl sinalgan `fd63733` dan yigʻildi. Windows va macOS fayllari imzolanmagan, Windows'da oʻrnatish sinalmagan |
+| **`main` ga push xavfsizmi?** | **YOʻQ, hozircha**: jonli baza tayyor emas. Hozir push qilinsa, deploy darvozada toʻxtaydi va doʻkon eski versiyada qoladi |
+| **Mijozga topshirish** | **BLOCKED**: SMS kod va onlayn toʻlov ([ACCEPTANCE.md](ACCEPTANCE.md) A1, A6) ishlamaydi yoki yozma ravishda qoldirilmagan |
 
-Kod tomonidan toʻsiq topilmadi. Push'ni quyidagilar ushlab turibdi:
+## Push'dan oldin qolgan ishlar
 
-| # | Toʻsiq | Kim ochadi |
+| # | Ish | Holat |
 |---|---|---|
-| 1 | Jonli bazada 0012–0017 yoʻq. Ularsiz push qilinsa, deploy darvozada toʻxtaydi (doʻkon eskisida ishlayveradi) | egasi: zaxira va migratsiyaga ruxsat |
-| 2 | Yangi jonli zaxira yoʻq (oxirgisi 2026-12-13) | egasi: ruxsat |
-| 3 | 22 ta brauzer toʻplami `20c4832` da oʻtgan, mijoz ilovasi tuzatilgandan keyin takrorlanmagan | dasturchi, ≈ 45 daqiqa |
-| 4 | 0013–0017 haqiqiy Cloudflare D1'da hech qachon ishlatilmagan (staging'da faqat 0012) | egasi: staging'ga ruxsat (tavsiya) |
+| 1 | Staging'da 0013–0017 va shu kod (haqiqiy Cloudflare D1'da faqat 0012 sinalgan) | bajarilmagan, ✋ ruxsat |
+| 2 | Yangi jonli zaxira va tiklash mashqi (oxirgisi 2026-12-13) | bajarilmagan, ✋ ruxsat |
+| 3 | Jonli bazaga 0012 → 0017, oldin va keyin sanoq, summa, qoldiq | bajarilmagan, ✋ ruxsat |
+| 4 | Push (egasi oʻzi qiladi) | 1–3 dan keyin |
 
-Uch alohida qaror: **push** (shu hujjat) · **imkoniyatlarni yoqish** (hammasi oʻchiq qoladi) · **mijoz qabuli** — **BLOCKED**: SMS kod va onlayn toʻlov
-mijoz talabida bor, jonli ishlamaydi; yozma ravishda keyinga qoldirilmagan ([ACCEPTANCE.md](ACCEPTANCE.md) A1, A6).
+Web-regressiya toʻsigʻi yopildi. Har ✋ alohida ruxsat. Tartib va orqaga qaytarish: [RELEASE_AND_ROLLBACK_PLAN.md](RELEASE_AND_ROLLBACK_PLAN.md).
 
-## Nomzod `v2-rc2`
+**Push'dan keyin, faqat oʻqish:** `/health` (`commit` = push qilingan SHA, `healthy`, sxema 0017) → `node scripts/deploy/verify-production.mjs` → katalog, `/app/`, `/admin-app/` ochilishi →
+yangi bayroqlar oʻchiq. Sinov buyurtmasi yoʻq. Xato boʻlsa: ✋ `node scripts/deploy/rollback.mjs --previous --yes`; D1 qaytarilmaydi, eski kod 0017 da ishlaydi.
 
-| | |
+## Offline kirish xatosi
+
+`scripts/ui-qa/phase15-session.mjs`, bir xil sharoit (alohida server, sintetik hisob, vaqtinchalik profil, brauzer har safar toʻliq yopiladi):
+
+| Build | Natija | Nima boʻldi |
+|---|---|---|
+| Eski `20c4832` | **9 FAIL** | internetsiz, 429 va 503 da sessiya telefondan oʻchadi; serverdagi sessiya tirik edi |
+| `v2-rc2` `1a382bf` | **2 FAIL** | kirish saqlanadi, lekin **barmoq izi qulfi** tarmoqsiz ikki marta bosilganda ochilib ketadi |
+| Yangi `fd63733` | **PASS 23/23** | ikkalasi ham tuzatildi (`edeeb0d`, `4c551f9`) |
+
+`v2-rc1` va `v2-rc2` **tarqatilmasin**. Eski xato hozir jonli doʻkonda ham bor: tuzatish mijozga push va yangi APK bilan yetadi.
+
+Sessiyani endi faqat serverning 401 javobi yoki mijozning «Chiqish» tugmasi tugatadi. Chiqilgandan keyin «Yetkazish maʼlumotlari» dagi ism va telefon shu qurilmada qoladi (hisob emas,
+eski xulq).
+
+## Samsung A17 (SM-A175F, Android 17), alohida `.qa` nusxa, lokal server
+
+| Sinov | Kod | Natija |
+|---|---|---|
+| Internetsiz yopib ochish, aloqa qaytishi, server toʻxtashi, «Chiqish», 401 | `4c551f9` (ilova kodi `fd63733` bilan bir xil) | PASS 19/19, USB uzilmadi |
+| Barmoq izi: yoqish va qulflanish | shu | PASS |
+| Barmoq izi: internetsiz qulf yopiq qolishi; internet bilan ochilishi | shu | **NOT TESTED**: datchikka tegilmadi. Chrome'da PASS |
+| Yangilash, promokod, ball, buyurtma, qabul, bekor qilish | `edeeb0d` | PASS 41/41 (avvalgi dalil) |
+| Eski 12-versiya + yangi server | `5066408` | PASS 9/9 (avvalgi dalil) |
+| Haqiqiy ilovalar ustidan oʻrnatish, push, qulflangan ekranda GPS, ikki telefon, iPhone, Windows | | **NOT TESTED** |
+
+Samsung **Auto Blocker** har 30 daqiqada oʻzi yoqilib, USB debugging'ni uzadi. Birinchi yurishning ikki FAIL'i tekshiruv mezonidan edi (manzil formasidagi ismni hisob deb olgan), hisob
+panelini tekshiradigan qilib aniqlashtirildi.
+
+## Regressiya, `fd63733` ning toza nusxasi
+
+| Toʻplam | Natija |
 |---|---|
-| Yigʻilgan commit | `1a382bf` (ilova kodi `edeeb0d` bilan bir xil). Undan keyin faqat hujjatlar |
-| GitHub `main` va jonli | `38e61ce`, sxema 0011. `main` oldinda emas, begona commit yoʻq |
-| Fayllar | `FayzMarket-Customer-v1.2.4.apk` (16) `f104f7ee16e3…`, `FayzMarket-Admin-v1.2.4.apk` (15) `577e0e697a6f…`; qolgani [RC_MANIFEST.json](evidence/v2-rc2/RC_MANIFEST.json) |
-| Server | `v2-rc1` bilan bitma-bit bir xil |
-| `v2-rc1` | **eskirgan**: quyidagi kirish xatosi bor. Tarqatilmasin |
+| **Web: 22 toʻplam** | **PASS 883/883** |
+| Eski va yangi ilova/server birga · offline kirish | PASS 12/12 · 23/23 |
+| Typecheck · unit (sessiya testlari bilan) · deploy himoyasi | PASS · 309/309 · 18/18 |
+| API 28 toʻplam · integratsiya · bogʻlangan buyurtma · tiklash | PASS 1240/1240 · 38/38 · 31/31 ×3 · 10/10 |
+| Jonli kod har migratsiyadan keyin | PASS 8/8 (`1a382bf`; server kodi oʻzgarmagan) |
 
-## Samsung A17 (SM-A175F, Android 17, haqiqiy telefon)
+## Buildlar — `artifacts/rc/v2-rc3/`
 
-Nomzod kodining `uz.fayzmarket.*.qa` nomli alohida nusxasi, shu Mac'dagi server, sintetik baza. Telefondagi ikki haqiqiy ilovaga (versionCode 12) tegilmadi;
-sinov ilovalari olib tashlandi.
+Hamma fayl jonli API'ga ulanadi. Toʻliq SHA-256, yoʻl, imzo va sinov holati: [RC_MANIFEST.json](evidence/v2-rc3/RC_MANIFEST.json).
 
-| Sinov | Natija |
-|---|---|
-| 12 → 16 / 12 → 15 ustidan yangilash: kirish, savat, buyurtma, manzil, rang joyida | PASS |
-| Faqat lokal server; server oʻchsa production'ga oʻtmaydi | PASS |
-| Katalog, klaviatura, Ortga, ruscha, fonga oʻtib qaytish | PASS |
-| Bayroqlar oʻchiq: 215 000 · promokod + ball: 165 000 (savat = tugma = server) | PASS |
-| Admin qabul qildi → mijozda koʻrindi; bekor qilindi → qoldiq, ball, promokod qaytdi | PASS |
-| **Jami, yakuniy yurish** (`phase15-a17.mjs`) | **PASS 41/41** |
-| Eski ilova (12) + yangi server: buyurtma, «Yangi buyurtma!» xabari, qabul qilish | PASS 9/9 |
-| Nomzod APK'ni haqiqiy ilovalaringiz ustidan oʻrnatish | **BLOCKED**: ruxsat kerak. Imzo mos; ortga (12 ga) qaytib boʻlmaydi |
-| Haqiqiy push, qulflangan ekranda GPS, ikki telefonli yetkazish, dala marshrutlari, iPhone, Windows | **NOT TESTED** |
+| Fayl | Kod | SHA-256 | Imzo | Faylning oʻzi bilan tekshiruv |
+|---|---|---|---|---|
+| `FayzMarket-Customer-v1.2.4.apk` | 16 | `6ca4073c538f…` | avvalgilari bilan bir xil | emulyator: amaldagi 15 ustidan oʻrnatildi, ochildi |
+| `FayzMarket-Admin-v1.2.4.apk` | 15 | `15f2d0b94107…` | avvalgilari bilan bir xil | emulyator: amaldagi 14 ustidan oʻrnatildi, ochildi |
+| `FayzMarket-Customer-v1.2.4.aab` | 16 | `ad23fc33bd9e…` | Play yuklash kaliti | imzo tekshirildi; yuklanmagan |
+| `pwa.zip` (mijoz `/app/`, admin `/admin-app/`) | | `b5f6edb3bccc…` | — | mijoz qismi Chrome'da 23/23 |
+| `FayzMarket-Admin-v1.2.4.dmg` | | `b34c0b872095…` | **Apple imzosi yoʻq** | ochildi, ichi tekshirildi; lokal nusxasi 10/10 |
+| `FayzMarket-Admin-v1.2.4.exe` | | `2a39f320e672…` | **imzosiz** | ichi tekshirildi; Windows'da NOT TESTED |
+| `worker/index.js` | | `d52bb295f620…` | — | rc1, rc2 bilan bir xil |
 
-**USB:** ikki marta telefonning oʻzi uzdi (11:08:49 va 11:39). Sabab kabel emas: Samsung **Auto Blocker** har 30 daqiqada oʻzi yoqilib, USB debugging'ni oʻchiradi.
-Birinchi uzilishga tushgan yurish BLOCKED deb yozildi va boshidan takrorlandi. Yakuniy yurishda 345 ta tekshiruvning hammasida aloqa bor edi.
+- **Emulyator jami 30/30:** kundalik oqim shu commitning lokal serverga ulangan nusxasida.
+- **iPhone .ipa:** BLOCKED, Apple Developer hisobi yoʻq.
+- **Play versionCode 16** ilgari yuklanganmi, **tasdiqlab boʻlmadi**: loyihada yuklash yozuvi yoʻq, Play Console'ni koʻrmadim. Band boʻlsa, Play rad etadi; raqam oʻzgartirilmadi.
+- **Test manzili:** 127.0.0.1 yoki staging manzili yoʻq. Dasturchi uchun `localhost:8787` satri kodda bor, u faqat sahifa ilovadan tashqarida ochilsa ishlaydi va amaldagi relizda ham bor.
+- **Maxfiy kalit** paketlarda topilmadi. `dist/` va eski nomzodlar oʻz joyida.
+- **Test APK'lar alohida:** `artifacts/qa-local/v2-rc3/QA-LOCAL-ONLY-…apk`. Mijozga berilmasin.
 
-**Topilgan va tuzatilgan xato** (`edeeb0d`): mijoz ilovani internetsiz ochsa, hisobidan chiqib qolardi. 2026-11-22 dan beri bor, **hozir jonli doʻkonda ham bor**. Endi
-faqat server sessiyani tugatsa chiqaradi. Tekshiruv (`phase15-session.mjs`): eski kod 5 ta FAIL, yangisi 7/7.
-
-Oraliq yurishlardagi boshqa toʻxtashlar sinov skriptidan edi: Android'ning bildirishnoma va «Parolni saqlaysizmi?» oynalari, rad etilgan kodni olib tashlash tugmasi.
-
-## D1 repetitsiyasi (lokal)
-
-| Tekshiruv | Natija |
-|---|---|
-| Zaxira → tiklash; maxfiy nusxada 0012–0017 bittalab | PASS 10/10 |
-| **Jonli kod har bir migratsiyadan keyin** sotadi, qabul qiladi, bekor qiladi (`phase15-steps.mjs`) | PASS 8/8 |
-| Jonli kod 0017 sxemada | PASS 13/13 |
-| OPS-003 himoyasi, izolyatsiyada | PASS 18/18 |
-| Unit · bogʻlangan buyurtma · aksiya · qurilma tuzatishlari | 309/309 · 31/31 · 92/92 · 85/85 |
-
-**Nega 0013–0016 avtomatik qoʻyilmaydi:** darvoza matnda `UPDATE … SET` yoki `DELETE FROM` koʻrsa toʻxtaydi. Bu yerda ularning hammasi (21 ta) trigger ichida, mavjud
-qatorlarga tegmaydi. Himoya yumshatilmadi: migratsiyalar qoʻlda qoʻyiladi. Darvoza roʻyxatni oldindan toʻliq tekshiradi, yaʼni yarim qoʻyilgan holat boʻlmaydi.
-
-## Tartib va tasdiq nuqtalari
-
-Batafsil: [RELEASE_AND_ROLLBACK_PLAN.md](RELEASE_AND_ROLLBACK_PLAN.md). Har ✋ da egasining alohida «ha»si kerak.
-
-1. 22 ta brauzer toʻplami toza nusxada.
-2. ✋ (tavsiya) staging: 0013–0017 va shu kod, sintetik doʻkon. Bir yoʻla push, iPhone va ikki telefon sinovi.
-3. ✋ **Jonli zaxira** va tiklash mashqi. Bitta FAIL → toʻxtash.
-4. ✋ **Jonli migratsiya** 0012 → 0017. Oldin va keyin: buyurtmalar soni, summa, qoldiq. Farq boʻlsa yoki `/health` sxemasi 0017 boʻlmasa → push yoʻq, jonli kod ishlayveradi.
-5. ✋ **Push** `main` → Cloudflare oʻzi deploy qiladi.
-6. Push'dan keyin, faqat oʻqish: `/health` (`commit` = push qilingan SHA, `status: healthy`, sxema 0017), `node scripts/deploy/verify-production.mjs`, katalog, `/app/` va `/admin-app/`
-   ochilishi, admin buyurtmalar roʻyxati, hamma yangi bayroq oʻchiq. Sinov buyurtmasi yoʻq.
-7. ✋ APK tarqatish, keyin ✋ har bir imkoniyatni alohida yoqish.
-
-**Qaytarish:** ✋ `node scripts/deploy/rollback.mjs --previous --yes` (server va PWA). D1 qaytarilmaydi: eski kod 0017 da ishlaydi. Android eski APK'ga qaytmaydi; eski kod
-kattaroq versionCode bilan qayta yigʻiladi. Tarixni oʻchirish rollback emas.
+Loglar: `artifacts/reports/phase15/final2/` (regressiya, emulyator, macOS) va `artifacts/reports/phase15/offline/` (eski, rc2, yangi, A17).

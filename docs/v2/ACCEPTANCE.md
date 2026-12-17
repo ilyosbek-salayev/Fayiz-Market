@@ -1,6 +1,6 @@
 # Qabul roʻyxati
 
-Holat: 2026-12-17, nomzod `v2-rc2`. Bu jadval hech kimning nomidan tasdiqlanmagan: oxirgi ustunni mijoz yoki egasi oʻzi toʻldiradi.
+Holat: 2026-12-17, nomzod `v2-rc3`. Bu jadval hech kimning nomidan tasdiqlanmagan: oxirgi ustunni mijoz yoki egasi oʻzi toʻldiradi.
 
 **PASS** lokal yoki emulyatorda isbotlangan · **PARTIAL** bir qismi · **BLOCKED** tashqi narsa yetishmaydi · **NOT TESTED** sinalmagan
 

@@ -1,0 +1,120 @@
+{
+ "product": "Fayz Market",
+ "candidate": "v2-rc3",
+ "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+ "schema": "0017_read_paths.sql",
+ "generatedAt": "2026-12-17T09:33:09.667Z",
+ "published": false,
+ "artifacts": [
+  {
+   "file": "FayzMarket-Admin-v1.2.4.apk",
+   "path": "artifacts/rc/v2-rc3/FayzMarket-Admin-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": 15,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 3429377,
+   "sha256": "15f2d0b941070ea30cbc07ff9c04617e749f26f8a665d2ccd73aa887dbc4093c",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "This file: EMULATOR PASS (installed over the version in use, starts, no crash; 30/30 with the everyday flow on the debug build of the same commit). Real Samsung A17: 41/41 on edeeb0d (the Admin code has not changed since). This file was not installed on a phone",
+   "targetSdk": 28,
+   "debuggable": false
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.dmg",
+   "path": "artifacts/rc/v2-rc3/FayzMarket-Admin-v1.2.4.dmg",
+   "platform": "macOS arm64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 122065259,
+   "sha256": "b34c0b8720954b7ae746cf48a0ba3d21c929eb934442011a4188b0a9b7ed5ec0",
+   "signing": "ad-hoc, not notarized (no Developer ID): Gatekeeper refuses the first start",
+   "api": [],
+   "qa": "image valid, unpacked and inspected (production API only, no test address); the same commit built for a local address: installed and used on this Mac 10/10. This file was not started (it opens production)"
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.exe",
+   "path": "artifacts/rc/v2-rc3/FayzMarket-Admin-v1.2.4.exe",
+   "platform": "Windows x64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 122739366,
+   "sha256": "2a39f320e67236aaaa7b5a108a9566d57a5716b310d45905e8d6eaaa5da66c5e",
+   "signing": "not signed (no Authenticode certificate): SmartScreen warns",
+   "api": [],
+   "qa": "unpacked and inspected (production API only, no test address), the same app files as the macOS package; installation on Windows NOT TESTED"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.aab",
+   "path": "artifacts/rc/v2-rc3/FayzMarket-Customer-v1.2.4.aab",
+   "platform": "Android (Google Play)",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 2075352,
+   "sha256": "ad23fc33bd9ed034af85e07aa26a4c663f27f1378327ef8658af5f74c5898d51",
+   "signing": "upload key 77:E9:B4:7C… (not published)",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "built, signature verified; NOT uploaded. Whether versionCode 16 was ever used in Play Console is NOT CONFIRMED"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.apk",
+   "path": "artifacts/rc/v2-rc3/FayzMarket-Customer-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 2096553,
+   "sha256": "6ca4073c538f6bc10f22e69caf3b2142a066a80b64ebcccb2735c17813fcc2ad",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "This file: EMULATOR PASS (installed over the version in use, starts, no crash; 30/30 with the everyday flow on the debug build of the same commit). Real Samsung A17: local QA build of the same app code, offline sign-in 19/19 checks, 2 fingerprint steps NOT TESTED. This file was not installed on a phone",
+   "targetSdk": 36,
+   "debuggable": false
+  },
+  {
+   "file": "pwa.zip",
+   "path": "artifacts/rc/v2-rc3/pwa.zip",
+   "platform": "PWA (/app/ and /admin-app/)",
+   "packageId": null,
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 2337906,
+   "sha256": "b5f6edb3bccc8978f2cc28fb0e1269ea91e9171d3b4d82a68ceaa8fbba927170",
+   "signing": "not applicable (served by the Worker)",
+   "api": [
+    "the page’s own origin"
+   ],
+   "qa": "customer /app/ and admin /admin-app/. This file: sign-in check 23/23 in Chrome. Full web regression of the commit 883/883. Real iPhone NOT TESTED"
+  },
+  {
+   "file": "worker/index.js",
+   "path": "artifacts/rc/v2-rc3/worker/index.js",
+   "platform": "Cloudflare Worker bundle",
+   "packageId": "fayz-market-api",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "fd6373336dd9f89249932da44efe594e069889a8",
+   "bytes": 1458016,
+   "sha256": "d52bb295f620a355cafd2a41c95398b36f599dd9c70983329d3b9f97588f9f04",
+   "signing": "not applicable",
+   "api": [],
+   "qa": "byte for byte the bundle of v2-rc1 and rc2; API 1240/1240 (local). Staging and production NOT TESTED"
+  }
+ ]
+}

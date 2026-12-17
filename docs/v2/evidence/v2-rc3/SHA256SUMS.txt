@@ -1,0 +1,7 @@
+15f2d0b941070ea30cbc07ff9c04617e749f26f8a665d2ccd73aa887dbc4093c  FayzMarket-Admin-v1.2.4.apk
+b34c0b8720954b7ae746cf48a0ba3d21c929eb934442011a4188b0a9b7ed5ec0  FayzMarket-Admin-v1.2.4.dmg
+2a39f320e67236aaaa7b5a108a9566d57a5716b310d45905e8d6eaaa5da66c5e  FayzMarket-Admin-v1.2.4.exe
+ad23fc33bd9ed034af85e07aa26a4c663f27f1378327ef8658af5f74c5898d51  FayzMarket-Customer-v1.2.4.aab
+6ca4073c538f6bc10f22e69caf3b2142a066a80b64ebcccb2735c17813fcc2ad  FayzMarket-Customer-v1.2.4.apk
+b5f6edb3bccc8978f2cc28fb0e1269ea91e9171d3b4d82a68ceaa8fbba927170  pwa.zip
+d52bb295f620a355cafd2a41c95398b36f599dd9c70983329d3b9f97588f9f04  worker/index.js

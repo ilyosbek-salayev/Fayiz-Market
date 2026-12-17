@@ -1,6 +1,6 @@
-# Qurilma sinov jadvali — nomzod `v2-rc2`
+# Qurilma sinov jadvali — nomzod `v2-rc3`
 
-Fayllar: `artifacts/rc/v2-rc2/` (emulyator va macOS qatorlari `v2-rc1` da oʻlchangan) (SHA-256 `SHA256SUMS.txt` da). Nomzod ilovalar **jonli** serverga ulanadi. Shuning uchun telefonda yozadigan sinov faqat
+Fayllar: `artifacts/rc/v2-rc3/` (emulyator 30/30 va macOS 10/10 shu nomzodda qaytarilgan, 42/42 `v2-rc1` da) (SHA-256 `SHA256SUMS.txt` da). Nomzod ilovalar **jonli** serverga ulanadi. Shuning uchun telefonda yozadigan sinov faqat
 ikki yoʻldan biri bilan qilinadi: lokal serverga ulangan sinov ilovasi (shu Mac + USB) yoki egasi ruxsat bergan staging. Jonli doʻkonda sinov buyurtmasi
 bermang.
 

@@ -2,7 +2,7 @@
 
 **Sana:** 2026-12-17 · **Nomzod:** `v2-rc1`, commit `20c4832` · **Tayanch:** `0c3798d` · Faqat lokal. Jonli doʻkon: `38e61ce`, sxema 0011 (bugun `/health` orqali oʻqildi)
 
-> **Yangilandi (2026-12-17, kech):** nomzod endi `v2-rc2` (`1a382bf`), Samsung A17 da 41/41. Natijalar va push qarori: [PUSH_READINESS.md](PUSH_READINESS.md). Quyida `v2-rc1` hisoboti.
+> **Yangilandi (2026-12-17, kech):** nomzod endi `v2-rc3` (`fd63733`), toʻliq regressiya PASS. Natijalar va push qarori: [PUSH_READINESS.md](PUSH_READINESS.md). Quyida `v2-rc1` hisoboti.
 
 | Bosqich | Holat |
 |---|---|
