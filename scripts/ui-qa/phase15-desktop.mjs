@@ -2,14 +2,14 @@
 // folder, not /Applications) and started with a throw-away profile and a mock keychain. The package must be built for a local address:
 //   VITE_API_URL=http://127.0.0.1:8795 (docs/v2/DEVICE_TEST_TABLE.md), so production is never asked.   node scripts/ui-qa/phase15-desktop.mjs <file.dmg>
 import puppeteer from 'puppeteer-core';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PASSWORD, ROOT, pause, startWorker } from '../ops/measure/lib.mjs';
 
 const DMG = path.resolve(process.argv[2] || ''), OUT = path.join(ROOT, 'artifacts/reports/phase15/desktop'); mkdirSync(OUT, { recursive: true }); const results = []; const check = (ok, n, d = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok || d === '' ? '' : ' — ' + JSON.stringify(d).slice(0, 400)}`); };
-const sh = (c, a) => { try { return execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return String(e.stdout) + String(e.stderr); } }, tmp = mkdtempSync(path.join(tmpdir(), 'fayz-desk-')), vol = path.join(tmp, 'vol'), until = async (f, ms = 20_000) => { for (let t = 0; t < ms; t += 250) { if (await f().catch(() => false)) return true; await pause(250); } return false; };
+const sh = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8' }); return r.stdout + r.stderr; }, tmp = mkdtempSync(path.join(tmpdir(), 'fayz-desk-')), vol = path.join(tmp, 'vol'), until = async (f, ms = 20_000) => { for (let t = 0; t < ms; t += 250) { if (await f().catch(() => false)) return true; await pause(250); } return false; };
 const w = await startWorker({ port: 8795, entry: '' }); let proc, b;
 const start = async () => { proc = spawn(path.join(app, 'Contents/MacOS/Fayz Market Admin'), ['--remote-debugging-port=9337', `--user-data-dir=${tmp}/profile`, '--use-mock-keychain'], { stdio: 'ignore' }); await until(async () => (await fetch('http://127.0.0.1:9337/json/version')).ok); b = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9337', defaultViewport: null }); let p; await until(async () => (p = (await b.pages()).find(x => x.url().startsWith('file://')))); return p; }, end = async () => { await b?.disconnect(); proc?.kill(); await until(async () => proc.exitCode !== null || proc.signalCode !== null, 8000); }; let app = '';
 try {
