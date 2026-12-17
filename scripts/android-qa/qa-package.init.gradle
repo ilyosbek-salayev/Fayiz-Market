@@ -1,0 +1,4 @@
+// A17 acceptance only: the debug build gets its own package id, so it never touches the apps already on the phone.
+allprojects { plugins.withId('com.android.application') { def p = project
+  p.extensions.getByName('androidComponents').finalizeDsl { ext ->
+    def d = ext.buildTypes.getByName('debug'); d.applicationIdSuffix = '.qa'; d.manifestPlaceholders.put('appLabel', p.name == 'admin' ? 'QA Admin (lokal)' : 'QA Mijoz (lokal)') } } }

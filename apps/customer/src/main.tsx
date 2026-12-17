@@ -10,13 +10,14 @@ import { OfflineMapsPanel } from '../../../packages/ui/src/map-ui';
 import { LocationStrip, StoreScreen, useStorefront, useUserLocation, type UserLocation } from './storefront';
 import { analyticsOptedOut, analyticsSessionId, initAnalytics, setAnalyticsOptOut, setAnalyticsRemote, track } from './analytics';
 import { AboutScreen, hasAbout } from './about';
-import { formatDateTime, friendlyError, isNetworkFailure, nativeDebug, nativeReload, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
+import { NETWORK_MESSAGE, formatDateTime, friendlyError, isNetworkFailure, nativeDebug, nativeReload, openApiSettings, paintSystemBars } from '../../../packages/ui/src/format';
 import { EmptyState, Field, ProductCard, ProductImage, ProductSkeleton, SectionHeader, Sheet, Toast, revealOnFocus } from './components';
 import { AuthSheet, ConfirmDelivery, LinkPhoneSheet, PhoneLoginSheet, ReviewSheet, TrackingSheet, startTelegram, takeTelegramResult, type AuthConfig, type Customer, type OrderView } from './account';
 import { biometricDisable, biometricEnable, biometricStatus, biometricStored, biometricUnlock, openExternal, systemNotify } from '../../../packages/ui/src/native';
 import { formatCoords } from '../../../packages/ui/src/maps';
 import { stageBadge, stageNames } from '../../../packages/ui/src/stages';
 import { loadOrderHistory, stillOpen } from './order-history';
+import { sessionOver } from './session';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { ProductDetail, discountPercent, hasVariants, lineKey } from './product';
 import { AddressSheet, addressTitle, hasPoint, useAddresses, type SavedAddress } from './address';
@@ -178,17 +179,31 @@ function App() {
   const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
   // Account deletion (store requirement): the server erases the login identity; orders stay as business records.
   const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:t('Hisobingiz oʻchirildi')}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
-  const restore = useCallback(async (token:string) => { customerToken = token; try { const r = await api<{customer:Customer}>('/auth/me'); setCustomer(r.customer); return true; } catch { customerToken=''; return false; } },[]);
+  // Only the server may end a session (401). No network or a busy server keeps the sign-in: it is tried again by itself.
+  const [pending,setPending] = useState('');
+  const restore = useCallback(async (token:string): Promise<'ok'|'over'|'later'> => {
+    customerToken = token; let answer: 'ok'|'over'|'later' = 'ok', who: Customer|null = null;
+    try { who = (await api<{customer:Customer}>('/auth/me')).customer; } catch(e) { answer = sessionOver(e) ? 'over' : 'later'; }
+    if(customerToken!==token) return 'ok'; // signed in or out by hand meanwhile
+    if(who) setCustomer(who); if(answer==='over') customerToken=''; setPending(answer==='later' ? token : ''); return answer;
+  },[]);
+  useEffect(() => {
+    if(!pending) return; let busy = false;
+    const again = async () => { if(busy || document.visibilityState!=='visible') return; if(customerToken!==pending) { setPending(''); return; } busy = true; if(await restore(pending)==='over') localStorage.removeItem('fayz_customer_token'); busy = false; };
+    const timer = setInterval(() => void again(),15_000); window.addEventListener('online',again); document.addEventListener('visibilitychange',again);
+    return () => { clearInterval(timer); window.removeEventListener('online',again); document.removeEventListener('visibilitychange',again); };
+  },[pending,restore]);
   useEffect(() => {
     void api<AuthConfig>('/auth/config').then(setAuthConfig).catch(() => setAuthConfig(null));
     const tg = takeTelegramResult();
     const saved = localStorage.getItem('fayz_customer_token');
     (async () => {
-      if(saved && !(await restore(saved))) localStorage.removeItem('fayz_customer_token');
+      if(saved && await restore(saved)==='over') localStorage.removeItem('fayz_customer_token');
       if(tg) { try { const r = await api<{token?:string;customer:Customer}>(tg.intent==='link' && customerToken ? '/auth/telegram/link' : '/auth/telegram',{method:'POST',body:JSON.stringify({auth:tg.auth})}); if(r.token) signIn(r.token,r.customer); else { setCustomer(r.customer); setToast({message:t('Telegram hisobingiz bogʻlandi')}); } setTab('profile'); } catch(e) { setAccountError(friendlyError(e)); setTab('profile'); } }
     })();
   },[]);
-  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); if(r.ok && await restore(r.value)) { setLocked(false); return; }
+  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); const session = r.ok ? await restore(r.value) : ''; if(session==='ok') { setLocked(false); return; }
+    if(session==='later') { customerToken=''; setPending(''); setAccountError(NETWORK_MESSAGE); return; } // stays locked
     // A new fingerprint enrolled on the phone (or a removed screen lock) permanently invalidates the Keystore key.
     if(!r.ok && (r.value==='invalidated' || r.value==='empty')) { localStorage.removeItem(BIO_FLAG); setAccountError(t('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.')); return; }
     setAccountError(r.ok ? t('Sessiya tugagan. Parol bilan qayta kiring.') : r.value==='cancelled' ? '' : t('Barmoq izi tasdiqlanmadi')); };
@@ -579,6 +594,7 @@ function App() {
         <Row icon="lock" title={t('Maxfiylik')} caption={t('Maxfiylik siyosati, statistika va hisob')} onClick={() => setPrivacyOpen(true)} />
       </section>
       {accountError && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{accountError}</div></div>}
+      {pending && !customer && <div className="banner banner-info" role="status"><Icon name="refresh" size={20} /><div>{t('Hisobingiz saqlangan. Aloqa qaytganda oʻzi ochiladi.')}</div></div>}
       {customer ? <section className="panel account-panel">
         <div className="account-row"><span className="avatar" aria-hidden="true">{(customer.name||'?').slice(0,1).toUpperCase()}</span><div><strong>{customer.name||t('Mijoz')}</strong><span className="t-caption num">{customer.phone ? <>{customer.phone}{customer.phoneVerified && <span className="verified"><Icon name="shield" size={13} />{t('tasdiqlangan')}</span>}</> : t('Telefon tasdiqlanmagan')}</span>{customer.telegram && <span className="t-caption">{t('Telegram')}{customer.telegram.username ? ` · @${customer.telegram.username}` : ''}</span>}{customer.email && <span className="t-caption">{customer.email}</span>}</div></div>
         <div className="info-rows">

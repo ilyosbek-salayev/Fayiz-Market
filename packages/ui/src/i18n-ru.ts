@@ -416,6 +416,7 @@ export const RU: Record<string, string | [string, string, string]> = {
   "Sessiya telefon xavfsiz xotirasida shifrlanadi": "Сессия шифруется в защищённом хранилище телефона",
   "Sessiya tugagan. Parol bilan qayta kiring.": "Сессия истекла. Войдите снова по паролю.",
   "Sessiya tugagan. Qayta kiring": "Сессия истекла. Войдите снова",
+  "Hisobingiz saqlangan. Aloqa qaytganda oʻzi ochiladi.": "Вход сохранён. Когда связь вернётся, аккаунт откроется сам.",
   "Sevimlilar": "Избранное",
   "Sevimlilardan olib tashlandi": "Удалено из избранного",
   "Sevimlilardan olib tashlash": "Убрать из избранного",
