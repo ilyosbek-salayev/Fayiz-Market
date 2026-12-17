@@ -1,6 +1,6 @@
 # Phase 15 preparation — final acceptance on real devices and services
 
-Not started. Starts only after the owner accepts [PHASE_14_REPORT.md](PHASE_14_REPORT.md) and orders it separately.
+Local part done: [PHASE_15_REPORT.md](PHASE_15_REPORT.md). OPS-003 is closed. The items below that need devices, services or a permission are still open.
 
 ## Carried over, cannot be proved on this Mac
 

@@ -157,6 +157,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Phase 12 search, messages, notices | `npx vitest run apps/api/src/search.test.ts` · `node scripts/v1/phase12-verify.mjs` · `node scripts/v1/phase12-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase12-ui.mjs` |
 | Phase 13 codes, staff security, Payme, Click | `npx vitest run apps/api/src/security.test.ts` · `node scripts/v1/phase13-verify.mjs` · `node scripts/v1/phase13-rollback.mjs` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase13-ui.mjs` |
 | Phase 14 reads, caches, signals, delivery | `node scripts/v1/phase14-verify.mjs` · `phase14-rollback.mjs` · `phase14-delivery.mjs` (30 real minutes; do not edit sources while it runs) · `phase14-android-rule.sh` · `node scripts/build-pwa.mjs && node scripts/ui-qa/phase14-ui.mjs` |
+| Phase 15 release candidate | `node scripts/deploy/gate-check.mjs` · `node scripts/v1/phase15-verify.mjs` · `phase15-restore.mjs` · `COMPAT_OLD=<built live checkout> node scripts/ui-qa/phase15-compat.mjs` · `scripts/release/rc.sh <name>` |
 | Order abuse protection (production rules, local) | `node scripts/v1/order-abuse-verify.mjs` |
 | Phase 02: feature flags, literal search, contracts (local) | `node scripts/v1/phase02-verify.mjs` |
 | Staging deploy + smoke (staging only) | `node scripts/deploy/staging.mjs` (`--dry-run`) |

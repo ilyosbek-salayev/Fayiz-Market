@@ -1,0 +1,113 @@
+{
+ "product": "Fayz Market",
+ "candidate": "v2-rc1",
+ "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+ "schema": "0017_read_paths.sql",
+ "generatedAt": "2026-12-17T05:06:25.151Z",
+ "published": false,
+ "artifacts": [
+  {
+   "file": "FayzMarket-Admin-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": 15,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 3429312,
+   "sha256": "158073434eaab3e4a3afb6aa33b98bd6c9cbb75d5e3cf36f156fa5778597207d",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "EMULATOR PASS (30/30: installed over 14, offline start; everyday flow on the debug build of the same commit). Real phone NOT TESTED",
+   "targetSdk": 28,
+   "debuggable": false
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.dmg",
+   "platform": "macOS arm64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 122065224,
+   "sha256": "ae6c5e93c2650699f40a7807dc693d4f38083ff499d47edf781455f175609484",
+   "signing": "ad-hoc, not notarized (no Developer ID): Gatekeeper refuses the first start",
+   "api": [],
+   "qa": "the same commit built for a local address: installed and used on this Mac 10/10. This file itself: checksum only (it would open production)"
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.exe",
+   "platform": "Windows x64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 122739354,
+   "sha256": "0bac22a938cf7388bfd565194ee6f24cf7349bff1567b68035f28d7065dfea15",
+   "signing": "not signed (no Authenticode certificate): SmartScreen warns",
+   "api": [],
+   "qa": "built on a Mac; installation on Windows NOT TESTED"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.aab",
+   "platform": "Android (Google Play)",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 2074990,
+   "sha256": "d1749a38ed24bc9e8f895208bc47d5a7af8935c65da05607008d0277d0d0ca1f",
+   "signing": "upload key 77:E9:B4:7C… (not published)",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "built and signed with the upload key; NOT uploaded, NOT TESTED in Play"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 2096193,
+   "sha256": "f6ed059365f41bf442c0d3c285e53fc417eb6b0fe099660f7af8ad3ddc5d129e",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "EMULATOR PASS (30/30: installed over 15, offline start, data kept; everyday flow on the debug build of the same commit). Real phone NOT TESTED",
+   "targetSdk": 36,
+   "debuggable": false
+  },
+  {
+   "file": "pwa.zip",
+   "platform": "PWA (/app/ and /admin-app/)",
+   "packageId": null,
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 2337489,
+   "sha256": "9913e88598552690a416a61dba904dcf0c6bef09e2e72188edbf8e5d549dad54",
+   "signing": "not applicable (served by the Worker)",
+   "api": [
+    "the page’s own origin"
+   ],
+   "qa": "browser suites PASS (883 + 12 checks on the same commit). Real iPhone NOT TESTED"
+  },
+  {
+   "file": "worker/index.js",
+   "platform": "Cloudflare Worker bundle",
+   "packageId": "fayz-market-api",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "20c4832dbc13a42600291c0c7fac33710117c587",
+   "bytes": 1458016,
+   "sha256": "d52bb295f620a355cafd2a41c95398b36f599dd9c70983329d3b9f97588f9f04",
+   "signing": "not applicable",
+   "api": [],
+   "qa": "API suites PASS (1240 + 103 checks on the same commit, local). Staging and production NOT TESTED"
+  }
+ ]
+}

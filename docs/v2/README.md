@@ -15,6 +15,8 @@ approves a change ([PRODUCTION_RULES.md §1](../PRODUCTION_RULES.md)). The bindi
 | [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) | Backups, restore rehearsal, rollback |
 | [CLOUDFLARE_RESOURCE_AUDIT.md](CLOUDFLARE_RESOURCE_AUDIT.md) | Resources, Free-plan limits, usage, risks |
 | [RESOURCE_MODEL.md](RESOURCE_MODEL.md) | Phase 14: official allowances and prices, five scenarios, when Free ends, what Paid costs |
+| [PHASE_15_REPORT.md](PHASE_15_REPORT.md) · [ACCEPTANCE.md](ACCEPTANCE.md) · [DEVICE_TEST_TABLE.md](DEVICE_TEST_TABLE.md) | Release candidate, acceptance list, device tests with steps for the owner |
+| [RELEASE_AND_ROLLBACK_PLAN.md](RELEASE_AND_ROLLBACK_PLAN.md) · [OWNER_GUIDE.md](OWNER_GUIDE.md) | Order of the first V2.0 release and the way back; short guide for the shop owner |
 | [CONTINUOUS_DEPLOYMENT.md](CONTINUOUS_DEPLOYMENT.md) | Push → deploy → verify, staging-first workflow |
 | [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md) | What reaches installed apps without a native build |
 | [EXTERNAL_DEPENDENCIES.md](EXTERNAL_DEPENDENCIES.md) | Providers, libraries, licences, legal notes |

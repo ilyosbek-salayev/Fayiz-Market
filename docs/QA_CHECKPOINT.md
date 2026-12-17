@@ -3,6 +3,18 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-17 — V2.0 Phase 15 release candidate `v2-rc1` (local `20c4832`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| Typecheck · unit · gate | PASS · 307/307 · 18/18 | vitest, scripts/deploy/gate-check.mjs |
+| One connected order, refunds, last piece, flags off | 31/31 ×3 | scripts/v1/phase15-verify.mjs |
+| Backup → restore; 0012–0017 on the private snapshot | 10/10 | scripts/v1/phase15-restore.mjs |
+| New apps on the old server and the other way round | 12/12 | scripts/ui-qa/phase15-compat.mjs |
+| Android 16 EMULATOR · macOS package | 30/30 + 42/42 · 10/10 | scripts/android-qa/phase15-emulator.mjs, phase08-emulator.mjs, scripts/ui-qa/phase15-desktop.mjs |
+| Phases 02–14: API · integration · UI | 1240/1240 · 38/38 · 883/883 | clean clone outside iCloud |
+| NOT verified | — | real phones, Windows, push, locked-screen GPS, field routes, staging, real SMS and payments |
+
 ## 2026-12-17 — V2.0 Phase 14 Cloudflare resources, speed, cost (local `ead0528`; not pushed)
 
 | Check | Result | How |

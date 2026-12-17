@@ -61,6 +61,12 @@ All local suites ran on isolated local Workers with fresh D1s; logs in `artifact
 **Totals:** 590 checks run · 590 passed · 0 failed. NOT RUN: browser UI suites and the 176-screen audit (no UI
 change), Android emulator (no native change), load test (quota). BLOCKED: real devices, Payme/Click, SMS.
 
+## Phase 15 (2026-12-17, candidate `v2-rc1`, commit `20c4832`; logs `artifacts/reports/phase15/`)
+
+307 unit · gate 18 · `phase15-verify` 31 ×3 · `phase15-restore` 10 · `phase15-compat` 12 · emulator 30 + 42 · macOS 10 · phases 02–14: API 1240 in
+28 runs, integration 38, UI 883 in 22 suites. No failure. Run long suites in a clone outside `~/Documents`: iCloud takes `node_modules` off the
+disk and a copy or a build then waits for downloads.
+
 ## Phase 14 (2026-12-17, local commit `ead0528`; logs `artifacts/reports/phase14/`)
 
 | Suite | Result |

@@ -3,6 +3,14 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-17 — V2.0 Phase 15: release candidate v2-rc1 (local commits only; NOT pushed, flags off)
+
+- Deploy: the production gate runs only in Workers Builds of `main` or when a person names the Worker; a local command, a dry run or another
+  branch is refused before it does anything (OPS-003). The automatic deploy of `main` is unchanged.
+- Desktop admin: `/storefront` is allowed, so the shop's map settings reach Windows and macOS.
+- Android version codes: Customer 16, Admin 15. One command builds a candidate from a clean copy (`scripts/release/rc.sh`).
+- New checks: one connected order, restore rehearsal, old and new versions side by side, emulator and macOS acceptance.
+
 ## 2026-12-17 — V2.0 Phase 14: Cloudflare resources, speed, cost (local commits only; NOT pushed, flags off)
 
 - D1 reads: a catalogue page 59 226 → 691 rows, a search 6 203 → 579, the dashboard's check 9 367 → 394 (500 goods, 3 000 orders).
