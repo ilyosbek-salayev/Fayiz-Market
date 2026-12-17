@@ -101,8 +101,8 @@ export async function register(w, phone, name = 'Sinov Mijoz') {
 const MIME = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/manifest+json', html: 'text/html' };
 /** The built apps on one origin with the Worker, as in production: files are served here (static assets never reach the
  *  Worker, as on Cloudflare), everything else — WebSockets too — goes to the Worker. */
-export async function serveApps(api, port) {
-  const target = new URL(api), PWA = path.join(ROOT, 'build/pwa');
+export async function serveApps(api, port, root = ROOT) {
+  const target = new URL(api), PWA = path.join(root, 'build/pwa');
   const server = createServer(async (req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
     if (/^\/(admin-app|app)\//.test(p)) { const rel = p.endsWith('/') ? p + 'index.html' : p; try { const data = await readFile(path.join(PWA, path.normalize(rel))); res.writeHead(200, { 'Content-Type': MIME[rel.split('.').pop()] || 'application/octet-stream', 'Cache-Control': /\/assets\//.test(rel) ? 'public, max-age=31536000, immutable' : 'no-cache' }); return res.end(data); } catch { res.writeHead(404); return res.end(); } }
