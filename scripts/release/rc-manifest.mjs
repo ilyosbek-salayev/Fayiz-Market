@@ -19,8 +19,8 @@ function describe(file) {
   } else if (/\.aab$/.test(file)) {
     const t = mkdtempSync(path.join(tmpdir(), 'aab-')); sh('unzip', ['-qo', f, 'base/manifest/*', 'base/resources.pb', '-d', t]); const m = readFileSync(path.join(t, 'base/manifest/AndroidManifest.xml'), 'latin1');
     Object.assign(a, { platform: 'Android (Google Play)', packageId: (m.match(/uz\.fayzmarket\.\w+/) || [])[0], versionCode: Number((m.match(/versionCode\x1a.{1,3}?(\d+)/s) || [])[1]) || null, signing: `upload key ${(sh('keytool', ['-printcert', '-jarfile', f]).match(/SHA256: ([0-9A-F:]+)/) || [])[1]?.slice(0, 11)}… (not published)`, api: apis(readFileSync(path.join(t, 'base/resources.pb'), 'latin1')) }); rmSync(t, { recursive: true, force: true });
-  } else if (/\.dmg$/.test(file)) Object.assign(a, { platform: 'macOS arm64', packageId: 'uz.fayzmarket.admin.desktop', signing: 'ad-hoc, not notarized (no Developer ID): Gatekeeper refuses the first start' });
-  else if (/\.exe$/.test(file)) Object.assign(a, { platform: 'Windows x64', packageId: 'uz.fayzmarket.admin.desktop', signing: 'not signed (no Authenticode certificate): SmartScreen warns' });
+  } else if (/\.dmg$/.test(file)) Object.assign(a, { platform: 'macOS arm64', packageId: 'uz.fayzmarket.admin', signing: 'ad-hoc, not notarized (no Developer ID): Gatekeeper refuses the first start' });
+  else if (/\.exe$/.test(file)) Object.assign(a, { platform: 'Windows x64', packageId: 'uz.fayzmarket.admin', signing: 'not signed (no Authenticode certificate): SmartScreen warns' });
   else if (file === 'pwa.zip') Object.assign(a, { platform: 'PWA (/app/ and /admin-app/)', signing: 'not applicable (served by the Worker)', api: ['the page’s own origin'] });
   return a;
 }
