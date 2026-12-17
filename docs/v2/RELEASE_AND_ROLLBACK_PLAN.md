@@ -16,6 +16,9 @@ Har bir qadam egasining **shu qadamga** bergan ruxsatidan keyin. Hozir hech biri
 
 Server va ilovalar bir vaqtda yangilanmaydi: yangi ilova eski serverda, eski ilova yangi serverda ishlashi tekshirilgan (`phase15-compat` 12/12).
 
+Migratsiyalar orasida toʻxtash xavfsiz: jonli kod 0012 … 0017 ning har biridan keyin ishlashi tekshirilgan (`phase15-steps.mjs` 8/8). Tasdiq nuqtalari va
+push'dan keyingi tekshiruv: [PUSH_READINESS.md](PUSH_READINESS.md).
+
 ## Orqaga qaytarish
 
 | Qism | Yoʻl | Eslatma |

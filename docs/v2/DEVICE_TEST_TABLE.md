@@ -1,6 +1,6 @@
-# Qurilma sinov jadvali — nomzod `v2-rc1`
+# Qurilma sinov jadvali — nomzod `v2-rc2`
 
-Fayllar: `artifacts/rc/v2-rc1/` (SHA-256 `SHA256SUMS.txt` da). Nomzod ilovalar **jonli** serverga ulanadi. Shuning uchun telefonda yozadigan sinov faqat
+Fayllar: `artifacts/rc/v2-rc2/` (emulyator va macOS qatorlari `v2-rc1` da oʻlchangan) (SHA-256 `SHA256SUMS.txt` da). Nomzod ilovalar **jonli** serverga ulanadi. Shuning uchun telefonda yozadigan sinov faqat
 ikki yoʻldan biri bilan qilinadi: lokal serverga ulangan sinov ilovasi (shu Mac + USB) yoki egasi ruxsat bergan staging. Jonli doʻkonda sinov buyurtmasi
 bermang.
 
@@ -11,7 +11,8 @@ bermang.
 | Android 16 **emulyatori** | nomzod APK amaldagisining ustidan (15 → 16, 14 → 15), tarmoqsiz ochilish, sessiya, savat, manzil, til saqlanishi, Ortga, klaviatura, UZ/RU, qoldiq, buyurtma, «Qabul qilish» | PASS 30/30, yakuniy fayllar bilan | `phase15-emulator.mjs` |
 | Android 16 **emulyatori** | aksiya yaratish, promokod, ball, bekor qilish, limit | PASS 42/42 | `phase08-emulator.mjs` |
 | macOS (shu Mac) | .dmg ochish, oʻrnatish, kirish, jonli signal, qabul qilish, qayta ochish | PASS 10/10, lokal serverga ulangan bir xil build; Gatekeeper rad etadi (imzo yoʻq) | `phase15-desktop.mjs` |
-| **Samsung A17** | hammasi | **NOT TESTED**: telefon ulanmagan | |
+| **Samsung A17** (SM-A175F, Android 17), haqiqiy telefon | `edeeb0d` kodi, alohida `.qa` paket: yangilash, offline, promokod, ball, buyurtma, qabul qilish, bekor qilish (S1–S4 asosiy qismi, kuryersiz) | PASS 41/41; eski ilova + yangi server 9/9 | `phase15-a17.mjs`, [PUSH_READINESS.md](PUSH_READINESS.md) |
+| Samsung A17 | GPS manzil, kuryer, push, qulflangan ekran (S2 GPS, S3, S4 kuryer, S5 5 daqiqa, S6–S9) | **NOT TESTED** | |
 | **iPhone** (Safari, bosh ekran) | hammasi | **NOT TESTED**: telefon ulanmagan | |
 | iPhone native ilova | IPA | **BLOCKED**: Apple Developer hisobi yoʻq | |
 | **Windows 10/11** | oʻrnatish | **NOT TESTED**: Windows yoʻq. Fayl yigʻildi, bu oʻrnatish sinovi emas | |
@@ -21,7 +22,7 @@ bermang.
 ## Samsung A17 — egasi uchun qadamlar (≈ 40 daqiqa)
 
 Tayyorgarlik: Sozlamalar → «Telefon haqida» → «Build number» ni 7 marta bosing → «Developer options» → **USB debugging**. Kabelni ulang, «Allow» ni bosing va menga
-yozing. Lokal server va sinov ilovasini oʻzim tayyorlayman; jonli doʻkonga tegilmaydi.
+yozing. Samsung **Auto Blocker** ni sinov vaqtida oʻchiring (har 30 daqiqada oʻzi yoqilib, USB'ni uzadi), keyin qayta yoqing. Lokal server va sinov ilovasini oʻzim tayyorlayman; jonli doʻkonga tegilmaydi.
 
 | # | Qadam | Kutiladi | Natija |
 |---|---|---|---|

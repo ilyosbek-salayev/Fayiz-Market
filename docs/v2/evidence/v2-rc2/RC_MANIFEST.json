@@ -1,0 +1,113 @@
+{
+ "product": "Fayz Market",
+ "candidate": "v2-rc2",
+ "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+ "schema": "0017_read_paths.sql",
+ "generatedAt": "2026-12-17T07:00:34.522Z",
+ "published": false,
+ "artifacts": [
+  {
+   "file": "FayzMarket-Admin-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": 15,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 3429377,
+   "sha256": "577e0e697a6f22c4f7116f0761a12b8ccf5292e71605a449803c06f14273751d",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "Samsung A17 (Android 17), same commit built for the local server under a separate package id: 41/41. This file itself was not installed on a phone",
+   "targetSdk": 28,
+   "debuggable": false
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.dmg",
+   "platform": "macOS arm64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 122065394,
+   "sha256": "ff5bbc7ecdfc2a075e85d880cee2bf4e5f2fffc3bb9c319997918728a434a663",
+   "signing": "ad-hoc, not notarized (no Developer ID): Gatekeeper refuses the first start",
+   "api": [],
+   "qa": "built; rc1 was used on this Mac 10/10, this build NOT TESTED"
+  },
+  {
+   "file": "FayzMarket-Admin-v1.2.4.exe",
+   "platform": "Windows x64",
+   "packageId": "uz.fayzmarket.admin",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 122739366,
+   "sha256": "1f2da8e09fd0df6f6a70d3fe4e093fa4daccf099fc224eec190c8429032cfab4",
+   "signing": "not signed (no Authenticode certificate): SmartScreen warns",
+   "api": [],
+   "qa": "built on a Mac; installation on Windows NOT TESTED"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.aab",
+   "platform": "Android (Google Play)",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 2075312,
+   "sha256": "5d7cb807144d2a917a5c37da917ba61a4df570dd3a29da128b64274cce4b300f",
+   "signing": "upload key 77:E9:B4:7C… (not published)",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "built and signed with the upload key; NOT uploaded, NOT TESTED in Play"
+  },
+  {
+   "file": "FayzMarket-Customer-v1.2.4.apk",
+   "platform": "Android",
+   "packageId": "uz.fayzmarket.customer",
+   "version": "1.2.4",
+   "versionCode": 16,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 2096514,
+   "sha256": "f104f7ee16e3bac1038f342a469366251cd1415636c0d83c45aeb8ddabaf4119",
+   "signing": "signed with the certificate of every earlier APK (93f0f845…89851): installs over them",
+   "api": [
+    "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+   ],
+   "qa": "Samsung A17 (Android 17), same commit built for the local server under a separate package id: 41/41. This file itself was not installed on a phone",
+   "targetSdk": 36,
+   "debuggable": false
+  },
+  {
+   "file": "pwa.zip",
+   "platform": "PWA (/app/ and /admin-app/)",
+   "packageId": null,
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 2337871,
+   "sha256": "c48e4c7134e23bc69926a3e094dd526224dc8130a8b8f84ad287762a805860d3",
+   "signing": "not applicable (served by the Worker)",
+   "api": [
+    "the page’s own origin"
+   ],
+   "qa": "sign-in check 7/7 in Chrome; the 22 browser suites passed on rc1 (20c4832) and were NOT repeated on this commit. Real iPhone NOT TESTED"
+  },
+  {
+   "file": "worker/index.js",
+   "platform": "Cloudflare Worker bundle",
+   "packageId": "fayz-market-api",
+   "version": "1.2.4",
+   "versionCode": null,
+   "commit": "1a382bf6e33b4109db03867498e018e0648c7a4a",
+   "bytes": 1458016,
+   "sha256": "d52bb295f620a355cafd2a41c95398b36f599dd9c70983329d3b9f97588f9f04",
+   "signing": "not applicable",
+   "api": [],
+   "qa": "byte for byte the bundle of rc1, whose API suites passed (1240 checks, local). Staging and production NOT TESTED"
+  }
+ ]
+}

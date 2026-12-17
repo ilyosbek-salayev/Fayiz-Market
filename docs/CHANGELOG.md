@@ -3,6 +3,11 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-17 — Customer sign-in survives a missing network; candidate v2-rc2 (local commits only; NOT pushed)
+
+- Customer app: opened without a network it no longer signs the customer out; only a 401 from the server does. The bug is in the live version too.
+- New checks: the candidate and the installed version on a real Samsung A17, the live code after every migration step.
+
 ## 2026-12-17 — V2.0 Phase 15: release candidate v2-rc1 (local commits only; NOT pushed, flags off)
 
 - Deploy: the production gate runs only in Workers Builds of `main` or when a person names the Worker; a local command, a dry run or another

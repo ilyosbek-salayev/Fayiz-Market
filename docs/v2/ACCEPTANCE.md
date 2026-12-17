@@ -1,6 +1,6 @@
 # Qabul roʻyxati
 
-Holat: 2026-12-17, nomzod `v2-rc1`. Bu jadval hech kimning nomidan tasdiqlanmagan: oxirgi ustunni mijoz yoki egasi oʻzi toʻldiradi.
+Holat: 2026-12-17, nomzod `v2-rc2`. Bu jadval hech kimning nomidan tasdiqlanmagan: oxirgi ustunni mijoz yoki egasi oʻzi toʻldiradi.
 
 **PASS** lokal yoki emulyatorda isbotlangan · **PARTIAL** bir qismi · **BLOCKED** tashqi narsa yetishmaydi · **NOT TESTED** sinalmagan
 
@@ -22,7 +22,7 @@ yoki alohida tasdiqlangan hajm hujjati topilmadi**: A ustunni mijoz bilan tasdiq
 | A9 | Aksiyalar (PDF'da «ixtiyoriy») | PDF 4 | hammasi | `phase08`, emulyator 42/42 | sinovda, yoqilmagan | |
 | A10 | Doʻkon manzili, bannerlar, brend admin'dan | V1 §17 | hammasi | `v1-storefront` | PASS | |
 | A11 | Bitta admin hisobi hamma platformada | V1 §17 | Android, macOS, Windows | macOS 10/10, emulyator 30/30 | PARTIAL: Windows NOT TESTED | |
-| A12 | Android ilovalar eskisining ustidan yangilanadi | V1 §17 | Android | emulyator 30/30 | PASS (emulyator) · Samsung A17 NOT TESTED | |
+| A12 | Android ilovalar eskisining ustidan yangilanadi | V1 §17 | Android | emulyator 30/30, Samsung A17 41/41 | PASS (A17 da alohida sinov paketi; haqiqiy ilova ustidan hali emas) | |
 | A13 | iPhone'da ishlash (bosh ekranga qoʻshiladigan sahifa) | keyingi kelishuv | iPhone | `customer-pwa`, `admin-pwa` (brauzer) | haqiqiy iPhone NOT TESTED; bu App Store ilovasi **emas** | |
 
 ## B. Toʻliq V2: tayyorlangan, hali yoqilmagan
@@ -48,7 +48,8 @@ yoki alohida tasdiqlangan hajm hujjati topilmadi**: A ustunni mijoz bilan tasdiq
 | Imzo, package ID, versionCode | toʻgʻri |
 | OPS-003: lokal buyruq production deployni uygʻotishi | **yopildi** (`gate-check` 18/18) |
 | Jonli bazaga 0012–0017 | qoʻlda, ruxsat bilan qoʻyiladi: darvoza ularni avtomatik qoʻymaydi |
-| Haqiqiy Samsung, iPhone, Windows sinovi | **OCHIQ** ([DEVICE_TEST_TABLE.md](DEVICE_TEST_TABLE.md)) |
+| Samsung A17: asosiy oqim | oʻtdi ([PUSH_READINESS.md](PUSH_READINESS.md)) |
+| iPhone, Windows, haqiqiy push, GPS, ikki telefon | **OCHIQ** ([DEVICE_TEST_TABLE.md](DEVICE_TEST_TABLE.md)) |
 | A1 va A6 | **OCHIQ**: shartnoma yoki mijoz bilan yozma kelishuv kerak |
 
 ## Qabul

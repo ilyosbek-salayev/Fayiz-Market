@@ -3,6 +3,17 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-17 — Samsung A17 and push preparation, candidate `v2-rc2` (local `1a382bf`; not pushed)
+
+| Check | Result | How |
+|---|---|---|
+| REAL Samsung A17: update 12 → 16/15, offline, code + points, accept, cancel | 41/41 | scripts/android-qa/phase15-a17.mjs |
+| REAL Samsung A17: installed version 12 on the new server | 9/9 | the same with `--installed-version` |
+| Sign-in kept without a network | 7/7 (old code 5 FAIL) | scripts/ui-qa/phase15-session.mjs |
+| Live code after each of 0012–0017 | 8/8 | scripts/v1/phase15-steps.mjs |
+| Unit · gate · connected order · restore · rollback 38e61ce | 309 · 18 · 31 · 10 · 13 | — |
+| NOT repeated on this commit | — | the 22 browser suites (last on `20c4832`) |
+
 ## 2026-12-17 — V2.0 Phase 15 release candidate `v2-rc1` (local `20c4832`; not pushed)
 
 | Check | Result | How |
