@@ -3,6 +3,10 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-18 — Staff recovery (local only)
+
+Owner-confirmed staff recovery codes replace direct staff password assignment. Employees choose their own passwords. Both Android variants target API 36, versionCode 17.
+
 ## 2026-12-18 — Web delivery address (local review only, unreleased)
 
 - Web checkout reuses the selected pin or previews a location once with an existing grant. Otherwise the buyer

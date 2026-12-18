@@ -162,12 +162,22 @@ try {
     check(staff.some(u => u.email === 'bekzod.kuryer@example.invalid' && u.role === 'courier'), 'new courier saved from the form');
     // The bug the owner hit: the reset-password dialog lost focus after the first character.
     await page.evaluate(() => [...document.querySelectorAll('.rows li')].find(li => li.textContent.includes('Bekzod'))?.querySelector('button[title="Parolni tiklash"]')?.click()); await page.waitForSelector('.modal'); await pause(300);
-    let r = await typeInto(page, '.modal', 'Yangi parol', 'Tiklangan-Parol-2026');
-    check(r.value === 'Tiklangan-Parol-2026' && r.focused, 'reset-password dialog: full password typed without re-tapping (was 1 character before the fix)', JSON.stringify(r));
-    await shot(page, 'admin-reset-password-typing-390');
-    await click(page, 'Saqlash', '.modal button'); await pause(1200);
+    let r = await typeInto(page, '.modal', 'Ega parolini tasdiqlang', OWNER.password);
+    check(r.value === OWNER.password && r.focused, 'owner verification retains password focus');
+    await click(page, 'Kod olish', '.modal button');
+    await page.waitForSelector('.modal output');
+    const code = await page.$eval('.modal output', el => el.textContent);
+    await click(page, 'Yopish', '.modal button');
+    const employee = await open('admin', {width:390});
+    await click(employee.page, 'Xodim parolini tiklash');
+    await employee.page.type('input[name=email]', 'bekzod.kuryer@example.invalid');
+    await employee.page.type('input[name=code]', code);
+    await employee.page.type('input[name=password]', 'Tiklangan-Parol-2026');
+    await click(employee.page, 'Parolni saqlash');
+    await employee.page.waitForSelector('.password-field');
+    await employee.ctx.close();
     const login = await fetch(API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'bekzod.kuryer@example.invalid', password: 'Tiklangan-Parol-2026' }) });
-    check(login.status === 200, 'courier can sign in with the password typed in that dialog');
+    check(login.status === 200, 'courier signs in with their own new password');
     await nav(page, 'Mahsulotlar'); await click(page, 'Mahsulot qoʻshish', 'button', false); await page.waitForSelector('.modal');
     r = await typeInto(page, '.modal', 'Nomi', 'Fokus sinovi mahsuloti');
     check(r.value === 'Fokus sinovi mahsuloti' && r.focused, 'product dialog «Nomi»: typing keeps focus', JSON.stringify(r));

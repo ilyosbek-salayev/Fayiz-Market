@@ -72,7 +72,7 @@ type StaffUser = { id: number; email: string; role: string; name: string; phone:
 export const roleNames: Record<string, string> = { owner: 'Super admin', manager: 'Admin', courier: 'Kuryer' };
 export function StaffPanel({ request, meId }: { request: Request; meId?: number }) {
   const [users, setUsers] = useState<StaffUser[]>([]); const [form, setForm] = useState({ email: '', password: '', role: 'courier', name: '', phone: '+998' });
-  const [reset, setReset] = useState<StaffUser | null>(null); const [newPassword, setNewPassword] = useState(''); const [disabling, setDisabling] = useState<StaffUser | null>(null);
+  const [reset, setReset] = useState<StaffUser | null>(null); const [issued,setIssued] = useState(''); const [ownerPassword, setOwnerPassword] = useState(''); const [disabling, setDisabling] = useState<StaffUser | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const load = useCallback(() => request<{ users: StaffUser[] }>('/admin/users').then(r => setUsers(r.users)).catch(e => setError(friendlyError(e))), []);
   useEffect(() => { void load(); }, [load]);
@@ -84,9 +84,9 @@ export function StaffPanel({ request, meId }: { request: Request; meId?: number 
       <span className="row-initial" aria-hidden="true">{(user.name || user.email).slice(0, 1).toUpperCase()}</span>
       <div className="row-main"><strong className="break">{user.name || user.email}</strong><span className="t-caption break">{user.name ? user.email : ''}{user.phone ? ` · ${user.phone}` : ''}</span></div>
       <span className={`badge plain ${user.role === 'owner' ? 'badge-confirmed' : user.role === 'courier' ? 'badge-shipped' : ''}`}>{roleNames[user.role] || user.role}</span>
-      {!user.active && <span className="badge plain badge-cancelled">Oʻchirilgan</span>}
+      {user.active ? <span className="badge plain">Faol</span> : <span className="badge plain badge-cancelled">Oʻchirilgan</span>}
       {user.id !== meId && <div className="acts">
-        <button type="button" className="act act-icon" title="Parolni tiklash" onClick={() => { setReset(user); setNewPassword(''); }} disabled={busy}><Icon name="key" size={17} /><span className="visually-hidden">Parolni tiklash</span></button>
+        <button type="button" className="act act-icon" title="Parolni tiklash" onClick={() => { setReset(user); setOwnerPassword(''); setIssued(''); }} disabled={busy || !user.active || user.role === 'owner'}><Icon name="key" size={17} /><span className="visually-hidden">Parolni tiklash</span></button>
         <button type="button" className={`act act-icon${user.active ? ' act-danger' : ''}`} title={user.active ? 'Oʻchirish' : 'Faollashtirish'} onClick={() => { if (user.active) setDisabling(user); else void run(() => request(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: !user.active }) }), user.active ? 'Xodim oʻchirildi, sessiyalari yopildi' : 'Xodim faollashtirildi'); }} disabled={busy}><Icon name={user.active ? 'lock' : 'check'} size={17} /><span className="visually-hidden">{user.active ? 'Oʻchirish' : 'Faollashtirish'}</span></button>
       </div>}
     </li>)}</ul>
@@ -102,8 +102,23 @@ export function StaffPanel({ request, meId }: { request: Request; meId?: number 
       </div>
       <div className="form-actions"><button className="btn btn-secondary" disabled={busy}><Icon name="plus" size={18} />Qoʻshish</button></div>
     </form>
-    {reset && <Modal as="form" size="sm" title="Parolni tiklash" subtitle={reset.name || reset.email} onClose={() => setReset(null)} onSubmit={e => { e.preventDefault(); const u = reset; setReset(null); void run(() => request(`/admin/users/${u.id}/password`, { method: 'POST', body: JSON.stringify({ password: newPassword }) }), 'Yangi parol oʻrnatildi. Xodimga xavfsiz yoʻl bilan yetkazing.'); }} footer={<><button type="button" className="btn btn-quiet" onClick={() => setReset(null)}>Bekor qilish</button><button className="btn btn-primary" disabled={newPassword.length < 10}>Saqlash</button></>}>
-      <Field label="Yangi parol" hint="Kamida 10 ta belgi. Xodimning barcha sessiyalari yopiladi."><input className="input" type="password" minLength={10} value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" /></Field>
+    {reset && <Modal as="form" size="sm" title="Parolni tiklash" subtitle={reset.email}
+      onClose={() => { setReset(null); setIssued(''); setOwnerPassword(''); }}
+      onSubmit={e => {
+        e.preventDefault();
+        if (issued || busy) return;
+        const body = JSON.stringify({ownerPassword});
+        setOwnerPassword('');
+        void run(async () => {
+          const result = await request<{code:string}>(`/admin/users/${reset.id}/reset-code`, {method:'POST',body});
+          setIssued(result.code);
+        }, '');
+      }} footer={issued ? <button type="button" className="btn btn-primary" onClick={()=>{setIssued('');setReset(null);}}>Yopish</button>
+        : <button className="btn btn-primary" disabled={busy || !ownerPassword}>Kod olish</button>}>
+      {error && <p role="alert">{error}</p>}
+      {issued ? <><p>Kodni faqat shu xodimga xavfsiz yetkazing. U 10 daqiqa davomida bir marta ishlaydi.</p>
+        <output style={{overflowWrap:'anywhere',userSelect:'all'}}>{issued}</output></>
+        : <Field label="Ega parolini tasdiqlang"><input className="input" type="password" required value={ownerPassword} onChange={e=>setOwnerPassword(e.target.value)} autoComplete="current-password"/></Field>}
     </Modal>}
   </Panel>;
 }

@@ -188,7 +188,10 @@ try {
   r = await call('/admin/me', { auth: courier2 }); check('deactivated courier session revoked', r.status === 401);
   r = await call('/admin/login', { method: 'POST', body: { email: `courier2-${stamp}@example.com`, password: 'StaffPassword-123' } }); check('deactivated courier cannot log in', r.status === 401);
   r = await call('/admin/users/1', { method: 'PATCH', auth: owner, body: { active: false } }); check('owner cannot lock themselves out', r.status === 409);
-  r = await call(`/admin/users/${courier1Id}/password`, { method: 'POST', auth: owner, body: { password: 'ResetCourier-789' } }); check('owner resets a staff password', r.status === 200);
+  r = await call(`/admin/users/${courier1Id}/reset-code`, { method:'POST', auth:owner, body:{ownerPassword:ownerPass} });
+  check('owner initiates recovery',r.status===200);
+  r = await call('/admin/staff-recovery', { method:'POST', body:{ email:`courier1-${stamp}@example.com`,code:r.data.code,password:'ResetCourier-789' } });
+  check('courier completes recovery',r.status===200);
   r = await call('/admin/me', { auth: courier1 }); check('password reset revokes that staff member\'s sessions', r.status === 401);
   r = await call('/admin/password', { method: 'POST', auth: manager, body: { currentPassword: 'wrong-password', password: 'ManagerNew-123' } }); check('self password change requires current password', r.status === 401);
   r = await call('/admin/password', { method: 'POST', auth: manager, body: { currentPassword: 'StaffPassword-123', password: 'ManagerNew-123' } }); check('self password change', r.status === 200);

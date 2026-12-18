@@ -18,6 +18,7 @@
     "0015_search_chat_notices.sql": "5e2c0abdbaf5c749c49885ef94f3ef1899e66c33601d59e93672d4ee958cccd8",
     "0016_security_payments.sql": "c1d6b3fbb8f5ff8c03056bff4a95fe4980e61e5c48c50620636f19a400e56683",
     "0017_read_paths.sql": "15ecd1904e8939feeabdc6bbff7834d06a75b05c16cd2fa72ff73244084a3343",
-    "0018_customer_web_push.sql": "7fcf7e0381e8ce9700c3bec945ba23671189fc24978ecca20e34c11a975b43ac"
+    "0018_customer_web_push.sql": "7fcf7e0381e8ce9700c3bec945ba23671189fc24978ecca20e34c11a975b43ac",
+    "0019_staff_reset.sql": "c73c4a8cf731f57879315bf345b901696e25d380ea279b770922ec4f03c3739a"
   }
 }

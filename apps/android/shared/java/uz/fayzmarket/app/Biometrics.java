@@ -93,7 +93,7 @@ final class Biometrics {
   private interface Step { String run(Cipher cipher) throws Exception; }
   private void prompt(String title, Cipher cipher, Step step, Result result) {
     if (Build.VERSION.SDK_INT < 28) { result.done(false, "unavailable"); return; }
-    BiometricPrompt prompt = new BiometricPrompt.Builder(activity).setTitle(title).setSubtitle("Barmoq izingizni tasdiqlang")
+    BiometricPrompt prompt = new BiometricPrompt.Builder(activity).setTitle(title).setSubtitle("Barmoq izi yoki kuchli yuz tanish orqali tasdiqlang")
       .setNegativeButton("Bekor qilish", activity.getMainExecutor(), (d, w) -> result.done(false, "cancelled")).build();
     prompt.authenticate(new BiometricPrompt.CryptoObject(cipher), new CancellationSignal(), activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
       @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult auth) {

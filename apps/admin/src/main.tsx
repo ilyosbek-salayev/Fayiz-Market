@@ -171,6 +171,7 @@ function App({ signal, initialError }: { signal: AbortSignal; initialError: stri
   const securityPanel = <><NotificationSettings />{PWA && <WebPushSettings request={request} />}{bio === 'unsupported' ? null : <Panel title="Xavfsizlik" subtitle="Ushbu telefon uchun"><Toggle label="Barmoq izi bilan kirish" hint={bio === 'none' ? 'Avval telefon sozlamalarida barmoq izini qoʻshing' : 'Faqat shu telefonda. Sessiya Android Keystore’da shifrlanadi. «Ilovani qulflash» — barmoq izi bilan qayta ochiladi; «Hisobdan chiqish» — sessiya yopiladi va parol talab qilinadi'} checked={bioOn} onChange={() => { if (bio === 'available') void toggleBio(); }} /></Panel>}</>;
   // Phase 13: a sensitive action may ask for the password once more; the window opens and the same request is repeated after it.
   const [reauth, setReauth] = useState<{ done: (ok: boolean) => void } | null>(null), asking = useRef<Promise<boolean> | null>(null);
+  const [staffRecovery,setStaffRecovery] = useState(false);
   const [challenge, setChallenge] = useState(''), [recovering, setRecovering] = useState(false);
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     signal.throwIfAborted();
@@ -378,6 +379,23 @@ function App({ signal, initialError }: { signal: AbortSignal; initialError: stri
   if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { nativePushSignedIn(false); adminToken.clear(); void desktopSession.clear().then(() => resetStaff()); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
   if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} connected={live.connected} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
   if (!token && challenge) return <main className="login-page"><SecondStep send={secondStep} onCancel={() => { setChallenge(''); setError(''); }} /></main>;
+  if (!token && staffRecovery) return <main className="login-page"><form className="login-card" onSubmit={e=>{
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const body = JSON.stringify({email:data.get("email"),code:data.get("code"),password:data.get("password")});
+    void execute(async()=>{
+      await request('/admin/staff-recovery',{method:'POST',body});
+      setStaffRecovery(false);
+    },'Parol yangilandi. Yangi parol bilan kiring.');
+  }}>
+    <h1>Xodim parolini tiklash</h1>
+    {error && <p role="alert">{error}</p>}
+    <Field label="Login"><input className="input" name="email" type="email" required autoComplete="username"/></Field>
+    <Field label="Egasidan olingan bir martalik kod"><input className="input" type="password" name="code" required autoComplete="one-time-code"/></Field>
+    <Field label="Yangi parol" hint="Kamida 10 ta belgi"><input className="input" name="password" type="password" minLength={10} maxLength={200} required autoComplete="new-password"/></Field>
+    <button className="btn btn-primary" disabled={busy}>Parolni saqlash</button>
+    <button type="button" className="btn btn-quiet" onClick={()=>{setStaffRecovery(false);setError('');}}>Orqaga</button>
+  </form></main>;
   if (!token && recovering) return <main className="login-page"><RecoverOwner request={request} onBack={text => { setRecovering(false); setError(''); setMessage(text); }} /></main>;
   if (!token) return <main className="login-page">
     <form className="login-card" onSubmit={login}>
@@ -387,6 +405,7 @@ function App({ signal, initialError }: { signal: AbortSignal; initialError: stri
       <Field label="Parol"><span className="password-field"><input className="input" type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><button type="button" className="icon-btn" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Parolni yashirish' : 'Parolni koʻrsatish'} aria-pressed={showPassword}><Icon name="eye" size={20} /></button></span></Field>
       <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? <><span className="spinner" />Tekshirilmoqda...</> : 'Kirish'}</button>
       {message && <p className="t-caption" role="status">{message}</p>}
+      <button type="button" className="btn btn-quiet" onClick={()=>{setStaffRecovery(true);setError('');setPassword('');}}>Xodim parolini tiklash</button>
       {publicSettings.feature_owner_recovery === '1' && publicSettings.feature_admin_2fa === '1' && <button type="button" className="btn btn-quiet btn-block" onClick={() => { setRecovering(true); setError(''); }}>Ega parolini tiklash</button>}
     </form>
     <p className="login-foot">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION || ''}</p>

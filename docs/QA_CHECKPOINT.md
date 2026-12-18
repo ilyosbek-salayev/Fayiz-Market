@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-18 — Staff recovery (local only)
+
+Local 9c6d6b4 + edits. Typecheck, 314 unit checks, staff recovery race, APK signature/update and isolated biometric component checks passed. Expansion 129/130 (phone normalization). Admin upload signing and Play verification blocked. See artifacts/reports/owner-9c6d6b4/HISOBOT.md.
+
 ## 2026-12-18 — Web checkout location (local 7203e71 + edits)
 
 - Typecheck, PWA, 314 unit, 12 HTTPS location, 109 UI, 39 Customer v2, 11 PWA and 13 account checks passed.

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { DUMMY_PASSWORD_HASH, passwordHash, safeEqual, verifyPassword } from './password';
 import { adminLoginSchema } from '@fayz/shared';
 import { ownerOnly } from './http';
-import { audit, clientIp, limitOr429, fail, parse, sha256, type Env } from './lib';
+import { audit, strongPassword, clientIp, limitOr429, fail, parse, sha256, type Env } from './lib';
 import { realtimeUpgrade } from './realtime';
 import { liveSignOut, registerLiveUpgrades } from './live';
 import { loginChallenge, registerSecuritySignIn, requireFresh, startStaffSession } from './security';
@@ -37,6 +37,22 @@ export function registerAdminAuth(app: Hono<Env>) {
     const input = await parse(c, adminLoginSchema);
     await c.env.DB.prepare('INSERT INTO admins(email,password_hash,role) VALUES(?,?,?)').bind(input.email.toLowerCase(), await passwordHash(input.password), 'owner').run();
     return c.json({ ok: true }, 201);
+  });
+  app.post('/admin/staff-recovery', async c => {
+    c.header('Cache-Control','no-store');
+    const db = c.env.DB;
+    await limitOr429(db, `staff-recovery:${clientIp(c)}`, 10, 900);
+    const input = await parse(c, z.object({ email: z.string().trim().email().max(254), code: z.string().trim().regex(/^[a-f0-9]{32}$/), password: strongPassword }));
+    const digest = await sha256(input.code);
+    const invalid = () => fail(400,'INVALID_CODE','Kod notoʻgʻri yoki muddati tugagan');
+    const row = await db.prepare(`SELECT staff_id FROM staff_reset WHERE digest=? AND expires>CURRENT_TIMESTAMP`).bind(digest).first<{staff_id:number}>();
+    if (!row) return invalid();
+    // The password update consumes the code via the access-change trigger in this same transaction.
+    const result = await db.prepare(`UPDATE admins SET password_hash=? WHERE id=? AND email=? AND active=1 AND role!='owner'
+      AND EXISTS(SELECT 1 FROM staff_reset WHERE staff_id=admins.id AND digest=? AND expires>CURRENT_TIMESTAMP)`)
+      .bind(await passwordHash(input.password),row.staff_id,input.email.toLowerCase(),digest).run();
+    if (!result.meta.changes) return invalid();
+    return c.json({ ok:true });
   });
   app.post('/admin/login', async c => {
     const input = await parse(c, adminLoginSchema);

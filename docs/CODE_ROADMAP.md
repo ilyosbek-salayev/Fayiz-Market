@@ -40,7 +40,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `scripts/ops/measure/` (Phase 14) | Local Worker that counts rows, R2 and Durable Object calls; `operations.mjs` (cost per operation), `compare.mjs` (old and new code, same answers). `scripts/ops/resource-model.mjs` → docs/v2/RESOURCE_MODEL.md | — |
 | `orders.ts` | idempotent checkout + abuse guard, customer order view | `POST /orders`, `/orders/:id` |
 | `abuse.ts` | order rate limits without D1 writes: in-isolate window + Workers Rate Limiting bindings `ORDER_PHONE_LIMITER`/`ORDER_IP_LIMITER` | — |
-| `admin-auth.ts` | staff login/bootstrap, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
+| `admin-auth.ts` | staff login/bootstrap, employee recovery completion, `requireAdmin`, `confineCourier`, `courierOnly`, staff accounts | `/admin/login`, `/admin/bootstrap`, `/admin/realtime`, `/admin/logout`, `/admin/me`, `/admin/users` |
 | `admin-catalog.ts` | products, categories, stock, image upload; Phase 04.1 list `q`/`filter`/`sort`, bulk show/hide/featured, quick price (`LOW_STOCK = 5`) | `/admin/products*` (incl. `/admin/products/bulk`, `/admin/products/:id/price`), `/admin/categories*`, `/admin/images` |
 | `maps.ts` (Phase 05) | Fayz Map Engine delivery from R2 `maps/v1/` (manifest, tiles via `packages/shared/src/pmtiles.ts`, files with Range), `/storefront.maps` | `/maps/v1/*` (flag `map_engine`) |
 | `navigation.ts` (Phase 06) | Navigation server side: courier nav config, transport profiles, closures + reports (R2 `nav/overlay.json`, `nav/reports.json`), route sync (R2 `nav/routes/<id>.json`, validated by `packages/shared/src/nav/routesync.ts`), customer `tracking.route`; routing itself runs on the device (`packages/shared/src/nav/*`, `packages/ui/src/nav-worker.ts`, `navigation.tsx`) | `/courier/nav/*`, `/courier/deliveries/:id/route-sync`, `/admin/nav/*` (flags `navigation`, `road_closures`, `route_sync`) |
@@ -54,7 +54,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | `lib.ts` | `Bindings`, `fail`, `parse`, `sha256`, settings helpers, audit, rate limits, store location | — |
 | `password.ts` | PBKDF2 password hashing/verification, tokens | — |
 | `customers.ts` | customer auth (password, phone/email OTP, Telegram), customer orders, customer push token | `/auth/*`, `/customer/*` |
-| `staff.ts` | own password, user management, notifications, admin push token, audit, integrations, reviews | `/admin/password`, `/admin/users/:id*`, `/admin/notifications`, `/admin/push-token`, `/admin/audit`, `/admin/integrations*`, `/admin/reviews*` |
+| `staff.ts` | own password, owner-confirmed reset codes, user management, notifications, admin push token, audit, integrations, reviews | `/admin/password`, `/admin/users/:id*`, `/admin/notifications`, `/admin/push-token`, `/admin/audit`, `/admin/integrations*`, `/admin/reviews*` |
 | `payments.ts` | checkout options, delivery fee, payment ledger, Payme/Click, payment confirmation | `/admin/orders/:id/payment*`, `/admin/payment-settings`, `/payments/payme`, Click |
 | `delivery.ts` | couriers, delivery state machine | `/admin/couriers`, `/courier/deliveries*` |
 | `storefront.ts` | server-driven storefront config (brand, store, banners, checkout, `features`, `maintenance`, `theme.default`, `texts`, `about`, `revision` + ETag), branding/banner admin, store route |

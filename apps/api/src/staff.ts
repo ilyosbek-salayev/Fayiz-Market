@@ -206,15 +206,20 @@ export function registerStaff(app: App) {
     return c.json({ ok: true });
   });
 
-  app.post('/admin/users/:id/password', async c => {
-    ownerOnly(c); await requireFresh(c);
-    const me = c.get('admin'), id = idFrom(c.req.param('id'));
-    const { password } = await parse(c, z.object({ password: strongPassword }));
-    const res = await c.env.DB.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await passwordHash(password), id).run();
-    if (!res.meta.changes) fail(404, 'NOT_FOUND', 'Xodim topilmadi');
-    await c.env.DB.batch(closeOthers(c.env.DB, id, ''));
-    await audit(c.env.DB, me.id, 'staff.password_reset', `admin:${id}`);
-    return c.json({ ok: true });
+  app.post('/admin/users/:id/reset-code', async c => {
+    ownerOnly(c);
+    await requireFresh(c);
+    const db = c.env.DB, me = c.get('admin'), id = idFrom(c.req.param('id'));
+    const { ownerPassword } = await parse(c, z.object({ ownerPassword: z.string().min(1).max(200) }));
+    await limitOr429(db, `staff-verify:${me.id}`, 5, 900);
+    const owner = await db.prepare("SELECT password_hash FROM admins WHERE id=? AND active=1 AND role='owner'").bind(me.id).first<{password_hash:string}>();
+    if (!owner || !await verifyPassword(ownerPassword, owner.password_hash)) fail(403,'DENIED','Ega paroli notoʻgʻri');
+    const code = crypto.randomUUID().replaceAll('-', '');
+    const issued = await db.prepare(`INSERT OR REPLACE INTO staff_reset(staff_id,issuer,digest,expires)
+      SELECT id,?,?,datetime('now','+10 minutes') FROM admins WHERE id=? AND active=1 AND role!='owner'`)
+      .bind(me.id, await sha256(code), id).run();
+    if (!issued.meta.changes) fail(404,'NOT_FOUND','Faol xodim topilmadi');
+    return c.json({ code });
   });
 
   // ---------- Notification feed (polled by admin/courier apps) ----------
