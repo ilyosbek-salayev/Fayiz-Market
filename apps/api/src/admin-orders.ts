@@ -1,5 +1,6 @@
 // Admin order list/detail, status changes, delivery fee, manual payments, reports and shop settings.
 // Extracted unchanged from index.ts (V2.0 Phase 02); registration order is kept by index.ts.
+import { MONEY_IN, MONEY_OUT } from './finance';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { paymentSchema, statusSchema, money } from '@fayz/shared';
@@ -40,8 +41,14 @@ export function registerAdminOrders(app: Hono<Env>) {
       binds.push(like, like, ...(digits.length >= 3 ? [`%${digits}%`] : []));
     }
     const sqlWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${sqlWhere} ORDER BY o.id ${sort === 'oldest' ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
     const total = where.length ? (await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM orders o ${sqlWhere}`).bind(...binds).first<{ total: number }>())?.total || 0 : await ordersTotal(c.env.DB);
+    const cursor = c.req.query('afterId');
+    if (cursor) {
+      where.push(sort === 'oldest' ? 'o.id>?' : 'o.id<?');
+      binds.push(String(idFrom(cursor)));
+    }
+    const pageWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await c.env.DB.prepare(`SELECT o.*,d.status AS delivery_status,a.name AS courier_name,EXISTS(SELECT 1 FROM order_views v WHERE v.admin_id=? AND v.order_id=o.id) AS seen FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN admins a ON a.id=d.courier_id ${pageWhere} ORDER BY o.id ${sort === 'oldest' ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`).bind(c.get('admin').id, ...binds, limit, (page - 1) * limit).all();
     return c.json({ orders: rows.results.map(row => orderView(row, [])), page, total });
   });
   app.get('/admin/orders/:id', async c => { const id = idFrom(c.req.param('id')); const row = await c.env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first(); if (!row) fail(404, 'NOT_FOUND', 'Buyurtma topilmadi'); const items = await c.env.DB.prepare('SELECT id,product_id AS productId,variant_id AS variantId,variant_label AS variant,name,price,quantity FROM order_items WHERE order_id=? ORDER BY id').bind(id).all(); const payments = await c.env.DB.prepare('SELECT p.id,p.amount,p.method,p.reference,p.note,p.created_at AS createdAt,a.name AS recordedByName,a.email AS recordedByEmail FROM payments p LEFT JOIN admins a ON a.id=p.recorded_by WHERE p.order_id=? ORDER BY p.id DESC').bind(id).all(); return c.json({ order: orderView(row!, items.results), payments: payments.results, ...(await adminPaymentView(c.env.DB, id)), ...(await adminOrderExtras(c.env.DB, id)), ...(await adminPricingView(c.env.DB, id)) }); });
@@ -111,13 +118,17 @@ export function registerAdminOrders(app: Hono<Env>) {
     return c.json({ id: (row.results as { id: number }[])[0]?.id }, 201);
   });
   /**
-   * Figures of the dashboard. `?part=live` is what may change with every order (today, waiting for a check) and reads only
-   * today's orders; a screen that is told about a change asks for it and reads the all-time totals again only now and then.
+   * Figures of the dashboard. `?part=live` is what may change with every order (today, waiting for a check) including receipts and refunds on older orders;
+   * a screen that is told about a change asks for it and reads the all-time totals again only now and then.
    */
   app.get('/admin/reports/summary', async c => {
     const db = c.env.DB;
     // V2.0 Phase 04.1 (additive fields): today in Tashkent (UTC+5, no DST) and low/out-of-stock counts.
-    const today = db.prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total FROM orders WHERE +status!='cancelled' AND created_at>=datetime('now','+5 hours','start of day','-5 hours')"), verifying = db.prepare("SELECT COUNT(*) AS verifying FROM orders WHERE payment_status='verifying'");
+    const start = "datetime('now','+5 hours','start of day','-5 hours')";
+    const today = db.prepare(`SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS total,
+      (SELECT COALESCE(SUM(amount),0) FROM (${MONEY_IN}) WHERE at>=${start} AND at<=CURRENT_TIMESTAMP) AS received,
+      (SELECT COALESCE(SUM(amount),0) FROM (${MONEY_OUT}) WHERE at>=${start} AND at<=CURRENT_TIMESTAMP) AS refunded
+      FROM orders WHERE +status!='cancelled' AND created_at>=${start} AND created_at<=CURRENT_TIMESTAMP`), verifying = db.prepare("SELECT COUNT(*) AS verifying FROM orders WHERE payment_status='verifying'");
     if (c.req.query('part') === 'live') { const [t, v] = await db.batch([today, verifying]); return c.json({ part: 'live', today: t.results[0], payments: v.results[0] }); }
     const [days, money, stock, t, v] = await db.batch([
       // One pass over the orders gives the totals and the last 30 days.

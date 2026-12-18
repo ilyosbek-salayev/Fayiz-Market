@@ -1,3 +1,5 @@
+import { registerNativePush, nativePushSignedIn, pendingNativeOrder, acknowledgeNativeOrder, pushStatus } from '../../../packages/ui/src/push-register';
+import { sessionStore } from './session-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { formatMoney as money, formatTashkent } from '../../../packages/ui/src/i18n';
@@ -18,6 +20,8 @@ import { formatCoords } from '../../../packages/ui/src/maps';
 import { stageBadge, stageNames } from '../../../packages/ui/src/stages';
 import { loadOrderHistory, stillOpen } from './order-history';
 import { sessionOver } from './session';
+import { forgetWebPush, refreshWebPush } from './web-push';
+import { WebPushCard } from './web-push-card';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { ProductDetail, discountPercent, hasVariants, lineKey } from './product';
 import { AddressSheet, addressTitle, hasPoint, useAddresses, type SavedAddress } from './address';
@@ -45,11 +49,10 @@ const API = import.meta.env.VITE_API_URL || (location.pathname.startsWith('/__ap
 // PWA only: offline shell + automatic updates (network-first HTML; never caches catalog/orders/account data).
 if (PWA && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).then(reg => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update().catch(() => undefined); })).catch(() => undefined);
 initAnalytics(API);
-const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) || '') as T; } catch { return fallback; } };
 // Customer session token (module scope so every API call can attach it). Order-token calls pass their own header.
 let customerToken = '';
 const BIO_FLAG = 'fayz_bio_login';
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(signal: AbortSignal, path: string, init?: RequestInit): Promise<T> {
   const own = init?.headers as Record<string,string> | undefined;
   const auth = customerToken && !own?.Authorization ? { Authorization: `Customer ${customerToken}` } : {};
   const method = (init?.method || 'GET').toUpperCase();
@@ -57,11 +60,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // never retried here — checkout has its own idempotent retry (placeOrder).
   let response: Response | undefined;
   for (let attempt = 0; ; attempt++) {
-    try { response = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', ...auth, ...own } as Record<string,string> }); break; }
+    signal.throwIfAborted();
+    try { response = await fetch(API + path, { ...init, signal, headers: { 'Content-Type': 'application/json', ...auth, ...own } as Record<string,string> }); break; }
     catch (e) { if (method !== 'GET' || attempt >= 2 || !isNetworkFailure(e)) throw e; await new Promise(r => setTimeout(r, attempt ? 1500 : 600)); }
   }
   let data: any;
   try { data = await response.json(); } catch { throw new Error(t('Server javobi oʻqilmadi')); }
+  signal.throwIfAborted();
   // API messages are Uzbek; known ones are shown in the chosen language (unknown ones stay as sent).
   if (!response.ok) throw Object.assign(new Error(data.error?.message ? t(data.error.message) : t('Server xatosi ({0})', response.status)), { status: response.status, code: data.error?.code, data });
   return data as T;
@@ -71,13 +76,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
  * created instead of a second one. Retries only when the request may not have arrived or the server was busy
  * (network error, 5xx) — 1 s, 2 s, 4 s with jitter; validation, stock and price answers (4xx) are shown at once.
  */
-async function placeOrder<T>(body: Record<string, unknown>, orderToken: string): Promise<T> {
+async function placeOrder<T>(signal: AbortSignal, body: Record<string, unknown>, orderToken: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    try { return await api<T>('/orders', { method: 'POST', body: JSON.stringify({ ...body, orderToken }) }); }
+    signal.throwIfAborted();
+    try { return await request<T>(signal, '/orders', { method: 'POST', body: JSON.stringify({ ...body, orderToken }) }); }
     catch (e) {
       const status = (e as { status?: number }).status;
       const retryable = status === undefined || status >= 500;
-      if (!retryable || attempt >= 3) throw e;
+      if (signal.aborted || !retryable || attempt >= 3) throw e;
       await new Promise(r => setTimeout(r, 1000 * 2 ** attempt + Math.random() * 400));
     }
   }
@@ -98,8 +104,22 @@ const paymentHints: Record<string,(pickup:boolean)=>string> = {
 };
 const paymentIcons: Record<string,'cash'|'card'|'bank'|'wallet'> = { cash:'cash', card_terminal:'card', bank_transfer:'bank', payme:'wallet', click:'wallet' };
 
-function App() {
-  const [tab,setTab] = useState<Tab>('home');
+type Session = { initial: Customer | null; signal: AbortSignal; start: Tab; message?: string; orderId?: number };
+function App({ initial, signal, start, message, orderId }: Session) {
+  const storage = useMemo(() => sessionStore(localStorage, initial?.id, signal), []);
+  const api = useCallback(async <T,>(path: string, init?: RequestInit) => {
+    try { return await request<T>(signal, path, init); }
+    catch (e) {
+      if (initial && !signal.aborted && sessionOver(e) && !(init?.headers as Record<string,string>)?.Authorization) {
+        nativePushSignedIn(false);
+        void forgetWebPush();
+        leave(t('Sessiya tugagan. Parol bilan qayta kiring.'));
+      }
+      throw e;
+    }
+  }, [signal]);
+  const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(storage.getItem(key) || '') as T; } catch { return fallback; } };
+  const [tab,setTab] = useState<Tab>(start);
   const [products,setProducts] = useState<Product[]>([]);
   const [featured,setFeatured] = useState<Product[]>([]);
   const [categories,setCategories] = useState<Category[]>([]);
@@ -109,32 +129,32 @@ function App() {
   const [selected,setSelected] = useState<Product|null>(null);
   // Customer Experience 2.0 (Phase 03): filters, sort/filter sheets, search history, favourites, notices, offline cache.
   const [filters,setFilters] = useState<Filters>(NO_FILTERS); const [sortOpen,setSortOpen] = useState(false); const [filterOpen,setFilterOpen] = useState(false);
-  const [searchFocus,setSearchFocus] = useState(false); const [history,setHistory] = useState<string[]>(() => loadHistory(localStorage));
-  const [favorites,setFavorites] = useState<FavItem[]>(() => loadFavorites(localStorage)); const [favOpen,setFavOpen] = useState(false);
-  const [notices,setNotices] = useState<Notice[]>(() => loadNotices(localStorage)); const [orderOpen,setOrderOpen] = useState(0);
+  const [searchFocus,setSearchFocus] = useState(false); const [history,setHistory] = useState<string[]>(() => loadHistory(storage));
+  const [favorites,setFavorites] = useState<FavItem[]>(() => loadFavorites(storage)); const [favOpen,setFavOpen] = useState(false);
+  const [notices,setNotices] = useState<Notice[]>(() => loadNotices(storage)); const [orderOpen,setOrderOpen] = useState(0);
   const [cachedAt,setCachedAt] = useState(0);
   const [lookOpen,setLookOpen] = useState(false); const [noticeOpen,setNoticeOpen] = useState(false); const [privacyOpen,setPrivacyOpen] = useState(false);
   const listScroll = useRef(0);
   const [cart,setCart] = useState<Record<string,number>>(() => read('fayz_cart',{}));
   const [cartProducts,setCartProducts] = useState<Record<string,Product>>(() => read('fayz_cart_products',{}));
-  const [profile,setProfile] = useState<Profile>(() => read('fayz_profile',{customerName:'',phone:'+998',address:''}));
+  const [profile,setProfile] = useState<Profile>(() => read('fayz_profile',{customerName:initial?.name || '',phone:initial?.phoneVerified && initial.phone || '+998',address:''}));
   const [note,setNote] = useState(''); const [checkout,setCheckout] = useState(false); const [submitting,setSubmitting] = useState(false);
   const [savedOrders,setSavedOrders] = useState<StoredOrder[]>(() => read('fayz_orders',[]));
   const [orders,setOrders] = useState<Record<number,OrderDetail>>({}); const [orderError,setOrderError] = useState(''); const [ordersLoading,setOrdersLoading] = useState(false);
   const [confirmation,setConfirmation] = useState('');
   const [theme,setTheme] = useState(() => localStorage.getItem('fayz_theme') || 'yellow');
   // UI-only state: in-app feedback that replaces the former native alert() dialogs.
-  const [toast,setToast] = useState<{message:string;action?:string;onAction?:()=>void}|null>(null);
+  const [toast,setToast] = useState<{message:string;action?:string;onAction?:()=>void}|null>(message ? {message} : null);
   const [checkoutError,setCheckoutError] = useState(''); const [attempted,setAttempted] = useState(false); const [cartNotice,setCartNotice] = useState('');
   const searchRef = useRef<HTMLInputElement>(null); const [focusSearch,setFocusSearch] = useState(false);
   const debug = useMemo(nativeDebug,[]);
   // Accounts, delivery location, tracking and reviews (V1 expansion).
   const [authConfig,setAuthConfig] = useState<AuthConfig|null>(null);
-  const [customer,setCustomer] = useState<Customer|null>(null);
+  const [customer,setCustomer] = useState<Customer|null>(initial);
   const [authSheet,setAuthSheet] = useState<'login'|'register'|null>(null); const [linkPhone,setLinkPhone] = useState(false);
-  const [locked,setLocked] = useState(() => localStorage.getItem(BIO_FLAG)==='1' && biometricStored());
+  const [locked,setLocked] = useState(() => !initial && localStorage.getItem(BIO_FLAG)==='1' && biometricStored());
   const [accountError,setAccountError] = useState('');
-  const addresses = useAddresses(read<Profile>('fayz_profile',{customerName:'',phone:'+998',address:''}).address);
+  const addresses = useAddresses(storage);
   const [addressSheet,setAddressSheet] = useState<{for:'home'|'profile'|'checkout';locate?:boolean}|null>(null);
   const [deliveryDetails,setDeliveryDetails] = useState('');
   const [accountOrders,setAccountOrders] = useState<OrderView[]>([]);
@@ -150,7 +170,7 @@ function App() {
   // Phase 12, each behind its server flag: ranked search, messages to the shop, notifications kept on the server.
   const smart = !!storefront?.features?.smart_search, chatOn = !!storefront?.features?.chat && !!customer, centreOn = !!storefront?.features?.notification_center && !!customer;
   const centre = useNotices(api,centreOn,customer?.id || 0); const [caseTarget,setCaseTarget] = useState<CaseTarget|null>(null);
-  const [userLocation,setUserLocation] = useUserLocation();
+  const [userLocation,setUserLocation] = useUserLocation(storage);
   const locating = false; const [storeOpen,setStoreOpen] = useState(false); const [aboutOpen,setAboutOpen] = useState(false); const [deleteAsk,setDeleteAsk] = useState(false); const [deleting,setDeleting] = useState(false); const [statsOff,setStatsOff] = useState(analyticsOptedOut());
   const [online,setOnline] = useState(() => navigator.onLine);
   useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online',on); window.addEventListener('offline',off); return () => { window.removeEventListener('online',on); window.removeEventListener('offline',off); }; },[]);
@@ -171,57 +191,103 @@ function App() {
   const mapsKey = settings.google_maps_key || undefined;
   const dark = theme==='black';
   const signIn = useCallback((token:string, who:Customer) => {
-    customerToken = token; setCustomer(who); setAuthSheet(null); setQuickLogin(false); setLocked(false); track('login_success');
+    if (signal.aborted) return;
+    const prior = customerToken || localStorage.getItem('fayz_customer_token');
+    if (prior && prior !== token) revoke(prior);
+    else if (biometricStored()) { nativePushSignedIn(false); void forgetWebPush(); }
+    track('login_success');
     if(localStorage.getItem(BIO_FLAG)==='1' && biometricStored()) void biometricEnable(token); else localStorage.setItem('fayz_customer_token',token);
-    setProfile(old => ({ ...old, customerName: old.customerName.trim() || who.name, phone: who.phone && who.phoneVerified ? who.phone : old.phone }));
-    setToast({message:t('Xush kelibsiz, {0}!', who.name || 'mijoz')});
+    mount(token, who, 'profile', t('Xush kelibsiz, {0}!', who.name || 'mijoz'));
   },[]);
+  const [sessionRead,setSessionRead] = useState(false);
   const [pending,setPending] = useState(''); // a saved session the server could not confirm yet
-  const signOut = async () => { track('logout'); try { await api('/auth/logout',{method:'POST'}); } catch { /* offline: forget locally anyway */ } customerToken=''; setPending(''); setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); localStorage.removeItem(BIO_FLAG); biometricDisable(); };
-  // Account deletion (store requirement): the server erases the login identity; orders stay as business records.
-  const deleteAccount = async () => { setDeleting(true); try { await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})}); customerToken=''; setCustomer(null); setAccountOrders([]); localStorage.removeItem('fayz_customer_token'); void biometricDisable(); setDeleteAsk(false); setToast({message:t('Hisobingiz oʻchirildi')}); } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); } };
+  function revoke(token = customerToken) {
+    // Capture the old authorization synchronously, independently of the retiring UI's requests.
+    void request(new AbortController().signal, '/auth/logout', { method: 'POST', keepalive: true, headers: { Authorization: 'Customer ' + token } }).catch(() => undefined);
+    nativePushSignedIn(false);
+    void forgetWebPush();
+  }
+  function leave(message?: string) {
+    localStorage.removeItem('fayz_customer_token');
+    localStorage.removeItem(BIO_FLAG);
+    void biometricDisable();
+    mount('', null, 'profile', message);
+  }
+  const signOut = () => { if (signal.aborted) return; track('logout'); revoke(); leave(); };
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await api('/auth/me',{method:'DELETE',body:JSON.stringify({confirm:'DELETE'})});
+      if (!signal.aborted) { nativePushSignedIn(false); void forgetWebPush(); leave(t('Hisobingiz oʻchirildi')); }
+    } catch(e) { setAccountError(friendlyError(e)); } finally { setDeleting(false); }
+  };
   // Only the server may end a session (401). No network or a busy server keeps the sign-in: it is tried again by itself.
   const restore = useCallback(async (token:string): Promise<'ok'|'over'|'later'|'stale'> => {
-    customerToken = token; let answer: 'ok'|'over'|'later' = 'ok', who: Customer|null = null;
-    try { who = (await api<{customer:Customer}>('/auth/me')).customer; } catch(e) { answer = sessionOver(e) ? 'over' : 'later'; }
-    if(customerToken!==token) return 'stale'; // signed in or out by hand meanwhile: this answer says nothing and opens nothing
-    if(who) setCustomer(who); if(answer==='over') customerToken=''; setPending(answer==='later' ? token : ''); return answer;
+    if (signal.aborted) return 'stale';
+    // Until /me succeeds, no guest requests (especially checkout) may use this credential.
+    try {
+      const { customer } = await api<{customer:Customer}>('/auth/me', { headers: { Authorization: 'Customer ' + token } });
+      if (signal.aborted) return 'stale';
+      mount(token, customer, activeTab.current, undefined, wanted.current);
+      return 'ok';
+    } catch (e) {
+      if (signal.aborted) return 'stale';
+      if (!sessionOver(e)) { setPending(token); return 'later'; }
+      nativePushSignedIn(false);
+      void forgetWebPush();
+      setPending('');
+      return 'over';
+    }
   },[]);
   useEffect(() => {
     if(!pending) return; let busy = false;
-    const again = async () => { if(busy || document.visibilityState!=='visible') return; if(customerToken!==pending) { setPending(''); return; } busy = true; if(await restore(pending)==='over') localStorage.removeItem('fayz_customer_token'); busy = false; };
+    const again = async () => { if(busy || document.visibilityState!=='visible') return; if(signal.aborted) return; busy = true; if(await restore(pending)==='over' && !signal.aborted) localStorage.removeItem('fayz_customer_token'); busy = false; };
     const timer = setInterval(() => void again(),15_000); window.addEventListener('online',again); document.addEventListener('visibilitychange',again);
     return () => { clearInterval(timer); window.removeEventListener('online',again); document.removeEventListener('visibilitychange',again); };
   },[pending,restore]);
   useEffect(() => {
     void api<AuthConfig>('/auth/config').then(setAuthConfig).catch(() => setAuthConfig(null));
+    if (initial) { setSessionRead(true); return; }
     const tg = takeTelegramResult();
     const saved = localStorage.getItem('fayz_customer_token');
     (async () => {
-      if(saved && await restore(saved)==='over') localStorage.removeItem('fayz_customer_token');
-      if(tg) { try { const r = await api<{token?:string;customer:Customer}>(tg.intent==='link' && customerToken ? '/auth/telegram/link' : '/auth/telegram',{method:'POST',body:JSON.stringify({auth:tg.auth})}); if(r.token) signIn(r.token,r.customer); else { setCustomer(r.customer); setToast({message:t('Telegram hisobingiz bogʻlandi')}); } setTab('profile'); } catch(e) { setAccountError(friendlyError(e)); setTab('profile'); } }
+      if (tg) {
+        const link = tg.intent === 'link' && saved;
+        try {
+          const result = await api<{token?:string;customer:Customer}>(link ? '/auth/telegram/link' : '/auth/telegram', {
+            method: 'POST', body: JSON.stringify({auth:tg.auth}),
+            headers: link ? { Authorization: 'Customer ' + saved } : undefined,
+          });
+          if (signal.aborted) return;
+          if (result.token) signIn(result.token, result.customer);
+          else if (link) mount(saved, result.customer, 'profile', t('Telegram hisobingiz bogʻlandi'));
+          return;
+        } catch (e) { setAccountError(friendlyError(e)); setTab('profile'); }
+      }
+      if (saved && await restore(saved) === 'over' && !signal.aborted) localStorage.removeItem('fayz_customer_token');
+      setSessionRead(true);
     })();
   },[]);
   const unlocking = useRef(false);
   // The lock opens for one answer only: the server confirmed the session that the fingerprint released.
-  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); if(r.ok && unlocking.current) return; let session = '';
+  const unlock = async () => { setAccountError(''); const r = await biometricUnlock(); if(signal.aborted) return; if(r.ok && unlocking.current) return; let session = '';
     if(r.ok) { unlocking.current = true; try { session = await restore(r.value); } finally { unlocking.current = false; } }
     if(session==='ok') { setLocked(false); return; }
     if(session==='stale') return;
-    if(session==='later') { customerToken=''; setPending(''); setAccountError(NETWORK_MESSAGE); return; } // stays locked
+    if(session==='later') { setPending(''); setAccountError(NETWORK_MESSAGE); return; } // stays locked
     // A new fingerprint enrolled on the phone (or a removed screen lock) permanently invalidates the Keystore key.
     if(!r.ok && (r.value==='invalidated' || r.value==='empty')) { localStorage.removeItem(BIO_FLAG); setAccountError(t('Telefonda barmoq izlari oʻzgargani uchun bu usul oʻchirildi. Parol bilan kiring va uni qayta yoqing.')); return; }
     setAccountError(r.ok ? t('Sessiya tugagan. Parol bilan qayta kiring.') : r.value==='cancelled' ? '' : t('Barmoq izi tasdiqlanmadi')); };
   const toggleBiometric = async () => {
     if(localStorage.getItem(BIO_FLAG)==='1') { biometricDisable(); localStorage.removeItem(BIO_FLAG); localStorage.setItem('fayz_customer_token',customerToken); setToast({message:t('Barmoq izi bilan kirish oʻchirildi')}); return; }
-    const r = await biometricEnable(customerToken);
+    const r = await biometricEnable(customerToken); if(signal.aborted) return;
     if(r.ok) { localStorage.setItem(BIO_FLAG,'1'); localStorage.removeItem('fayz_customer_token'); setToast({message:t('Endi ilova barmoq izi bilan ochiladi')}); }
     else setAccountError(r.value==='cancelled' ? t('Bekor qilindi') : t('Barmoq izini yoqib boʻlmadi'));
   };
-  useEffect(() => { localStorage.setItem('fayz_cart',JSON.stringify(cart)); },[cart]);
-  useEffect(() => { localStorage.setItem('fayz_cart_products',JSON.stringify(cartProducts)); },[cartProducts]);
-  useEffect(() => { localStorage.setItem('fayz_profile',JSON.stringify(profile)); },[profile]);
-  useEffect(() => { localStorage.setItem('fayz_orders',JSON.stringify(savedOrders)); },[savedOrders]);
+  useEffect(() => { storage.setItem('fayz_cart',JSON.stringify(cart)); },[cart]);
+  useEffect(() => { storage.setItem('fayz_cart_products',JSON.stringify(cartProducts)); },[cartProducts]);
+  useEffect(() => { storage.setItem('fayz_profile',JSON.stringify(profile)); },[profile]);
+  useEffect(() => { storage.setItem('fayz_orders',JSON.stringify(savedOrders)); },[savedOrders]);
   useEffect(() => { localStorage.setItem('fayz_theme',theme); document.documentElement.dataset.theme = themes[theme] ? theme : 'yellow'; paintSystemBars(); },[theme]);
   // Shop data that does not depend on the search (categories, settings, featured) is loaded once and on retry —
   // before Phase 03 every keystroke and filter change re-fetched all four lists.
@@ -304,7 +370,7 @@ function App() {
   /** `watch`: only what can still change is asked for — 'tick' while the app is open, 'back' when the customer returns to it. */
   const refreshOrders = useCallback(async (quiet=false, watch:''|'tick'|'back'='') => {
     const known = ordersNow.current.orders, stages = read<Record<string,string>>('fayz_stage_seen',{}), open = (id:number) => stillOpen(known[id],stages[id]);
-    const askAccount = !!customerToken && (watch!=='tick' || ordersNow.current.accountOrders.some(o => open(o.id)));
+    const askAccount = !!initial && !!customerToken && (watch!=='tick' || ordersNow.current.accountOrders.some(o => open(o.id)));
     const guests = watch ? savedOrders.filter(saved => open(saved.id)) : savedOrders;
     if(watch && !askAccount && !guests.length) return;
     if(!quiet) { setOrderError(''); setOrdersLoading(true); }
@@ -314,7 +380,7 @@ function App() {
         account => guests.filter(saved => !account.some(o => o.id===saved.id)).map(saved => async () => (await api<{order:OrderDetail}>(`/orders/${saved.id}`,{headers:{Authorization:`Order ${saved.accessToken}`}})).order),
         () => askAccount ? api<{orders:OrderView[]}>('/customer/orders').then(r => r.orders) : Promise.resolve([] as OrderView[]),
       );
-      if (customerToken !== sessionAtStart) return;
+      if (signal.aborted || customerToken !== sessionAtStart) return;
       const guest = result.guests, mine = result.account.ok ? result.account.orders : [];
       const all = [...mine,...guest];
       if(result.account.ok && askAccount) setAccountOrders(mine);
@@ -323,8 +389,8 @@ function App() {
       setOrderError(result.failedGuests || !result.account.ok ? t('Ayrim buyurtmalar yuklanmadi. Qolgan buyurtmalar koʻrsatilmoqda. Qayta urinib koʻring.') : '');
       // Status-change notices: compare with the last stage this device has seen (first sight never notifies).
       const seen = read<Record<string,string>>('fayz_stage_seen',{});
-      for(const order of all) { const before=seen[order.id]; if(before && before!==order.stage) { systemNotify(`order-${order.id}-${order.stage}`,stageNames[order.stage]||t('Buyurtma holati oʻzgardi'),order.orderNumber,order.id); setNotices(logNotice(localStorage,{orderId:order.id,orderNumber:order.orderNumber,stage:order.stage,at:Date.now()})); } seen[order.id]=order.stage; }
-      localStorage.setItem('fayz_stage_seen',JSON.stringify(seen));
+      for(const order of all) { const before=seen[order.id]; if(before && before!==order.stage) { if(!initial || pushStatus() !== 'ready') systemNotify(`order-${order.id}-${order.stage}`,stageNames[order.stage]||t('Buyurtma holati oʻzgardi'),order.orderNumber,order.id); setNotices(logNotice(storage,{orderId:order.id,orderNumber:order.orderNumber,stage:order.stage,at:Date.now()})); } seen[order.id]=order.stage; }
+      storage.setItem('fayz_stage_seen',JSON.stringify(seen));
     } catch(e) { if(!quiet) setOrderError(friendlyError(e)); } finally { if(!quiet) setOrdersLoading(false); }
   },[savedOrders,customer]);
   useEffect(() => { if(tab==='orders' && (savedOrders.length || customer)) void refreshOrders(); },[tab,savedOrders.length,customer]);
@@ -333,8 +399,17 @@ function App() {
   // marked the hand-over: the confirmation must not wait for the next 30-second tick).
   useEffect(() => { if(!savedOrders.length && !customer) return; void refreshOrders(true,'back'); const t=setInterval(() => { if(document.visibilityState==='visible') void refreshOrders(true,'tick'); },30000); const back=() => { if(document.visibilityState==='visible') void refreshOrders(true,'back'); }; document.addEventListener('visibilitychange',back); window.addEventListener('online',back); window.addEventListener('focus',back); return () => { clearInterval(t); document.removeEventListener('visibilitychange',back); window.removeEventListener('online',back); window.removeEventListener('focus',back); }; },[savedOrders.length,customer]);
   // Notification tap (e.g. «Buyurtmangiz yoʻlda»): open Orders and, when that order is being delivered, its tracking.
+  useEffect(() => {
+    if (!initial) return;
+    const id = pendingNativeOrder();
+    if (id) { setWantOrder(id); acknowledgeNativeOrder(id); }
+    return registerNativePush(api, 'customer');
+  }, []);
   const ordersRef = useRef(orders); ordersRef.current = orders;
-  useEffect(() => { const open=(e: Event) => { setSelected(null); setTab('orders'); const o=ordersRef.current[Number((e as CustomEvent).detail)]; if(o && ['picked_up','on_the_way','arrived'].includes(o.stage)) setTracking(o); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);
+  useEffect(() => { const open=(e: Event) => {
+    const id = Number((e as CustomEvent).detail);
+    if (initial && Number.isSafeInteger(id) && id > 0) { setWantOrder(id); acknowledgeNativeOrder(id); return; }
+    setSelected(null); setTab('orders'); const o=ordersRef.current[Number((e as CustomEvent).detail)]; if(o && ['picked_up','on_the_way','arrived'].includes(o.stage)) setTracking(o); }; window.addEventListener('fayz-open-order',open); return () => window.removeEventListener('fayz-open-order',open); },[]);
   const orderList = useMemo(() => { const ids=[...new Set([...accountOrders.map(o => o.id),...savedOrders.map(o => o.id)])].sort((a,b) => b-a); return ids.map(id => ({id,order:orders[id],saved:savedOrders.find(o => o.id===id)})); },[accountOrders,savedOrders,orders]);
   const awaiting = orderList.map(x => x.order).filter((o):o is OrderView => !!o && o.canConfirm);
   const activeOrders = orderList.map(x => x.order).filter((o):o is OrderView => !!o && !['delivered','cancelled'].includes(o.status) && !o.canConfirm);
@@ -359,11 +434,19 @@ function App() {
   const confirmOrder = async (order:OrderView) => { setOrderBusy(order.id); try { await api(`/orders/${order.id}/confirm-delivery`,{method:'POST',headers:orderHeaders(order.id)}); const fresh=(await api<{order:OrderView}>(`/orders/${order.id}`,{headers:orderHeaders(order.id)})).order; await refreshOrders(true); setReviewing(fresh); } catch(e) { setOrderError(friendlyError(e)); } finally { setOrderBusy(0); } };
   const disputeOrder = async (order:OrderView, reason:string) => { setOrderBusy(order.id); try { await api(`/orders/${order.id}/dispute`,{method:'POST',headers:orderHeaders(order.id),body:JSON.stringify({reason})}); setToast({message:t('Doʻkonga xabar berildi')}); await refreshOrders(true); } catch(e) { setOrderError(friendlyError(e)); } finally { setOrderBusy(0); } };
   const pickup = fulfillment==='pickup';
-  const nameInvalid = profile.customerName.trim().length<2, phoneInvalid = !/^\+998\d{9}$/.test(profile.phone), addressInvalid = !pickup && profile.address.trim().length<5;
+  // A customer-confirmed saved point is a delivery address even without a street label.
+  // Preserve the text contract for older servers and admin UIs; coordinates are also sent separately.
+  const dropoff = addresses.current;
+  const savedAddressText = dropoff?.text.trim() || '';
+  const savedAddressReady = savedAddressText.length >= 5 || hasPoint(dropoff);
+  const deliveryAddress = savedAddressText.length >= 5 ? savedAddressText
+    : hasPoint(dropoff) ? t('Xaritada belgilangan nuqta · {0}', formatCoords(dropoff))
+    : profile.address.trim();
+  const nameInvalid = profile.customerName.trim().length<2, phoneInvalid = !/^\+998\d{9}$/.test(profile.phone), addressInvalid = !pickup && deliveryAddress.length<5;
   async function submit() {
     if(submitting) return;
     setAttempted(true);
-    if(nameInvalid || phoneInvalid || addressInvalid) { setCheckoutError(pickup ? PICKUP_RULES : CHECKOUT_RULES); return; }
+    if(nameInvalid || phoneInvalid || addressInvalid) { setCheckoutError(pickup || !addressInvalid ? PICKUP_RULES : CHECKOUT_RULES); return; }
     if(!cartItems.length) return;
     // Never pretend an order went out while offline: nothing is sent or confirmed until the server answers.
     if(!navigator.onLine) { setCheckoutError(t('Internet yoʻq — buyurtma yuborilmadi. Aloqa tiklangach «Buyurtmani yuborish» ni qayta bosing; savat saqlanadi.')); return; }
@@ -379,9 +462,9 @@ function App() {
       const changed=cartItems.some(x => { const fresh=latest.get(x.product.id); if(!fresh) return true; const v=x.variant ? fresh.variants?.find(f => f.id===x.variant!.id) : null; if(x.variant && !v) return true; if(!x.variant && hasVariants(fresh)) return true; return (v ? v.price : fresh.price)!==x.price || (v ? v.stock : fresh.stock)<x.quantity; });
       if(changed) { setCheckout(false); setCartNotice(t('Narx, variant yoki qoldiq oʻzgardi. Savatni qayta tekshiring.')); await load(); return; }
       // Pickup still sends a readable address so a server that predates pickup accepts the order unchanged.
-      const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : profile.address.trim();
+      const address = pickup ? `Doʻkondan olib ketish: ${storefront?.store.address || storefront?.store.name || 'Fayz Market'}` : deliveryAddress;
       track('button_click',{target:'place_order'});
-      const result=await placeOrder<{order:StoredOrder}>({analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod,...(quote.pricing ? {pricing:quote.pricing} : {})}, checkoutToken.current);
+      const result=await placeOrder<{order:StoredOrder}>(signal, {analyticsSession:analyticsSessionId(),customerName:profile.customerName.trim(),phone:profile.phone,address,note,items:cartItems.map(x => ({productId:x.product.id,...(x.variant ? {variantId:x.variant.id} : {}),quantity:x.quantity})),...(!pickup && hasPoint(dropoff) ? {location:{lat:dropoff.lat,lng:dropoff.lng,...(dropoff.accuracy ? {accuracy:dropoff.accuracy} : {})}} : {}),deliveryDetails:pickup ? '' : deliveryDetails.trim(),fulfillment,paymentMethod,...(quote.pricing ? {pricing:quote.pricing} : {})}, checkoutToken.current);
       quote.reset();
       checkoutToken.current = newOrderToken();
       (window.FayzNative as { requestNotifications?: () => void } | undefined)?.requestNotifications?.(); // Android 13+: ask once, right after the first order
@@ -436,9 +519,9 @@ function App() {
     window.history.scrollRestoration = 'manual'; window.addEventListener('popstate',pop); return () => window.removeEventListener('popstate',pop);
   },[]);
   useEffect(() => { if(selected && !window.FayzNative && !backEntry.current) { backEntry.current = true; window.history.pushState({fayzProduct:true},''); } },[!!selected]);
-  const toggleFav = (p:Product) => { const r = toggleFavorite(localStorage,p); setFavorites(r.list); setToast({message:r.added ? t('Sevimlilarga qoʻshildi') : t('Sevimlilardan olib tashlandi')}); };
+  const toggleFav = (p:Product) => { const r = toggleFavorite(storage,p); setFavorites(r.list); setToast({message:r.added ? t('Sevimlilarga qoʻshildi') : t('Sevimlilardan olib tashlandi')}); };
   const isFav = (id:number) => favorites.some(f => f.id===id);
-  const pickSearch = (q:string) => { setSearch(q); setHistory(rememberSearch(localStorage,q)); setSearchFocus(false); searchRef.current?.blur(); };
+  const pickSearch = (q:string) => { setSearch(q); setHistory(rememberSearch(storage,q)); setSearchFocus(false); searchRef.current?.blur(); };
   // Phase 12: suggestions are the server's own answer to this text (no extra request, nothing hidden or stale from the device).
   const suggestions = useMemo(() => searchFocus && smart ? [...new Set([...(answered===search.trim() && search.trim().length>1 ? products.slice(0,5).map(p => p.name) : []),...suggest(search,categories.map(c => c.name),2)])].filter(n => n!==search.trim()).slice(0,6) : searchFocus ? suggest(search,[...products,...featured,...Object.values(cartProducts)].map(p => p.name).concat(categories.map(c => c.name)).concat(favorites.map(f => f.name))) : [],[searchFocus,search,products,featured,categories,favorites,cartProducts,smart,answered]);
   const clearAll = () => { setSearch(''); setCategory(''); setFilters(NO_FILTERS); }; const clearFilters = () => { setCategory(''); setFilters(NO_FILTERS); };
@@ -450,20 +533,36 @@ function App() {
     if(!n.orderId) return;
     try { const r = await api<{order:OrderDetail}>(`/orders/${n.orderId}`); setOrders(old => ({...old,[r.order.id]:r.order})); setNoticeOpen(false); go('orders'); setOrderOpen(r.order.id); } catch(e) { setToast({message:friendlyError(e)}); }
   };
+  // A touch on a browser notification: the worker sends the order to an open page or opens /app/#/order/<id>. The order itself is asked
+  // from the server, which checks whose it is.
+  const webPush = !!storefront?.webPush;
+  const [wantOrder,setWantOrder] = useState(() => orderId || Number(location.hash.match(/^#\/order\/([1-9]\d{0,14})$/)?.[1]||0));
+  const activeTab = useRef(tab), wanted = useRef(wantOrder);
+  activeTab.current = tab; wanted.current = wantOrder;
+  useEffect(() => {
+    if(!PWA || !('serviceWorker' in navigator)) return; if(wantOrder) window.history.replaceState(null,'',location.pathname);
+    const heard=(e:MessageEvent) => { const id=Number(e.data?.orderId); if(e.data?.type==='open-order' && Number.isSafeInteger(id) && id>0) setWantOrder(id); };
+    navigator.serviceWorker.addEventListener('message',heard); return () => navigator.serviceWorker.removeEventListener('message',heard);
+  },[]);
+  useEffect(() => {
+    if(!wantOrder || !sessionRead || pending) return; const orderId=wantOrder; setWantOrder(0); setSelected(null);
+    if(customer) void openNotice({id:0,kind:'order_confirmed',title:'',orderId,caseId:null,read:true} as ServerNotice); else { go('orders'); setToast({message:t('Buyurtmani koʻrish uchun hisobingizga kiring')}); }
+  },[wantOrder,sessionRead,pending,customer]);
+  useEffect(() => { if(webPush && customer) void refreshWebPush(api); },[webPush,customer?.id]);
+  const webPushCard = webPush ? <WebPushCard key={customer?.id||0} api={api} signedIn={!!customer} onSignIn={() => { setNoticeOpen(false); go('profile'); setAuthSheet('login'); }} /> : null;
   // Remember a search once results arrived for it (not every keystroke).
-  useEffect(() => { const q = search.trim(); if(q.length<2 || loading || error) return; const timer = setTimeout(() => setHistory(rememberSearch(localStorage,q)),2000); return () => clearTimeout(timer); },[search,loading,error]);
+  useEffect(() => { const q = search.trim(); if(q.length<2 || loading || error) return; const timer = setTimeout(() => setHistory(rememberSearch(storage,q)),2000); return () => clearTimeout(timer); },[search,loading,error]);
   // Incremental loading: the next page loads when the end of the list scrolls into view (button stays as fallback).
   const moreRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { const el = moreRef.current; if(!el || !('IntersectionObserver' in window)) return; const io = new IntersectionObserver(entries => { if(entries.some(e => e.isIntersecting) && !loading) void load(page+1,true); },{rootMargin:'400px'}); io.observe(el); return () => io.disconnect(); },[page,loading,load,products.length,total]);
   const hideToast = useCallback(() => setToast(null),[]);
-  // One address everywhere: home ("Sizning joylashuvingiz"), profile and checkout use the confirmed current address.
-  const dropoff = addresses.current;
   const locateUser = () => setAddressSheet({for:'home',locate:!addresses.current});
   const confirmAddress = (a:SavedAddress) => {
     addresses.save(a);
-    if(a.text) setProfile(old => ({...old,address:a.text}));
-    if(a.details) setDeliveryDetails(a.details);
+    setProfile(old => ({...old,address:a.text}));
+    setDeliveryDetails(a.details);
     if(hasPoint(a)) setUserLocation({lat:a.lat,lng:a.lng,accuracy:a.accuracy,address:a.text,source:a.source==='gps' ? 'gps' : 'manual',at:Date.now()});
+    else setUserLocation(null);
     setAddressSheet(null); setToast({message:t('Manzil saqlandi')});
   };
   /** Checkout uses the address the customer confirmed earlier — never a raw, unconfirmed GPS fix. */
@@ -524,7 +623,7 @@ function App() {
         <div className="page-title"><h1 className="t-h1">{t('Katalog')}</h1><p className="t-caption">{t('Doʻkonda mavjud mahsulotlar')}</p></div>
         <label className="search-field"><Icon name="search" size={20} /><span className="visually-hidden">{t('Mahsulot qidirish')}</span><input ref={searchRef} type="search" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => setTimeout(() => setSearchFocus(false),150)} onKeyDown={e => { if(e.key==='Enter') pickSearch(search); }} placeholder={t('Mahsulot qidirish')} enterKeyHint="search" autoComplete="off" />{search && <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('Qidiruvni tozalash')}><Icon name="close" size={18} /></button>}</label>
         <div className="rail chips" role="group" aria-label={t('Kategoriya')}><button className={`chip${!category?' active':''}`} aria-pressed={!category} onClick={() => setCategory('')}>{t('Barchasi')}</button>{commerce?.promotions && <button className={`chip${filters.promo?' active':''}`} aria-pressed={!!filters.promo} onClick={() => setFilters(f => ({...f,promo:!f.promo}))}>{t('Aksiyada')}</button>}{categories.map(c => <button key={c.id} className={`chip${category===c.slug?' active':''}`} aria-pressed={category===c.slug} onClick={() => setCategory(c.slug)}>{c.name}</button>)}</div>
-        {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(localStorage))} />}
+        {searchFocus && <SearchPanel history={search.trim() ? [] : history} suggestions={suggestions} onPick={pickSearch} onClearHistory={() => setHistory(clearHistory(storage))} />}
         <CatalogToolbar total={total} loading={loading} sort={sortBy} filters={filters} onSort={() => setSortOpen(true)} onFilters={() => setFilterOpen(true)} />
         <ActiveFilters category={category} categoryName={categories.find(c => c.slug===category)?.name} search={search} filters={filters} onClearCategory={() => setCategory('')} onClearSearch={() => setSearch('')} onChange={setFilters} onClearAll={clearAll} onClearFilters={smart ? clearFilters : undefined} />
         {approx && !loading && products.length>0 && <p className="t-caption approx-note" role="status">{t('«{0}» aynan topilmadi. Yaqin mahsulotlar koʻrsatilmoqda.', answered)}</p>}
@@ -662,7 +761,7 @@ function App() {
         <div className="choice-list" role="radiogroup" aria-label={t('Toʻlov usuli')}>{payOptions.filter(o => !(o.online && feePending(pickup))).map(o => <button type="button" key={o.method} role="radio" aria-checked={paymentMethod===o.method} className="choice" onClick={() => setPaymentMethod(o.method)}><span className="choice-icon"><Icon name={paymentIcons[o.method]||'wallet'} size={20} /></span><span className="choice-body"><strong>{o.label}</strong><span>{paymentHints[o.method]?.(pickup)||''}</span></span><span className="choice-radio" aria-hidden="true" /></button>)}</div>
         <p className="t-caption">{t('Buyurtma yuborilgani toʻlov qilingani emas: toʻlov doʻkon yoki toʻlov tizimi tasdiqlagandan keyin «Toʻlandi» boʻladi.')}</p>
       </div>
-      <div className="form-stack"><h3 className="t-h2">{t('Qabul qiluvchi')}</h3>{profileFields(true,!pickup)}<Field label={t('Izoh')} hint={t('Ixtiyoriy: qulay vaqt va boshqalar')}><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
+      <div className="form-stack"><h3 className="t-h2">{t('Qabul qiluvchi')}</h3>{profileFields(true,!pickup && !savedAddressReady)}<Field label={t('Izoh')} hint={t('Ixtiyoriy: qulay vaqt va boshqalar')}><textarea className="input" value={note} onChange={e => setNote(e.target.value)} onFocus={revealOnFocus} /></Field></div>
     </Sheet>}
     {aboutOpen && hasAbout(storefront?.about) && <AboutScreen about={storefront!.about!} brand={brand} dark={dark} offline={!online} version={String(import.meta.env.VITE_APP_VERSION || '')} onClose={() => setAboutOpen(false)} />}
     {marketingOpen && customer && <MarketingSheet api={api} onClose={() => setMarketingOpen(false)} />}
@@ -686,7 +785,7 @@ function App() {
     </div>}
     {sortOpen && <SortSheet sort={sortBy} relevance={smart && !!search.trim()} onPick={s => setSort(s==='relevance' || (s==='newest' && !search.trim()) ? 'auto' : s)} onClose={() => setSortOpen(false)} />}
     {filterOpen && <FilterSheet filters={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} loadOptions={smart ? () => api<{options:VariantOptions}>('/search/options').then(r => r.options) : undefined} />}
-    {favOpen && <Sheet title={t('Sevimlilar')} onClose={() => setFavOpen(false)}>{favorites.length ? <div className="fav-list">{favorites.map(f => <div key={f.id} className="fav-row"><button type="button" className="fav-open" onClick={() => { setFavOpen(false); void openSlug(f.slug); }}><span className="cart-thumb"><ProductImage src={f.image} /></span><span className="fav-text"><span className="cart-name">{f.name}</span><span className="t-caption num">{money(f.price)}</span></span></button><button type="button" className="icon-btn" aria-label={t('{0} — olib tashlash', f.name)} onClick={() => setFavorites(toggleFavorite(localStorage,{id:f.id} as Product).list)}><Icon name="trash" size={18} /></button></div>)}</div> : <EmptyState icon="star" title={t('Hali sevimli mahsulot yoʻq')} text={t('Mahsulot kartasidagi yurakchani bosing — u shu yerda saqlanadi.')} />}</Sheet>}
+    {favOpen && <Sheet title={t('Sevimlilar')} onClose={() => setFavOpen(false)}>{favorites.length ? <div className="fav-list">{favorites.map(f => <div key={f.id} className="fav-row"><button type="button" className="fav-open" onClick={() => { setFavOpen(false); void openSlug(f.slug); }}><span className="cart-thumb"><ProductImage src={f.image} /></span><span className="fav-text"><span className="cart-name">{f.name}</span><span className="t-caption num">{money(f.price)}</span></span></button><button type="button" className="icon-btn" aria-label={t('{0} — olib tashlash', f.name)} onClick={() => setFavorites(toggleFavorite(storage,{id:f.id} as Product).list)}><Icon name="trash" size={18} /></button></div>)}</div> : <EmptyState icon="star" title={t('Hali sevimli mahsulot yoʻq')} text={t('Mahsulot kartasidagi yurakchani bosing — u shu yerda saqlanadi.')} />}</Sheet>}
     {orderOpen>0 && orders[orderOpen] && <OrderSheet order={orders[orderOpen]} onClose={() => setOrderOpen(0)} onRepeat={repeatOrder} onAsk={chatOn && accountOrders.some(o => o.id===orderOpen) ? () => { const o=orders[orderOpen]; setOrderOpen(0); setCaseTarget({order:{id:o.id,orderNumber:o.orderNumber}}); } : undefined} />}
     {caseTarget && chatOn && <CasesSheet key={caseTarget.caseId || caseTarget.order?.id || 0} api={api} target={caseTarget} onClose={() => setCaseTarget(null)} onRead={() => { if(centreOn) void centre.refresh(); }} />}
     {lookOpen && <Sheet title={t('Til va koʻrinish')} onClose={() => setLookOpen(false)}><div className="form-stack">
@@ -695,8 +794,9 @@ function App() {
       <div className="themes" role="radiogroup" aria-label={t('Rang mavzusi')}>{Object.entries(themes).map(([key,th]) => <button key={key} role="radio" aria-checked={theme===key} className={`theme-opt${theme===key?' active':''}`} onClick={() => { localStorage.setItem('fayz_theme_chosen','1'); setTheme(key); }}><span className="swatch" style={{background:`linear-gradient(135deg, ${th.swatch[0]} 0 50%, ${th.swatch[1]} 50% 100%)`}}>{theme===key && <Icon name="check" size={16} stroke={2.6} />}</span><span>{th.label}</span></button>)}</div>
     </div></Sheet>}
     {offlineMapsOpen && <Sheet title={t('Oflayn xarita')} onClose={() => setOfflineMapsOpen(false)}><OfflineMapsPanel /></Sheet>}
-    {noticeOpen && centreOn && <NoticesSheet notices={centre} onOpen={n => void openNotice(n)} onClose={() => setNoticeOpen(false)} />}
+    {noticeOpen && centreOn && <NoticesSheet notices={centre} top={webPushCard} onOpen={n => void openNotice(n)} onClose={() => setNoticeOpen(false)} />}
     {noticeOpen && !centreOn && <Sheet title={t('Bildirishnomalar')} onClose={() => setNoticeOpen(false)}><div className="form-stack">
+      {webPushCard}
       <p className="t-caption">{t('Shu telefonda koʻrilgan buyurtma holatlari. Bu push xizmati tarixi emas.')}</p>
       {notices.length ? <NoticeList notices={notices} onOpen={id => { setNoticeOpen(false); go('orders'); setOrderOpen(id); }} /> : <EmptyState icon="bell" title={t('Hali bildirishnoma yoʻq')} text={t('Mavjud yangiliklar shu yerda koʻrinadi.')} />}
     </div></Sheet>}
@@ -709,4 +809,22 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById('root')!).render(<App/>);
+// Leave unowned pre-upgrade data untouched. Once a session or its order history was
+// present, that legacy cache cannot safely be attributed to the guest using the phone.
+if (!localStorage.getItem('fayz_scoped_v1')) {
+  const mixed = ['fayz_customer_token', BIO_FLAG, 'fayz_stage_seen', 'fayz_notice_log'].some(key => localStorage.getItem(key));
+  localStorage.setItem('fayz_scoped_v1', mixed ? 'separate' : 'guest');
+}
+// A different key also retires every nested sheet, timer, tracking socket and order reference.
+const root = createRoot(document.getElementById('root')!);
+let scope = new AbortController(), generation = 0;
+function mount(token = '', initial: Customer | null = null, start: Tab = 'home', message?: string, orderId?: number) {
+  scope.abort();
+  scope = new AbortController();
+  customerToken = token;
+  root.render(<App key={++generation} signal={scope.signal} initial={initial} start={start} message={message} orderId={orderId} />);
+}
+window.addEventListener('storage', e => {
+  if (e.storageArea === localStorage && (e.key === null || e.key === 'fayz_customer_token' || e.key === BIO_FLAG)) mount();
+});
+mount();

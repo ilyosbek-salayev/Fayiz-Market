@@ -245,10 +245,10 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
   const touched = useRef(false), panned = useRef(false);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [provider, setProvider] = useState<MapProvider>(independent ? 'fayz' : apiKey ? 'google' : 'openfreemap');
-  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let cancelled = false; setState('loading'); setError('');
+    let cancelled = false; setState('loading');
     const el = box.current; if (!el) return;
     const touch = () => { touched.current = true; };
     const opts = { capture: true, passive: true };
@@ -274,9 +274,9 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
       const e = await openFreeMapEngine(el, center, !!picker, idle); if (!cancelled) setProvider('openfreemap'); return e;
     };
     start().then(e => { if (cancelled) { e.destroy(); return; } engine.current = e; setState('ready'); })
-      .catch(e => { if (!cancelled) { setState('failed'); setError(e?.message || t('Xarita yuklanmadi')); } });
+      .catch(() => { if (!cancelled) setState('failed'); });
     return () => { cancelled = true; window.clearTimeout(lookup); kinds.forEach(k => el.removeEventListener(k, touch, opts)); engine.current?.destroy(); engine.current = null; };
-  }, [apiKey, independent, maps.base]);
+  }, [apiKey, independent, maps.base, retry]);
 
   // The move the app starts counts as a pick for ~2 s only: if the map was already there and reports no move, the flag
   // must not survive until a later resize (keyboard) and turn that into a pick.
@@ -302,8 +302,8 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
     return <div className={`map-fallback ${className}`} role="note">
       <Icon name="map" size={26} stroke={1.6} />
       <strong>{t('Xarita yuklanmadi')}</strong>
-      <span className="t-caption">{error}{independent && !navigator.onLine ? t('. Internet yoʻq va bu hudud xaritasi qurilmaga yuklanmagan (Profil → Oflayn xarita).') : t('. Internet aloqasini tekshiring — manzil koordinatalari pastda.')}</span>
-      {picker && <span className="t-caption">{t('Manzilni pastdagi maydonga yozib davom etishingiz mumkin.')}</span>}
+      <span className="t-caption">{picker ? t('Manzilni aniqlab boʻlmadi. Qayta urinib koʻring yoki manzilni yozing.') : t('Internet aloqasini tekshirib, qayta urinib koʻring.')}</span>
+      <button type="button" className="btn btn-sm btn-secondary" onClick={() => { setState('loading'); setRetry(n => n + 1); }}>{t('Qayta urinish')}</button>
       {points.length === 1 && <><span className="num map-coords">{formatCoords(points[0].p)}</span><a className="btn btn-sm btn-secondary" href={mapsLink(points[0].p)} target="_blank" rel="noopener"><Icon name="navigation" size={16} />{t('Google Maps’da ochish')}</a></>}
       {points.length > 1 && <ul className="map-points">{points.map((x, i) => <li key={i}><span>{x.title}</span><a className="num" href={mapsLink(x.p)} target="_blank" rel="noopener">{formatCoords(x.p)}</a></li>)}</ul>}
     </div>;

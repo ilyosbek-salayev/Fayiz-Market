@@ -5,7 +5,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 /**
- * Admin app: Firebase Cloud Messaging. Active only when the build carries a Firebase app configuration
+ * Admin and customer apps: Firebase Cloud Messaging. Active only when the build carries a Firebase app configuration
  * (gradle properties fayzFcmAppId / fayzFcmApiKey / fayzFcmProjectId / fayzFcmSenderId → google_* resources that
  * Firebase's own start-up provider reads). Without them every call here is a no-op and the app relies on the live
  * connection while it runs.

@@ -58,7 +58,8 @@ try {
   const OWNER = { email: 'cx2-owner@example.invalid', password: 'Cx2Owner-2026-check' };
   await call('/admin/bootstrap', 'POST', OWNER);
   const token = (await call('/admin/login', 'POST', OWNER)).data.token;
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || `${process.env.HOME}/Desktop/Google Chrome.app/Contents/MacOS/Google Chrome`, headless: true, args: ['--no-first-run'] });
+  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || `${process.env.HOME}/Desktop/Google Chrome.app/Contents/MacOS/Google Chrome`, headless: true, args: ['--no-first-run'] });
+  browser = await launch();
   const painter = await browser.newPage(); await painter.setViewport({ width: 400, height: 400 });
   const image = async (bg, glyph) => { await painter.setContent(`<body style="margin:0;width:400px;height:400px;display:grid;place-items:center;background:${bg};font:180px system-ui">${glyph}</body>`); return (await call('/admin/images', 'POST', new Uint8Array(await painter.screenshot({ type: 'png' })), token)).data?.url; };
   const cats = {};
@@ -196,6 +197,8 @@ try {
   const summary = [];
   for (const [vname, w, h] of views) for (const dark of [false, true]) for (const lang of ['uz', 'ru']) {
     if (vname === 'tablet-820' && dark && lang === 'ru') continue;
+    // Bound renderer memory across the full screenshot matrix.
+    if (summary.length % 16 === 0) { await browser.close(); browser = await launch(); }
     const c = await browser.createBrowserContext(); const p = await c.newPage();
     await p.setViewport({ width: w, height: h, isMobile: w < 800, hasTouch: true });
     await p.evaluateOnNewDocument((d, l) => { localStorage.setItem('fayz_theme_chosen', '1'); localStorage.setItem('fayz_theme', d ? 'black' : 'yellow'); localStorage.setItem('fayz_lang', l); localStorage.setItem('fayz_cart', JSON.stringify({})); }, dark, lang);

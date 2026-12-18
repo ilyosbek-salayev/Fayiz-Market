@@ -107,14 +107,14 @@ const fakeBiometrics = () => {
     biometricDisable() { localStorage.removeItem(KEY); },
   };
 };
-async function open(app, { width = 390, height = 844, geo = true, fix = HOME_FIX, storage = {}, bio = false } = {}) {
+async function open(app, { width = 390, height = 844, geo = true, fix = HOME_FIX, storage = {}, bio = false, mapFailure = false } = {}) {
   const ctx = await browser.createBrowserContext();
-  if (geo) await ctx.overridePermissions(API, ['geolocation']);
+  await ctx.overridePermissions(API, geo ? ['geolocation'] : []);
   const page = await ctx.newPage(); page.setDefaultTimeout(20000);
   await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700, deviceScaleFactor: 2 });
   if (geo) await page.setGeolocation(fix);
   await page.setRequestInterception(true);
-  page.on('request', async req => { const u = new URL(req.url()); if (u.origin === API && u.pathname.startsWith('/__app/')) { const f = path.join(ROOT, 'apps', app, 'dist', u.pathname.slice(7)); try { return req.respond({ status: 200, contentType: mime(f), body: await readFile(f) }); } catch { return req.respond({ status: 404, body: '' }); } } req.continue(); });
+  page.on('request', async req => { const u = new URL(req.url()); if (mapFailure && u.hostname.endsWith('openfreemap.org')) return req.abort(); if (u.origin === API && u.pathname.startsWith('/__app/')) { const f = path.join(ROOT, 'apps', app, 'dist', u.pathname.slice(7)); try { return req.respond({ status: 200, contentType: mime(f), body: await readFile(f) }); } catch { return req.respond({ status: 404, body: '' }); } } req.continue(); });
   page.on('pageerror', e => check(false, `${app} page error`, e.message));
   if (bio) await page.evaluateOnNewDocument(fakeBiometrics);
   await page.evaluateOnNewDocument(s => { for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) == null) localStorage.setItem(k, v); }, storage);
@@ -144,6 +144,7 @@ const adminLogin = async (page, email, password) => {
 const nav = async (page, label) => { await page.evaluate(l => [...document.querySelectorAll('.side-nav button')].find(b => b.textContent.includes(l))?.click(), label); await pause(900); };
 
 try {
+  if (process.env.QA_ONLY_ADDRESS !== '1') {
   // =============================================================== U01: focus
   section('U01 — typing keeps focus in admin forms and dialogs (390 px, real key presses)');
   {
@@ -351,6 +352,8 @@ try {
     const stillDisabled = await page.evaluate(() => [...document.querySelectorAll('.sheet button')].find(b => b.textContent.includes('Shu joyni tasdiqlash'))?.disabled);
     check(disabled && stillDisabled && plain(await text(page)).includes('GPS aniqligi past (±900 m)'), 'GPS ±900 m is never accepted as is: confirm blocked with a clear reason', t.slice(0, 200));
     await shot(page, 'customer-address-low-accuracy-390');
+    await click(page, 'Pinni olib tashlab', '.address-sheet button');
+    check(!await page.$('.address-sheet .loc-summary') && await page.evaluate(() => [...document.querySelectorAll('.sheet button')].some(b => b.textContent.includes('Shu joyni tasdiqlash') && !b.disabled)), 'low accuracy: explicit text-only mode permits confirmation without a pin');
     await page.setGeolocation({ latitude: 41.3612, longitude: 69.2850, accuracy: 15 });
     await click(page, 'Joylashuvimni aniqlash (GPS)', '.address-sheet button'); await pause(2500);
     const ok = await page.evaluate(() => [...document.querySelectorAll('.sheet button')].find(b => b.textContent.includes('Shu joyni tasdiqlash'))?.disabled === false);
@@ -447,6 +450,87 @@ try {
     check(!t.includes('Mahsulotlar') && !t.includes('Integratsiyalar') && !t.includes('Sozlamalar') && /yetkazish/i.test(t), 'courier sees only deliveries — no products, settings or integrations');
     await shot(page, 'courier-home-390');
     await ctx.close();
+  }
+  }
+
+  section('Saved point to written address after permission denial');
+  {
+    const old = { id:'old',lat:41.29,lng:69.25,text:'',source:'gps',details:'',at:Date.now() };
+    const {page,ctx} = await open('customer',{geo:false,mapFailure:true,storage:{
+      fayz_profile:JSON.stringify({customerName:'Local text test',phone:'+998900000083',address:''}),
+      fayz_addresses_v1:JSON.stringify({list:[old],currentId:old.id}),
+      fayz_user_location_v1:JSON.stringify(old),
+    }});
+    try {
+      await click(page,'Profil','.tabbar button');
+      await click(page,'Oʻzgartirish','.loc-summary button');
+      await page.waitForSelector('.address-sheet textarea');
+      await page.type('.address-sheet textarea','QA yangi manzil 25');
+      check(!await page.$('.address-sheet .loc-summary'),'editing an old address drops the saved pin');
+      await click(page,'Joylashuvimni aniqlash (GPS)','.address-sheet button');
+      await page.waitForSelector('.address-sheet [role=alert]');
+      check(/ruxsat/i.test(await text(page)), 'permission denied, can continue with text');
+      await page.waitForSelector('.address-sheet .map-fallback',{timeout:30000});
+      const note = await page.$eval('.address-sheet .map-fallback',el=>el.innerText);
+      check(note.includes('Manzilni aniqlab boʻlmadi') && note.includes('Qayta urinish') && !/https?:|ajax|fetch|error/i.test(note),'map failure has a human explanation and retry, no provider error');
+      await click(page,'Shu joyni tasdiqlash','.sheet button');
+      await page.waitForFunction(()=>!localStorage.fayz_user_location_v1);
+      await click(page,'Bosh sahifa','.tabbar button');
+      await page.waitForSelector('.pcard-add');
+      await page.evaluate(()=>[...document.querySelectorAll('.pcard')].find(c=>c.textContent.includes('Klassik')).querySelector('.pcard-add').click());
+      await click(page,'Savat','.tabbar button');
+      await click(page,'Buyurtma berish','.action-bar button');
+      await page.waitForSelector('.fulfil-choices');
+      const sent = page.waitForResponse(r=>new URL(r.url()).pathname==='/orders' && r.request().method()==='POST',{timeout:10000});
+      await click(page,'Buyurtmani yuborish','.sheet button');
+      const response = await sent, body = JSON.parse(response.request().postData());
+      const {order} = await response.json();
+      const stored = order && (await call('/admin/orders/'+order.id,'GET',undefined,token)).order;
+      check(response.ok() && !body.location && stored?.location === null && stored?.address==='QA yangi manzil 25','request and Admin order have only the new written address');
+    } finally { await ctx.close(); }
+  }
+  section('C12 — saved profile GPS point is sufficient without a written address');
+  {
+    const fix = { latitude: 41.3111, longitude: 69.2797, accuracy: 12 };
+    const { page, ctx } = await open('customer', { fix, storage: {
+      fayz_profile: JSON.stringify({ customerName: 'Local GPS test', phone: '+998901112267', address: '' }),
+    } });
+    try {
+      await click(page, 'Profil', '.tabbar button');
+      if (!await click(page, 'Joylashuvimni aniqlash (GPS)', '.loc-choice button')) throw new Error('Profile GPS button missing');
+      await page.waitForSelector('.address-sheet .loc-summary');
+      await page.$eval('.address-sheet textarea', el => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ' ');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await click(page, 'Shu joyni tasdiqlash', '.sheet button');
+      const saved = await page.evaluate(() => {
+        const a = JSON.parse(localStorage.getItem('fayz_addresses_v1') || '{}');
+        return a.list?.find(x => x.id === a.currentId);
+      });
+      check(saved?.text === '' && saved?.lat === fix.latitude && saved?.lng === fix.longitude, 'GPS-only address saved through Profile', JSON.stringify(saved));
+      await click(page, 'Bosh sahifa', '.tabbar button');
+      await page.waitForSelector('.pcard-add');
+      const added = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('.pcard')].find(c => c.textContent.includes('Klassik'))?.querySelector('.pcard-add');
+        b?.click(); return !!b;
+      });
+      if (!added) throw new Error('Fixture product missing');
+      await click(page, 'Savat', '.tabbar button');
+      await click(page, 'Buyurtma berish', '.action-bar button');
+      await page.waitForSelector('.fulfil-choices');
+      await click(page, 'Kuryer orqali yetkazish', '.fulfil-choices .choice');
+      const state = await text(page);
+      check(state.includes('Tanlangan nuqta') && !state.includes('Yetkazib berish manzili'), 'checkout shows the saved point once, with no duplicate address field', state.slice(-1300));
+      const sent = page.waitForResponse(r => new URL(r.url()).pathname === '/orders' && r.request().method() === 'POST', { timeout: 10000 });
+      await click(page, 'Buyurtmani yuborish', '.sheet button');
+      const response = await sent;
+      const { order } = await response.json();
+      check(response.ok() && !!order?.id, 'checkout succeeds without entering a street address', response.status());
+      const stored = order?.id ? (await call(`/admin/orders/${order.id}`, 'GET', undefined, token)).order : null;
+      check(stored?.location?.lat === fix.latitude && stored?.location?.lng === fix.longitude && stored?.address?.includes('41.3111'),
+        'admin order retains the exact saved pin and readable address', JSON.stringify(stored && { location: stored.location, address: stored.address }));
+    } finally { await ctx.close(); }
   }
 } catch (error) {
   check(false, 'UI script completed', String(error?.stack || error));

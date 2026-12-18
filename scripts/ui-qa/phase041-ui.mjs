@@ -82,7 +82,7 @@ try {
     const { page, ctx } = await open(1280, 900);
     await login(page, OWNER);
     let t = await text(page);
-    check(t.includes('Bugungi savdo') && /177\s000/.test(t.replace(/ | /g, ' ')), 'dashboard: «Bugungi savdo» = today’s three orders (177 000 soʻm)', t.slice(0, 400));
+    check(t.includes('Bugungi buyurtmalar summasi') && t.includes('Bugun tushgan pul') && t.includes('Bugun qaytarilgan pul') && /177\s000/.test(t.replace(/ | /g, ' ')), 'dashboard: «Bugungi buyurtmalar summasi» = today’s three orders (177 000 soʻm)', t.slice(0, 400));
     const attention = await page.$$eval('.attention .nav-row-card', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ')));
     check(attention.length === 3 && /Tasdiqlanmagan buyurtmalar.*3/.test(attention[0]) && /Tugagan mahsulotlar.*1/.test(attention[1]) && /Kam qolgan mahsulotlar.*2/.test(attention[2]), 'dashboard «Diqqat talab qiladi»: new orders 3, out of stock 1, low stock 2 — most urgent first', JSON.stringify(attention));
     await shot(page, 'admin-1280-light--01-panel');
@@ -212,8 +212,9 @@ try {
     await shot(page, 'admin-1280-light--07-qidiruv');
     await page.keyboard.press('Enter'); await pause(1500);
     check((await page.$eval('.modal h2', e => e.textContent)) === o2.orderNumber, 'Enter opens the found order');
-    await page.keyboard.press('Escape'); await pause(500);
-    await page.keyboard.press('/'); await pause(400);
+    await page.bringToFront();
+    await page.keyboard.press('Escape'); await page.waitForSelector('.modal', { hidden:true });
+    await page.keyboard.press('/'); await page.waitForSelector('.gsearch input', { visible:true });
     await page.type('.gsearch input', 'sozla'); await pause(900);
     await page.keyboard.press('Enter'); await pause(1500);
     check((await page.$eval('.page-head h1', e => e.textContent)) === 'Sozlamalar', '«/» + «sozla» + Enter opens Sozlamalar (section result)');

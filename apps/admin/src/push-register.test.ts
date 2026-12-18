@@ -47,3 +47,21 @@ it('retires the previous native token only after authenticated registration succ
   expect((native as any).pushRegistered).toHaveBeenCalledWith('new-device-token');
   stop();
 });
+
+it('acknowledges only the active customer registration and never enables a retired session', async () => {
+  const { native } = device();
+  const pushBinding = vi.fn(), pushRegistered = vi.fn();
+  Object.assign(native, { pushBinding, pushRegistered });
+  let resolve!: (value: unknown) => void;
+  const request = vi.fn().mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValue({binding:'B'});
+  const stop = registerNativePush(request, 'customer');
+  expect(request.mock.calls[0][0]).toBe('/customer/push-token');
+  stop();
+  const end = registerNativePush(request, 'customer');
+  await Promise.resolve();
+  resolve({binding:'A'});
+  await Promise.resolve();
+  expect(pushBinding.mock.calls).toEqual([['B']]);
+  expect(pushRegistered).toHaveBeenCalledTimes(1);
+  end();
+});

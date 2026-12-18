@@ -44,6 +44,8 @@ const stepCards: Record<string, [string, string, IconName]> = {
 
 export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, securityPanel, syncVersion, latestNotice, liveAuth, unreadNotices }: { /** Phase 12: unread number from the server; absent while the notification centre is off. */ unreadNotices?: number; /** The live socket is up: changes arrive as signals, the clock is only a safety net. */ connected?: boolean; request: Request; me: { name: string; email: string }; onLogout: () => void; onLock?: () => void; mapsKey?: string; securityPanel?: React.ReactNode; liveAuth?: { api: string; token: string }; syncVersion?: number; latestNotice?: number }) {
   const mapsCfg = useMapsConfig();
+  // Never share an offline destination with another sign-in, even after a late response.
+  const detailCache = useRef(new Map<number, Detail>()).current;
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
   const [banner, setBanner] = useState(''); const [bellOpen, setBellOpen] = useState(false);
@@ -67,7 +69,7 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
     // Multi-stop (dispatcher-approved order): active deliveries follow the stop sequence.
     .sort((x, y) => tab === 'active' && stops.length ? (stops.indexOf(x.id) + 1 || 99) - (stops.indexOf(y.id) + 1 || 99) : 0);
   useBackClose(!!openId, () => { setOpenId(0); void load(); });
-  if (openId) return <CourierDetail id={openId} request={request} mapsKey={mapsKey} tracker={tracker} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
+  if (openId) return <CourierDetail key={openId} detailCache={detailCache} id={openId} request={request} mapsKey={mapsKey} tracker={tracker} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
   return <div className="courier-shell">
     <header className="courier-top glass"><BrandMark size={40} /><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli · {me.name || me.email}</span></div>
       <HintButton hint="Yangilash" hintText="Yetkazmalar roʻyxatini qayta oladi" className="icon-btn" onClick={load}><Icon name="refresh" size={20} /></HintButton>
@@ -85,7 +87,7 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
       {mapsCfg.live?.dispatcher && <AvailabilityPanel request={request} />}
       {mapsCfg.engine === 'fayz' && mapsCfg.offline && <div className="panel courier-offline-maps"><h3 className="t-h2">Oflayn xarita</h3><OfflineMapsPanel /></div>}
       <PasswordPanel request={request} />
-      {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={() => { clearCourierCache(); onLogout(); }}><Icon name="logout" size={18} />Hisobdan chiqish</button>
+      {onLock && <button className="btn btn-secondary btn-block" onClick={onLock}><Icon name="lock" size={18} />Ilovani qulflash</button>}<button className="btn btn-quiet btn-block" onClick={onLogout}><Icon name="logout" size={18} />Hisobdan chiqish</button>
     </div> : <div className="courier-list">
       {!rows && [0, 1].map(i => <div key={i} className="m-card"><div className="skeleton" style={{ height: 72 }} /></div>)}
       {rows && !list.length && <EmptyState icon={tab === 'active' ? 'courier' : 'history'} title={tab === 'active' ? 'Hozir yetkazish yoʻq' : 'Tarix boʻsh'} text={tab === 'active' ? 'Administrator buyurtma tayinlaganda shu yerda va bildirishnomada koʻrinadi.' : 'Yakunlangan yetkazishlar shu yerda saqlanadi.'} />}
@@ -98,11 +100,7 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
   </div>;
 }
 
-/** Details opened during this app session, in memory only (never written to disk): if the network drops, the courier
- *  can still see the destination and start offline navigation. Cleared when the app is closed or the user signs out. */
-const detailCache = new Map<number, Detail>();
-export const clearCourierCache = () => detailCache.clear();
-function CourierDetail({ id, request, mapsKey, tracker, onBack, onChanged }: { id: number; request: Request; mapsKey?: string; tracker: Tracker; onBack: () => void; onChanged: () => Promise<void> }) {
+function CourierDetail({ detailCache, id, request, mapsKey, tracker, onBack, onChanged }: { detailCache: Map<number, Detail>; id: number; request: Request; mapsKey?: string; tracker: Tracker; onBack: () => void; onChanged: () => Promise<void> }) {
   const [data, setData] = useState<Detail | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [declining, setDeclining] = useState(false); const [reason, setReason] = useState('');
   const [route, setRoute] = useState<{ text: string; ok: boolean } | null>(null);

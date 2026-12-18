@@ -19,6 +19,7 @@ export type Storefront = {
   revision?: string;
   features?: Record<string, boolean>;
   maintenance?: { enabled: boolean; message: string };
+  /** Customer site only: the shop may send «order accepted» to the browser. */ webPush?: boolean;
   theme?: { default: string };
   texts?: Record<string, string>;
   about?: About;

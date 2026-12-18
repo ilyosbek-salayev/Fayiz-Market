@@ -34,7 +34,7 @@ export type Focus = 'new' | 'unpaid' | 'low' | 'out';
 export function DashboardOverview({ request, pending, orders, statusNames, onOpenOrder, onAllOrders, onStats, today, stock, awaiting = 0, onFocus }: {
   request: Request; pending: number; orders: MiniOrder[]; statusNames: Record<string, string>;
   onOpenOrder: (id: number) => void; onAllOrders: () => void; onStats?: () => void;
-  today?: { orders: number; total: number } | null; stock?: { low?: number; out?: number } | null; awaiting?: number; onFocus?: (f: Focus) => void;
+  today?: { orders: number; total: number; received?: number; refunded?: number } | null; stock?: { low?: number; out?: number } | null; awaiting?: number; onFocus?: (f: Focus) => void;
 }) {
   const [period, setPeriod] = useState('today');
   const [kpi, setKpi] = useState<Kpi | null>(null); const [state, setState] = useState<'loading' | 'ok' | 'denied' | 'error'>('loading');
@@ -58,7 +58,10 @@ export function DashboardOverview({ request, pending, orders, statusNames, onOpe
     ['low', 'alert', 'Kam qolgan mahsulotlar', stock?.low || 0, '1–5 dona qoldi'],
   ] as [Focus, IconName, string, number, string][]).filter(a => a[3] > 0);
   return <>
-    {today && <section className="today-card" aria-label="Bugungi savdo"><span className="row-chip" aria-hidden="true"><Icon name="tag" size={22} /></span><div><span className="t-caption">Bugungi savdo</span><strong className="num">{money(today.total)}</strong><span className="t-caption"><span className="num">{today.orders}</span> ta buyurtma · bekor qilinganlarsiz, Toshkent vaqti</span></div></section>}
+    {today && <section className="today-card" aria-label="Bugungi buyurtmalar summasi"><span className="row-chip" aria-hidden="true"><Icon name="tag" size={22} /></span><div><span className="t-caption">Bugungi buyurtmalar summasi</span><strong className="num">{money(today.total)}</strong><span className="t-caption"><span className="num">{today.orders}</span> ta buyurtma · bekor qilinganlarsiz, Toshkent vaqti</span>
+      {today.received != null && <><span className="t-caption">Bugun tushgan pul</span><strong className="num">{money(today.received)}</strong></>}
+      {today.refunded != null && <span className="t-caption">Bugun qaytarilgan pul · {money(today.refunded)}</span>}
+    </div></section>}
     {onFocus && <section className="attention" aria-label="Diqqat talab qiladi">
       <h2 className="t-h2">Diqqat talab qiladi</h2>
       {attention.length ? <div className="row-list">{attention.map(([key, icon, title, count, hint]) => <NavRow key={key} icon={icon} title={title} caption={hint} onClick={() => onFocus(key)} end={<span className={`count-badge${key === 'new' || key === 'out' ? ' unread' : ''}`}>{count}</span>} />)}</div>

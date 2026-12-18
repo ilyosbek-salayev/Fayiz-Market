@@ -1,7 +1,7 @@
 // «Murojaatlar» and the notification centre of the customer app (V2.0 Phase 12). Both live on the server: what is read on one
 // phone is read on the other. Message text is rendered as plain text only. A message that did not go out stays on the screen
 // with «Qayta urinish» and keeps its key, so trying again can never send it twice.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../../packages/ui/src/Icon';
 import { friendlyError } from '../../../packages/ui/src/format';
 import { formatTashkent, t } from '../../../packages/ui/src/i18n';
@@ -37,10 +37,11 @@ export function useNotices(api: Api, on: boolean, who: number) {
   return { list, total, unread, error, refresh, more, mark };
 }
 export type Notices = ReturnType<typeof useNotices>;
-export function NoticesSheet({ notices, onOpen, onClose }: { notices: Notices; onOpen: (n: ServerNotice) => void; onClose: () => void }) {
+export function NoticesSheet({ notices, top, onOpen, onClose }: { notices: Notices; top?: ReactNode; onOpen: (n: ServerNotice) => void; onClose: () => void }) {
   const { list, total, unread, error } = notices, [busy, setBusy] = useState(false);
   useEffect(() => { void notices.refresh(); }, []);
   return <Sheet title={t('Bildirishnomalar')} onClose={onClose}><div className="form-stack">
+    {top}
     <div className="notice-bar"><span className="t-caption" role="status">{unread ? t('{0} ta oʻqilmagan', unread > 99 ? '99+' : unread) : t('Hammasi oʻqilgan')}</span>{unread > 0 && list?.length ? <button type="button" className="link-btn" onClick={() => void notices.mark({ upTo: list[0].id })}>{t('Hammasini oʻqilgan qilish')}</button> : null}</div>
     {error && <ErrorLine text={error} retry={() => void notices.refresh()} />}
     {!list && !error && <div className="skeleton" style={{ height: 160, borderRadius: 16 }} />}

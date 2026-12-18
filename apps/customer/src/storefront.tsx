@@ -1,3 +1,4 @@
+import type { SessionStore } from './session-store';
 // Customer storefront pieces: storefront config (cached for offline start), the customer's own location (one-shot,
 // stored only on this phone), the home location strip and the full-screen "route to the store" map.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import { t } from '../../../packages/ui/src/i18n';
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 const STOREFRONT_KEY = 'fayz_storefront_v1';
 const USER_LOCATION_KEY = 'fayz_user_location_v1';
-const read = <T,>(key: string): T | null => { try { return JSON.parse(localStorage.getItem(key) || 'null') as T | null; } catch { return null; } };
+const read = <T,>(key: string, storage: SessionStore = localStorage): T | null => { try { return JSON.parse(storage.getItem(key) || 'null') as T | null; } catch { return null; } };
 
 /** GET /storefront (or GET /settings on an older server), cached so the home screen renders offline. */
 export function useStorefront(api: Api) {
@@ -37,11 +38,11 @@ export function useStorefront(api: Api) {
 
 export type UserLocation = LatLng & { accuracy?: number; address?: string; source: 'gps' | 'manual'; at: number };
 /** The customer's location — only when they ask for it, once, and kept only on this phone (no background tracking). */
-export function useUserLocation() {
-  const [location, setLocation] = useState<UserLocation | null>(() => read<UserLocation>(USER_LOCATION_KEY));
+export function useUserLocation(storage: SessionStore) {
+  const [location, setLocation] = useState<UserLocation | null>(() => read<UserLocation>(USER_LOCATION_KEY, storage));
   const save = useCallback((value: UserLocation | null) => {
     setLocation(value);
-    if (value) localStorage.setItem(USER_LOCATION_KEY, JSON.stringify(value)); else localStorage.removeItem(USER_LOCATION_KEY);
+    if (value) storage.setItem(USER_LOCATION_KEY, JSON.stringify(value)); else storage.removeItem(USER_LOCATION_KEY);
   }, []);
   return [location, save] as const;
 }

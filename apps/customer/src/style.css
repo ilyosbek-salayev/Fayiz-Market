@@ -634,3 +634,8 @@ body { background: radial-gradient(120% 50% at 100% 0%, color-mix(in srgb, var(-
 @media (max-width: 389px) { .app-header:has(.header-bell) .header-acts { gap: 2px; } .app-header:has(.header-bell) .brand > div > span { display: none; } .app-header:has(.header-bell) .brand strong { white-space: normal; font-size: 16px; } }
 /* With the keyboard open only the field and its suggestions need the height. */
 @media (max-width: 699px) { .catalog-tools.searching .page-title, .catalog-tools.searching .rail.chips { display: none; } }
+
+/* Web Push switch on top of «Bildirishnomalar» (customer site only). */
+.web-push { display: grid; gap: 12px; }
+.web-push-row { display: flex; gap: 12px; align-items: flex-start; }
+.web-push-row > div { display: grid; gap: 4px; min-width: 0; }

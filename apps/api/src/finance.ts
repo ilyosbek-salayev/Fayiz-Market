@@ -30,13 +30,13 @@ export function periodOf(rawFrom: string | undefined, rawTo: string | undefined,
 
 // ---------- Money events ----------
 /** Money that really came in: what staff recorded, and what a provider performed (also when it was given back later). */
-const MONEY_IN = `SELECT order_id,amount,method,created_at AS at,reference!='' AS has_reference FROM payments
+export const MONEY_IN = `SELECT order_id,amount,method,created_at AS at,reference!='' AS has_reference FROM payments
   UNION ALL SELECT order_id,amount,provider,datetime(performed_ms/1000,'unixepoch'),1 FROM payment_transactions WHERE state IN ('performed','refunded') AND performed_ms IS NOT NULL AND mode!='test'`;
 /**
  * Money given back. Partial returns on their own day; a provider's refund on the day the provider reported it; a whole refund
  * recorded by the owner = what was received minus what had gone back before. `at` is NULL when the day was not recorded.
  */
-const MONEY_OUT = `SELECT order_id,money AS amount,'partial' AS kind,created_at AS at,reason FROM order_returns WHERE money>0
+export const MONEY_OUT = `SELECT order_id,money AS amount,'partial' AS kind,created_at AS at,reason FROM order_returns WHERE money>0
   UNION ALL SELECT order_id,amount,provider,datetime(cancelled_ms/1000,'unixepoch'),'' FROM payment_transactions WHERE state='refunded' AND mode!='test'
   UNION ALL SELECT id,amount,'full',at,payment_note FROM (SELECT o.id,o.payment_note,(SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.order_id=o.id)-(SELECT COALESCE(SUM(money),0) FROM order_returns r WHERE r.order_id=o.id) AS amount,
     (SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id=o.id AND e.event='payment_refunded') AS at FROM orders o WHERE o.payment_status='refunded' AND NOT EXISTS(SELECT 1 FROM payment_transactions t WHERE t.order_id=o.id AND t.state='refunded')) WHERE amount>0`;

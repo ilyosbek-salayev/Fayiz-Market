@@ -96,7 +96,7 @@ export function registerDelivery(app: App) {
     const store = await storeLocation(c.env.DB);
     let courier: null | { lat: number; lng: number; accuracy: number | null; recordedAt: string; ageSeconds: number; live: boolean } = null;
     if (delivery && TRACKABLE.includes(delivery.status)) {
-      const loc = await c.env.DB.prepare("SELECT lat,lng,accuracy,recorded_at,CAST(strftime('%s','now')-strftime('%s',recorded_at) AS INTEGER) AS age FROM delivery_locations WHERE order_id=?").bind(order.id).first<{ lat: number; lng: number; accuracy: number | null; recorded_at: string; age: number }>();
+      const loc = await c.env.DB.prepare("SELECT lat,lng,accuracy,recorded_at,CAST(strftime('%s','now')-strftime('%s',recorded_at) AS INTEGER) AS age FROM delivery_locations WHERE order_id=? AND courier_id=(SELECT d.courier_id FROM deliveries d WHERE d.order_id=delivery_locations.order_id) AND courier_id=?").bind(order.id, delivery.courier_id).first<{ lat: number; lng: number; accuracy: number | null; recorded_at: string; age: number }>();
       if (loc) courier = { lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy, recordedAt: loc.recorded_at, ageSeconds: loc.age, live: loc.age <= LIVE_SECONDS };
     }
     // `route` (V2.0 Phase 06, additive): the courier's synced route and ETA — null unless route_sync is on.
@@ -188,7 +188,10 @@ export function registerDelivery(app: App) {
     if (current && version !== undefined && current.version !== version) fail(409, 'STALE', 'Buyurtma boshqa oynada oʻzgardi. Yangilab, qayta urinib koʻring');
     if (current?.courier_id === courierId && ['assigned', 'accepted'].includes(current.status)) fail(409, 'ALREADY_ASSIGNED', 'Bu kuryer allaqachon tayinlangan');
     if (current) {
-      const res = await c.env.DB.prepare("UPDATE deliveries SET courier_id=?,status='assigned',assigned_by=?,assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL,decline_reason='',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE order_id=? AND version=?").bind(courierId, admin.id, id, current.version).run();
+      const [res] = await c.env.DB.batch([
+        c.env.DB.prepare("UPDATE deliveries SET courier_id=?,status='assigned',assigned_by=?,assigned_at=CURRENT_TIMESTAMP,accepted_at=NULL,decline_reason='',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE order_id=? AND version=?").bind(courierId, admin.id, id, current.version),
+        c.env.DB.prepare("DELETE FROM delivery_locations WHERE order_id=? AND EXISTS(SELECT 1 FROM deliveries WHERE order_id=? AND courier_id=? AND version=? AND status='assigned')").bind(id, id, courierId, current.version + 1),
+      ]);
       if (!res.meta.changes) fail(409, 'STALE', 'Buyurtma boshqa oynada oʻzgardi. Yangilab, qayta urinib koʻring');
       if (current.courier_id !== courierId && ['assigned', 'accepted'].includes(current.status)) await notify(c.env, ctxOf(c), { audience: 'courier', recipientId: current.courier_id, orderId: id, kind: 'unassigned', title: `${order!.order_number} boshqa kuryerga oʻtkazildi`, body: 'Bu yetkazish endi sizda emas' });
     } else {
@@ -274,7 +277,7 @@ export function registerDelivery(app: App) {
     if (order.delivery_lat == null) fail(409, 'NO_DESTINATION', 'Mijoz xaritada manzil belgilamagan');
     if (!routingProvider(c.env)) fail(503, 'ROUTES_NOT_CONFIGURED', 'Marshrut xizmati sozlanmagan — Google Maps navigatsiyasidan foydalaning');
     await limitOr429(c.env.DB, `route:${me.id}`, 20, 3600, 'Marshrut soʻrovlari limiti tugadi');
-    const from = await c.env.DB.prepare('SELECT lat,lng FROM delivery_locations WHERE order_id=?').bind(id).first<{ lat: number; lng: number }>() || await storeLocation(c.env.DB);
+    const from = await c.env.DB.prepare('SELECT lat,lng FROM delivery_locations WHERE order_id=? AND courier_id=(SELECT d.courier_id FROM deliveries d WHERE d.order_id=delivery_locations.order_id)').bind(id).first<{ lat: number; lng: number }>() || await storeLocation(c.env.DB);
     if (from.lat == null || from.lng == null) fail(409, 'NO_ORIGIN', 'Joriy joylashuv yoki doʻkon manzili nomaʼlum');
     const route = await computeRoute(c.env, { lat: from.lat!, lng: from.lng! }, { lat: order.delivery_lat!, lng: order.delivery_lng! });
     return c.json({ distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, polyline: route.polyline, coordinates: route.coordinates, origin: from, source: route.provider === 'google' ? 'google_routes' : 'openrouteservice', attribution: route.attribution });
@@ -325,13 +328,13 @@ export async function adminOrderExtras(db: D1Database, id: number) {
   const [delivery, events, location, rating, reviews] = await Promise.all([
     getDelivery(db, id),
     db.prepare('SELECT event,actor_type AS actorType,detail,created_at AS createdAt FROM order_events WHERE order_id=? ORDER BY id DESC LIMIT 50').bind(id).all().then(r => r.results),
-    db.prepare("SELECT lat,lng,accuracy,recorded_at AS recordedAt,CAST(strftime('%s','now')-strftime('%s',recorded_at) AS INTEGER) AS ageSeconds FROM delivery_locations WHERE order_id=?").bind(id).first(),
+    db.prepare("SELECT courier_id,lat,lng,accuracy,recorded_at AS recordedAt,CAST(strftime('%s','now')-strftime('%s',recorded_at) AS INTEGER) AS ageSeconds FROM delivery_locations WHERE order_id=? AND courier_id=(SELECT d.courier_id FROM deliveries d WHERE d.order_id=delivery_locations.order_id)").bind(id).first(),
     db.prepare('SELECT rating,body FROM courier_ratings WHERE order_id=?').bind(id).first(),
     db.prepare('SELECT r.id,r.rating,r.body,r.status,p.name AS productName FROM product_reviews r JOIN products p ON p.id=r.product_id WHERE r.order_id=?').bind(id).all().then(r => r.results),
   ]);
   return {
     delivery: delivery ? { courierId: delivery.courier_id, courierName: delivery.courier_name, courierPhone: delivery.courier_phone, status: delivery.status, version: delivery.version, declineReason: delivery.decline_reason, assignedAt: delivery.assigned_at, acceptedAt: delivery.accepted_at, pickedUpAt: delivery.picked_up_at, arrivedAt: delivery.arrived_at, handedOverAt: delivery.handed_over_at, confirmedAt: delivery.confirmed_at } : null,
-    events, courierLocation: location, courierRating: rating, reviews,
+    events, courierLocation: location && delivery && location.courier_id === delivery.courier_id ? { lat: location.lat, lng: location.lng, accuracy: location.accuracy, recordedAt: location.recordedAt, ageSeconds: location.ageSeconds } : null, courierRating: rating, reviews,
   };
 }
 export { FINISHED };

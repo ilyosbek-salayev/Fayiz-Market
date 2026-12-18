@@ -276,7 +276,13 @@ export function registerCustomers(app: App) {
   });
   app.post('/auth/logout', async c => {
     const token = c.req.header('Authorization')?.match(/^Customer ([a-f0-9]{64})$/)?.[1];
-    if (token) await c.env.DB.prepare('DELETE FROM customer_sessions WHERE token_hash=?').bind(await sha256(token)).run();
+    if (token) {
+      const hash = await sha256(token);
+      await c.env.DB.batch([
+        c.env.DB.prepare("DELETE FROM push_tokens WHERE audience='customer' AND session_hash=?").bind(hash),
+        c.env.DB.prepare('DELETE FROM customer_sessions WHERE token_hash=?').bind(hash),
+      ]);
+    }
     return c.json({ ok: true });
   });
 
@@ -308,13 +314,23 @@ export function registerCustomers(app: App) {
   app.delete('/customer/push-token', async c => {
     const me = requireCustomer(c);
     const { token } = await parse(c, z.object({ token: z.string().min(20).max(4096) }));
-    await c.env.DB.prepare("DELETE FROM push_tokens WHERE token=? AND principal_id=? AND audience='customer'").bind(token, me.id).run();
+    await c.env.DB.prepare("DELETE FROM push_tokens WHERE token=? AND principal_id=? AND audience='customer' AND session_hash=?").bind(token, me.id, await sha256(c.req.header('Authorization')!.slice(9))).run();
     return c.json({ ok: true });
   });
   app.post('/customer/push-token', async c => {
     const me = requireCustomer(c);
-    const { token, platform } = await parse(c, z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'desktop']) }));
-    await c.env.DB.prepare("INSERT INTO push_tokens(token,platform,audience,principal_id) VALUES(?,?,'customer',?) ON CONFLICT(token) DO UPDATE SET audience='customer',principal_id=excluded.principal_id,last_seen_at=CURRENT_TIMESTAMP,failures=0").bind(token, platform, me.id).run();
-    return c.json({ ok: true });
+    const device = z.string().min(20).max(4096);
+    const { token, previousToken, platform } = await parse(c, z.object({ token: device, previousToken: device.optional(), platform: z.enum(['android', 'desktop']) }));
+    const hash = await sha256(c.req.header('Authorization')!.slice(9));
+    // Recheck the session in the write itself so a late registration cannot undo logout.
+    const register = c.env.DB.prepare(`INSERT INTO push_tokens(token,platform,audience,principal_id,session_hash)
+      SELECT ?,?,'customer',customer_id,token_hash FROM customer_sessions WHERE customer_id=? AND token_hash=? AND expires_at>CURRENT_TIMESTAMP
+      ON CONFLICT(token) DO UPDATE SET audience='customer',principal_id=excluded.principal_id,session_hash=excluded.session_hash,
+      platform=excluded.platform,last_seen_at=CURRENT_TIMESTAMP,failures=0`).bind(token, platform, me.id, hash);
+    const [result] = await c.env.DB.batch([register, ...(previousToken && previousToken !== token ? [
+      c.env.DB.prepare("DELETE FROM push_tokens WHERE token=? AND audience='customer' AND principal_id=? AND session_hash=?").bind(previousToken, me.id, hash),
+    ] : [])]);
+    if (!result.meta.changes) fail(401, 'UNAUTHORIZED', 'Hisobga kiring');
+    return c.json({ ok: true, binding: await sha256('push:' + hash) });
   });
 }

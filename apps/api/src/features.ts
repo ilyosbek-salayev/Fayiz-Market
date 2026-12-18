@@ -47,6 +47,7 @@ export const FEATURES = {
   online_payments: { default: false, ready: false, phase: 'V2 13', description: 'Onlayn toʻlov (Payme/Click) yangi oqimi' },
   admin_2fa: { default: false, ready: false, phase: 'V2 13', description: 'Xodimlar xavfsizligi: ikki bosqichli kirish, seanslar, qayta tasdiqlash' },
   owner_recovery: { default: false, ready: false, phase: 'V2 13', description: 'Egasi parolini tiklash kodi bilan qayta qoʻyishi', requires: ['admin_2fa'] },
+  customer_web_push: { default: false, ready: false, phase: 'V2 16', description: 'Mijoz sayti: brauzerga bildirishnoma (Firebase Web Push), faqat «Buyurtma qabul qilindi»' },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

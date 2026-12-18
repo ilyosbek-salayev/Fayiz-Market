@@ -203,7 +203,7 @@ try {
     await cp.page.evaluate(o => localStorage.setItem('fayz_orders', JSON.stringify([{ id: o.id, orderNumber: o.orderNumber, accessToken: o.accessToken, total: o.total, status: 'confirmed' }])), o3);
     await cp.page.reload({ waitUntil: 'networkidle0' }); await cp.page.evaluate(() => [...document.querySelectorAll('.tabbar button')][3].click()); await pause(2000);
     await clickText(cp.page, 'Kuzatish'); await pause(2000);
-    check(/Joylashuv hali kelmagan/.test(await text(cp.page)) && /Buyurtma tafsiloti/.test(await text(cp.page)), 'delivery 01 waiting: «Joylashuv hali kelmagan» + «Buyurtma tafsiloti»');
+    check(/Joylashuv kutilmoqda/.test(await text(cp.page)) && /Buyurtma tafsiloti/.test(await text(cp.page)), 'delivery 01 waiting: «Joylashuv kutilmoqda» + «Buyurtma tafsiloti»');
     await shot(cp.page, 'customer-390--yetkazish-01-signal-kutilmoqda');
     if (!process.env.PHASE04_FAST) staleOrder = o3;
 

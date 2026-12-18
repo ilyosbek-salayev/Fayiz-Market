@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { App, Bindings } from './lib';
 import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, sha256, staffOnly, storeLocation } from './lib';
 import { checkoutOptions } from './payments';
+import { isFeatureEnabled } from './features';
 import { aboutPublicView } from './about';
 import { computeRoute, routingProvider } from './routing';
 
@@ -43,6 +44,8 @@ async function storefrontPayload(env: Bindings) {
     routing: { available: !!routingProvider(env) },
     // Added in 1.2.4 (older apps ignore unknown fields). Data only — never executable code.
     features: featureFlags(s),
+    // Only when the module really runs here (readiness rules): the customer site then offers notifications in the browser.
+    ...(isFeatureEnabled(s, 'customer_web_push', env) ? { webPush: true } : {}),
     // V2.0 Phase 05 (additive): independent map engine settings, computed with the readiness rules (features.ts).
     maps: mapsView(env, s),
     maintenance: { enabled: s.maintenance_mode === '1' || s.maintenance_mode === 'true', message: s.maintenance_message || '' },

@@ -46,6 +46,7 @@ export function OrderDelivery({ order, extras, request, mapsKey, onChanged }: { 
     <section className="od-block"><h4>Kuryer</h4>
       {error && <div className="banner banner-error"><Icon name="alert" size={20} /><div>{error}</div></div>}
       {d && <div className="courier-line"><span className="avatar-sm"><Icon name="courier" size={18} /></span><div><strong>{d.courierName}</strong><span className="t-caption num">{d.courierPhone}</span></div><span className={`badge ${['confirmed', 'resolved'].includes(d.status) ? 'badge-delivered' : ['declined', 'disputed', 'cancelled'].includes(d.status) ? 'badge-cancelled' : 'badge-shipped'}`}>{deliveryNames[d.status] || d.status}</span></div>}
+      {d && !extras?.courierLocation && ['assigned','accepted','picked_up','on_the_way','arrived'].includes(d.status) && <p className="t-caption" role="status">Joylashuv kutilmoqda</p>}
       {d?.status === 'declined' && d.declineReason && <p className="t-caption">Rad etish sababi: {d.declineReason}</p>}
       {canAssign && (couriers.length ? <div className="assign-row">
         <select className="input" value={courierId} onChange={e => setCourierId(Number(e.target.value))} aria-label="Kuryer"><option value={0}>Kuryerni tanlang</option>{couriers.filter(c => c.id !== d?.courierId || d?.status === 'declined').map(c => <option key={c.id} value={c.id}>{c.name} · {c.activeDeliveries ? `${c.activeDeliveries} ta faol` : 'boʻsh'}{c.rating ? ` · ★${c.rating}` : ''}</option>)}</select>

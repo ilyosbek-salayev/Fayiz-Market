@@ -27,14 +27,15 @@ export function saveText(name: string, text: string): 'download' | 'share' {
   return 'download';
 }
 
-/** Every page of an admin list (50 per page, at most 40 pages = 2 000 rows). */
+/** Every page of an admin list (50 per page). */
 export async function fetchAll<T>(request: Request, path: string, key: string): Promise<T[]> {
   const out: T[] = [];
-  for (let page = 1; page <= 40; page++) {
+  for (let page = 1; ; page++) {
     const data = await request<Record<string, unknown> & { total: number }>(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=50`);
     const rows = (data[key] as T[]) || [];
+    if (!rows.length && out.length < data.total) throw new Error('Roʻyxat oʻzgardi. Eksportni takrorlang.');
     out.push(...rows);
-    if (!rows.length || out.length >= data.total) break;
+    if (out.length >= data.total) break;
   }
   return out;
 }
@@ -48,12 +49,29 @@ export async function exportProducts(request: Request) {
   return { count: products.length, via: saveText(`fayz-mahsulotlar-${day()}.csv`, toCsv(rows)) };
 }
 
-type OrderRow = { orderNumber: string; createdAt: string; customerName: string; phone: string; status: string; paymentStatus?: string; paymentMethod?: string; total: number; fulfillment?: string; courierName?: string | null };
+type OrderRow = { id: number; orderNumber: string; createdAt: string; customerName: string; phone: string; status: string; paymentStatus?: string; paymentMethod?: string; total: number; fulfillment?: string; courierName?: string | null };
 export async function exportOrders(request: Request, query: string, names: { status: Record<string, string>; payment: Record<string, string>; method: Record<string, string> }) {
-  const orders = await fetchAll<OrderRow>(request, `/admin/orders${query ? `?${query}` : ''}`, 'orders');
-  const rows: Cell[][] = [['raqam', 'sana', 'xaridor', 'telefon', 'holat', 'tolov_holati', 'tolov_usuli', 'jami', 'qabul_qilish', 'kuryer']];
-  for (const o of orders) rows.push([o.orderNumber, formatDateTime(o.createdAt), o.customerName, o.phone, names.status[o.status] || o.status, names.payment[o.paymentStatus || 'pending'] || o.paymentStatus, names.method[o.paymentMethod || 'cash'] || o.paymentMethod, o.total, o.fulfillment === 'pickup' ? 'Olib ketish' : 'Yetkazish', o.courierName || '']);
-  return { count: orders.length, via: saveText(`fayz-buyurtmalar-${day()}.csv`, toCsv(rows)) };
+  // Keyset pagination avoids page ceilings and repeated rows when a new order arrives.
+  const params = new URLSearchParams(query), chunks = [toCsv([['raqam', 'sana', 'xaridor', 'telefon', 'holat', 'tolov_holati', 'tolov_usuli', 'jami', 'qabul_qilish', 'kuryer']])];
+  const direction = params.get('sort') === 'oldest' ? 1 : -1;
+  params.set('limit', '50');
+  let count = 0, expected = -1, last = 0;
+  do {
+    const { orders, total } = await request<{ orders: OrderRow[]; total: number }>('/admin/orders?' + params);
+    if (expected < 0) expected = total;
+    if (total !== expected || (!orders.length && count < total) || count + orders.length > total)
+      throw new Error('Roʻyxat oʻzgardi. Eksportni takrorlang.');
+    const rows: Cell[][] = [];
+    for (const o of orders) {
+      if (!o.id || (last && (o.id - last) * direction <= 0)) throw new Error('Eksportda takroriy buyurtma. Qayta urinib koʻring.');
+      last = o.id;
+      rows.push([o.orderNumber, formatDateTime(o.createdAt), o.customerName, o.phone, names.status[o.status] || o.status, names.payment[o.paymentStatus || 'pending'] || o.paymentStatus, names.method[o.paymentMethod || 'cash'] || o.paymentMethod, o.total, o.fulfillment === 'pickup' ? 'Olib ketish' : 'Yetkazish', o.courierName || '']);
+    }
+    if (rows.length) chunks.push(toCsv(rows).slice(1)); // Only the header carries a BOM.
+    count += rows.length;
+    params.set('afterId', String(last));
+  } while (count < expected);
+  return { count, via: saveText('fayz-buyurtmalar-' + day() + '.csv', chunks.join('')) };
 }
 
 type Plan = { id: number; name: string; price?: [number, number]; stock?: [number, number]; error?: string };

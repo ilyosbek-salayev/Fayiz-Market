@@ -46,7 +46,7 @@ type View = 'dashboard' | 'analytics' | 'products' | 'categories' | 'orders' | '
 type Order = { id: number; orderNumber: string; customerName: string; phone: string; address: string; status: string; total: number; createdAt: string; items: { id?: number; name: string; price: number; quantity: number }[]; location: { lat: number; lng: number; details: string } | null; deliveryStatus?: string | null; courierName?: string | null; fulfillment?: string; paymentMethod?: string; paymentStatus?: string; paidAt?: string | null; paymentNote?: string; deliveryFee?: number; deliveryFeePending?: boolean; discountTotal?: number ; seen?: boolean };
 type Me = { id: number; email: string; role: string; name: string };
 const BIO_FLAG = 'fayz_admin_bio';
-type Report = { orders: { orders: number; ordered_total: number; delivered_total: number }; payments: { received_total: number; verifying?: number }; inventory: { products: number; units: number; low?: number; out?: number }; daily: { day: string; orders: number; total: number }[]; today?: { orders: number; total: number } };
+type Report = { orders: { orders: number; ordered_total: number; delivered_total: number }; payments: { received_total: number; verifying?: number }; inventory: { products: number; units: number; low?: number; out?: number }; daily: { day: string; orders: number; total: number }[]; today?: { orders: number; total: number; received?: number; refunded?: number } };
 const statusNames: Record<string, string> = { new: 'Yangi', confirmed: 'Tasdiqlangan', preparing: 'Tayyorlanmoqda', shipped: 'Yoʻlda', delivered: 'Yetkazildi', cancelled: 'Bekor qilingan' };
 const pickupStatusNames: Record<string, string> = { shipped: 'Olib ketishga tayyor', delivered: 'Topshirildi' };
 const paymentFilters: [string, string][] = [['', 'Hammasi'], ['pending', 'Kutilmoqda'], ['verifying', 'Tekshirilmoqda'], ['paid', 'Toʻlangan'], ['failed', 'Muvaffaqiyatsiz']];
@@ -83,10 +83,10 @@ const quickNext = (o: Order): [string, string] | null => o.status === 'new' ? ['
 type BulkAction = 'activate' | 'hide' | 'feature' | 'unfeature';
 const bulkDone: Record<BulkAction, string> = { activate: 'katalogda koʻrsatildi', hide: 'yashirildi', feature: '«Tanlangan»ga qoʻshildi', unfeature: '«Tanlangan»dan olindi' };
 
-function App() {
+function App({ signal, initialError }: { signal: AbortSignal; initialError: string }) {
   const [token, setToken] = useState(adminToken.get() || '');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [showPassword, setShowPassword] = useState(false);
-  const [view, setView] = useState<View>('dashboard'); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<View>('dashboard'); const [error, setError] = useState(initialError); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState<Product[]>([]); const [categories, setCategories] = useState<Category[]>([]); const [orders, setOrders] = useState<Order[]>([]); const [report, setReport] = useState<Report | null>(null);
   const [product, setProduct] = useState<typeof emptyProduct & { id?: number }>(emptyProduct); const [editingProduct, setEditingProduct] = useState(false);
   const [category, setCategory] = useState({ id: 0, name: '', slug: '' }); const [selectedOrder, setSelectedOrder] = useState<Order | null>(null); const [payments, setPayments] = useState<PaymentRow[]>([]); const [transactions, setTransactions] = useState<any[]>([]);
@@ -134,10 +134,10 @@ function App() {
   const bio = useMemo(biometricStatus, []);
   useEffect(() => { paintSystemBars(); }, [darkTheme]);
   useEffect(() => { void loadPublic(); }, []);
-  useEffect(() => { if (!token && desktopSession.available()) void desktopSession.load().then(saved => { if (saved) { adminToken.set(saved); setToken(saved); } }); }, []);
+  useEffect(() => { if (!token && !locked && !initialError && desktopSession.available()) void desktopSession.load().then(saved => { if (saved && !signal.aborted && !adminToken.get()) { adminToken.set(saved); setToken(saved); } }); }, []);
   useEffect(() => {
     if (!token) { setMe(null); return; }
-    request<{ admin: Me }>('/admin/me').then(r => { setMe(r.admin); setRole(r.admin.role); }).catch(e => { if (/Sessiya|kirishi kerak/.test(String(e?.message))) { adminToken.clear(); void desktopSession.clear(); setToken(''); setError('Sessiya muddati tugagan yoki boshqa joydan yopilgan. Parol bilan qayta kiring.'); } else setError(friendlyError(e)); });
+    request<{ admin: Me }>('/admin/me').then(r => { setMe(r.admin); setRole(r.admin.role); }).catch(e => { if (signal.aborted) return; if (/Sessiya|kirishi kerak/.test(String(e?.message))) { nativePushSignedIn(false); adminToken.clear(); void desktopSession.clear(); resetStaff('Sessiya muddati tugagan yoki boshqa joydan yopilgan. Parol bilan qayta kiring.'); } else setError(friendlyError(e)); });
     void loadPublic();
   }, [token]);
   // Tapping a system notification (Android shell / desktop) opens that order.
@@ -173,7 +173,9 @@ function App() {
   const [reauth, setReauth] = useState<{ done: (ok: boolean) => void } | null>(null), asking = useRef<Promise<boolean> | null>(null);
   const [challenge, setChallenge] = useState(''), [recovering, setRecovering] = useState(false);
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    signal.throwIfAborted();
     try { return await send<T>(path, init); } catch (e) {
+      signal.throwIfAborted();
       if (codeOf(e) !== 'REAUTH_REQUIRED') throw e;
       asking.current ??= new Promise<boolean>(resolve => setReauth({ done: ok => { asking.current = null; setReauth(null); resolve(ok); } }));
       if (!await asking.current) throw new Error('Amal bekor qilindi: parol tasdiqlanmadi');
@@ -183,14 +185,16 @@ function App() {
   async function send<T>(path: string, init?: RequestInit): Promise<T> {
     if (window.fayzDesktop) {
       const result = await window.fayzDesktop.request({ path, method: init?.method || 'GET', authorization: token ? `Bearer ${token}` : undefined, contentType: 'application/json', body: typeof init?.body === 'string' ? init.body : undefined });
+      signal.throwIfAborted();
       if (result.status < 200 || result.status >= 300) throw Object.assign(new Error(result.data.error?.message || 'Server xatosi'), { status: result.status, code: result.data.error?.code, challenge: result.data.challenge });
       return result.data as T;
     }
     let response: Response;
-    try { response = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers } }); }
+    try { response = await fetch(API + path, { ...init, signal, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers } }); }
     catch { throw new Error(NETWORK_MESSAGE); }
     let data: any;
     try { data = await response.json(); } catch { throw new Error(`Server javobi oʻqilmadi (${response.status})`); }
+    signal.throwIfAborted();
     if (!response.ok) throw Object.assign(new Error(data.error?.message || 'Server xatosi'), { status: response.status, code: data.error?.code, challenge: data.challenge });
     return data;
   }
@@ -251,10 +255,10 @@ function App() {
     catch (e) { if (codeOf(e) === 'CHALLENGE_EXPIRED') { setChallenge(''); setError(friendlyError(e)); return; } throw e; }
   };
   /** Lock: the session stays valid but leaves memory; only this phone's fingerprint (Android Keystore) reopens it. */
-  const lockApp = () => { adminToken.clear(); setMe(null); setToken(''); setError(''); setMessage(''); setLocked(true); };
+  const lockApp = () => { adminToken.clear(); resetStaff(); };
   const canLock = bioOn && biometricStored();
   /** Sign out: the server session is revoked and the fingerprint sign-in on this phone is switched off. */
-  const logout = () => execute(async () => { nativePushSignedIn(false); try { await request('/admin/logout', { method: 'POST' }); } catch { /* offline: still forget it here */ } finally { adminToken.clear(); await desktopSession.clear(); biometricDisable(); localStorage.removeItem(BIO_FLAG); setBioOn(false); setMe(null); setToken(''); } }, '');
+  const logout = () => execute(async () => { nativePushSignedIn(false); try { await request('/admin/logout', { method: 'POST' }); } catch { /* offline: still forget it here */ } finally { adminToken.clear(); await desktopSession.clear(); biometricDisable(); localStorage.removeItem(BIO_FLAG); resetStaff(); } }, '');
   /** Edit: load the full product (variants incl. switched-off ones) before the editor opens. */
   const openProduct = (p?: Product) => execute(async () => {
     if (!p) { setProduct(emptyProduct); setEditingProduct(true); return; }
@@ -289,7 +293,12 @@ function App() {
     setProduct(current => current.images.includes(data.url) ? current : ({ ...current, images: [...current.images, data.url] }));
   };
   const saveCategory = (event: React.FormEvent) => { event.preventDefault(); execute(async () => { await request(category.id ? `/admin/categories/${category.id}` : '/admin/categories', { method: category.id ? 'PUT' : 'POST', body: JSON.stringify({ name: category.name, slug: category.slug }) }); setCategory({ id: 0, name: '', slug: '' }); await load('categories'); }); };
-  const fetchOrder = async (id: number) => { const data = await request<{ order: Order; payments: PaymentRow[]; transactions?: any[] } & OrderExtras & Partial<OrderCommerce>>(`/admin/orders/${id}`); setSelectedOrder(data.order); setOrderCommerce({ pricing: data.pricing ?? null, returns: data.returns ?? [] }); setPayments(data.payments); setTransactions(data.transactions || []); setExtras({ delivery: data.delivery, events: data.events, courierLocation: data.courierLocation, courierRating: data.courierRating, reviews: data.reviews }); };
+  const orderRead = useRef(0);
+  const fetchOrder = async (id: number) => {
+    const read = ++orderRead.current;
+    const data = await request<{ order: Order; payments: PaymentRow[]; transactions?: any[] } & OrderExtras & Partial<OrderCommerce>>(`/admin/orders/${id}`);
+    if (read !== orderRead.current) return;
+    setSelectedOrder(data.order); setOrderCommerce({ pricing: data.pricing ?? null, returns: data.returns ?? [] }); setPayments(data.payments); setTransactions(data.transactions || []); setExtras({ delivery: data.delivery, events: data.events, courierLocation: data.courierLocation, courierRating: data.courierRating, reviews: data.reviews }); };
   // Opening an order marks it seen for this person (badge «unread», synced to their other devices).
   const openOrder = (id: number) => execute(async () => { await fetchOrder(id); void request(`/admin/orders/${id}/view`, { method: 'POST' }).catch(() => undefined); }, '');
   /** A change arrived from the server: reload what is on screen without spinners or messages. */
@@ -333,7 +342,7 @@ function App() {
   const removeCategory = (cat: Category) => setConfirmBox({ title: 'Kategoriyani oʻchirish', text: `«${cat.name}» kategoriyasi oʻchiriladi.`, label: 'Oʻchirish', run: () => execute(async () => { await request(`/admin/categories/${cat.id}`, { method: 'DELETE' }); await load('categories'); }) });
   const closeProduct = useCallback(() => setEditingProduct(false), []);
   const closeAdjust = useCallback(() => setAdjust({ id: 0, delta: 0, reason: '' }), []);
-  const closeOrder = useCallback(() => { setSelectedOrder(null); setExtras(null); }, []);
+  const closeOrder = useCallback(() => { ++orderRead.current; setSelectedOrder(null); setExtras(null); }, []);
   const closeConfirm = useCallback(() => setConfirmBox(null), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   // Android Back: drawer first, then from any section back to «Boshqaruv».
@@ -366,7 +375,7 @@ function App() {
     <button className="btn btn-primary btn-lg btn-block" onClick={unlock}><Icon name="fingerprint" size={22} />Barmoq izi bilan ochish</button>
     <button className="btn btn-quiet btn-block" onClick={() => { setLocked(false); setError(''); }}>Parol bilan kirish</button>
   </div></main>;
-  if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { adminToken.clear(); void desktopSession.clear(); setToken(''); setError(''); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
+  if (token && !me) return <main className="login-page"><div className="login-card center-card">{error ? <><div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div><button className="btn btn-secondary" onClick={() => { setError(''); const t = token; setToken(''); setTimeout(() => setToken(t)); }}>Qayta urinish</button><button className="btn btn-quiet" onClick={() => { nativePushSignedIn(false); adminToken.clear(); void desktopSession.clear().then(() => resetStaff()); }}>Chiqish</button></> : <><span className="spinner" /><span className="t-muted">Yuklanmoqda...</span></>}</div></main>;
   if (token && me?.role === 'courier') return <><UpdateBanner request={request} /><CourierApp request={request} me={me} liveAuth={{ api: API, token }} onLogout={logout} onLock={canLock ? lockApp : undefined} mapsKey={mapsKey || undefined} securityPanel={securityPanel} connected={live.connected} syncVersion={live.info?.version} latestNotice={live.info?.latestNotice} unreadNotices={centreOn ? counters.notices : undefined} /></>;
   if (!token && challenge) return <main className="login-page"><SecondStep send={secondStep} onCancel={() => { setChallenge(''); setError(''); }} /></main>;
   if (!token && recovering) return <main className="login-page"><RecoverOwner request={request} onBack={text => { setRecovering(false); setError(''); setMessage(text); }} /></main>;
@@ -644,4 +653,12 @@ function Pagination({ page, total, setPage }: { page: number; total: number; set
   if (pages <= 1) return null;
   return <div className="pagination"><button className="btn btn-sm btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="back" size={16} />Oldingi</button><span className="num">{page} / {pages}</span><button className="btn btn-sm btn-secondary" disabled={page * 20 >= total} onClick={() => setPage(page + 1)}>Keyingi<Icon name="chevron" size={16} /></button></div>;
 }
-createRoot(document.getElementById('root')!).render(<App />);
+// Retire the entire staff view (including order dialogs, courier details and live subscriptions).
+const root = createRoot(document.getElementById('root')!);
+let current = new AbortController(), generation = 0;
+function resetStaff(initialError = '') {
+  current.abort();
+  current = new AbortController();
+  root.render(<App key={++generation} signal={current.signal} initialError={initialError} />);
+}
+resetStaff();

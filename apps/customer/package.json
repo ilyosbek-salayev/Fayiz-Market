@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fayz/shared": "1.0.0",
+    "firebase": "13.5.1",
     "maplibre-gl": "6.19.0",
     "react": "19.0.0",
     "react-dom": "19.0.0"

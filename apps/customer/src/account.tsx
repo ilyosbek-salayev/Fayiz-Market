@@ -263,12 +263,14 @@ type Tracking = { stage: string; destination: (LatLng & { details: string; addre
  */
 export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged, onDetails, onConfirm }: { api: Api; order: OrderView; headers: Record<string, string>; apiKey?: string; onClose: () => void; onChanged: () => void; onDetails?: () => void; onConfirm?: () => void }) {
   const [data, setData] = useState<Tracking | null>(null); const [error, setError] = useState('');
+  const poll = useRef(0);
   const stageRef = useRef(order.stage);
   const stage = data?.stage || order.stage;
   const finished = ['delivered', 'cancelled', 'disputed', 'delivered_pending_confirmation'].includes(stage);
   const load = useCallback(async () => {
-    try { const tr = await api<Tracking>(`/orders/${order.id}/tracking`, { headers }); setData(tr); setError(''); if (tr.stage !== stageRef.current) { stageRef.current = tr.stage; onChanged(); } }
-    catch (e) { setError(friendlyError(e)); }
+    const sequence = ++poll.current;
+    try { const tr = await api<Tracking>(`/orders/${order.id}/tracking`, { headers }); if (sequence !== poll.current) return; setData(tr); setError(''); if (tr.stage !== stageRef.current) { stageRef.current = tr.stage; onChanged(); } }
+    catch (e) { if (sequence === poll.current) setError(friendlyError(e)); }
   }, [order.id]);
   useEffect(() => { void load(); }, [load]);
   // Phase 07: live socket (flag live_delivery). While it is healthy the 10-second poll slows to 60 s (status only);
@@ -299,7 +301,7 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
   const liveActive = liveOn && !finished && (lw.connected || !!lw.position || lw.waitingOtherStop);
   const liveCard: [string, string, 'courier' | 'clock' | 'alert'] | null = !liveActive ? null
     : lw.waitingOtherStop ? [t('Kuryer avval boshqa buyurtmani yetkazmoqda'), t('Navbat sizga kelganda kuryer joylashuvi va vaqt koʻrinadi.'), 'clock']
-    : !lw.position ? [t('Joylashuv hali kelmagan'), lw.status === 'accepted' || lw.status === 'assigned' ? t('Kuryer mahsulotni olgach, joylashuvi koʻrinadi.') : t('Kuryerdan signal kutilmoqda.'), 'alert']
+    : !lw.position ? [t('Joylashuv kutilmoqda'), lw.status === 'accepted' || lw.status === 'assigned' ? t('Kuryer mahsulotni olgach, joylashuvi koʻrinadi.') : t('Kuryerdan signal kutilmoqda.'), 'alert']
     : lw.freshness === 'STALE' || lw.freshness === 'OFFLINE' ? [t('Signal vaqtincha yoʻq'), t('Oxirgi maʼlum joy: {0}. Kuryer hozir boshqa joyda boʻlishi mumkin.', formatClock(Date.now() - (lw.ageS ?? 0) * 1000)), 'clock']
     : [lw.status === 'arrived' ? t('Kuryer manzilga yetib keldi') : t('Kuryer yoʻlda'), (lw.freshness === 'DELAYED' ? t('Signal kechikmoqda. ') : '') + t('Joylashuv {0} soniya oldin yangilandi', lw.ageS ?? 0) + (lw.freshness === 'LOW_ACCURACY' ? t(' (aniqlik ±{0} m)', lw.position.acc) : ''), 'courier'];
   const liveEta = liveActive && lp && !lw.waitingOtherStop && lp.etaAt ? (fresh && lp.etaLowS != null && lp.etaHighS != null
@@ -310,7 +312,7 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
     ? [stageNames[stage] || stage, stage === 'delivered_pending_confirmation' ? t('Kuryer topshirganini qayd etdi. Mahsulotni olgan boʻlsangiz, tasdiqlang.') : t('Yetkazma faol emas — kuzatuv toʻxtatildi.'), stage === 'delivered' ? 'check' : 'alert']
     : live ? [t('Kuryer yoʻlda'), t('Oxirgi yangilanish: {0}', formatDateTime(new Date(Date.now() - data!.courier!.ageSeconds * 1000).toISOString())), 'courier']
     : stale ? [t('Signal vaqtincha yoʻq'), t('Oxirgi maʼlum joy: {0}. Kuryer hozir boshqa joyda boʻlishi mumkin.', formatDateTime(new Date(Date.now() - data!.courier!.ageSeconds * 1000).toISOString())), 'clock']
-    : [t('Joylashuv hali kelmagan'), t('Buyurtma holati yangilanadi. Xarita kuryerdan signal kelganda koʻrinadi.'), 'alert'];
+    : [t('Joylashuv kutilmoqda'), t('Buyurtma holati yangilanadi. Xarita kuryerdan signal kelganda koʻrinadi.'), 'alert'];
   return <Sheet title={t('Kuryerni kuzatish')} onClose={onClose} footer={<>
     {stage === 'delivered_pending_confirmation' && onConfirm ? <button className="btn btn-primary btn-lg btn-block" onClick={onConfirm}>{t('Qabul qilishni tasdiqlash')}</button>
       : live && courier?.phone ? <button className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(`tel:${courier.phone}`)}><Icon name="phone" size={20} />{t('Kuryer bilan bogʻlanish')}</button>

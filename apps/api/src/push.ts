@@ -6,6 +6,7 @@ import type { Bindings } from './lib';
 import { providerBase, sha256 } from './lib';
 import { webPushTo } from './webpush';
 import { liveFlag } from './live';
+import { WEB_KINDS, webTokens } from './customer-web-push';
 
 type Audience = 'staff' | 'courier' | 'customer';
 export type Notice = { audience: 'staff' | 'courier'; recipientId?: number | null; orderId?: number | null; caseId?: number | null; kind: string; title: string; body: string;
@@ -48,8 +49,12 @@ export async function pushCustomer(env: Bindings, ctx: { waitUntil(p: Promise<un
   const row = centre ? await env.DB.prepare('INSERT INTO customer_notices(customer_id,order_id,case_id,kind,title,body,event_key,push) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id')
     .bind(customerId, notice.orderId ?? null, notice.caseId ?? null, notice.kind, notice.title, notice.body, await eventKey(env.DB, notice), notice.push === false ? 'off' : 'pending').first<{ id: number }>() : null;
   if ((centre && !row) || notice.push === false) return;
-  const job = pushTo(env, 'customer', customerId, notice, dedupe && notice.orderId ? customerDedupeId(notice.orderId, notice.kind) : null)
-    .catch((error): PushResult => { console.error(JSON.stringify({ event: 'push_failed', error: String(error) })); return 'failed'; })
+  const safely = (p: Promise<PushResult>, event: string) => p.catch((error): PushResult => { console.error(JSON.stringify({ event, error: String(error) })); return 'failed'; });
+  // The customer's browsers are a separate channel with its own short list of kinds; one order event reaches a browser once.
+  const web = async (): Promise<PushResult> => (notice.orderId && WEB_KINDS[notice.kind] && await liveFlag(env, 'customer_web_push')
+    ? pushTo(env, 'customer', customerId, { ...notice, title: WEB_KINDS[notice.kind] }, customerDedupeId(notice.orderId, notice.kind), true) : 'none');
+  const job = Promise.all([safely(pushTo(env, 'customer', customerId, notice, dedupe && notice.orderId ? customerDedupeId(notice.orderId, notice.kind) : null), 'push_failed'), safely(web(), 'customer_web_push_failed')])
+    .then((r): PushResult => (r.includes('sent') ? 'sent' : r.includes('failed') ? 'failed' : 'none'))
     .then(result => (row ? env.DB.prepare('UPDATE customer_notices SET push=? WHERE id=?').bind(result, row.id).run().catch(() => undefined) : undefined));
   if (ctx) ctx.waitUntil(job); else await job;
 }
@@ -61,7 +66,7 @@ export function pushTargets(env: Bindings, audience: Audience, recipientId: numb
     ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='staff' AND p.platform<>'webpush' AND a.active=1 AND a.role IN ('owner','manager') AND p.failures<5`)
     : audience === 'courier'
       ? env.DB.prepare(`SELECT p.token FROM push_tokens p JOIN admins a ON a.id=p.principal_id ${live} WHERE p.audience='courier' AND p.platform<>'webpush' AND p.principal_id=? AND a.active=1 AND a.role='courier' AND p.failures<5`).bind(recipientId)
-      : env.DB.prepare("SELECT token FROM push_tokens WHERE audience=? AND principal_id=? AND platform<>'webpush' AND failures<5").bind(audience, recipientId);
+      : env.DB.prepare("SELECT p.token,p.session_hash FROM push_tokens p JOIN customer_sessions s ON s.token_hash=p.session_hash AND s.customer_id=p.principal_id WHERE p.audience=? AND p.principal_id=? AND p.platform<>'webpush' AND p.failures<5 AND s.expires_at>CURRENT_TIMESTAMP").bind(audience, recipientId);
 }
 
 /**
@@ -70,16 +75,17 @@ export function pushTargets(env: Bindings, audience: Audience, recipientId: numb
  * most once (push_deliveries); a 429/5xx is retried once; an unregistered token is deleted.
  */
 type PushResult = 'none' | 'sent' | 'failed';
-async function pushTo(env: Bindings, audience: Audience, recipientId: number | null, notice: Omit<Notice, 'audience'>, notificationId: number | null): Promise<PushResult> {
+async function pushTo(env: Bindings, audience: Audience, recipientId: number | null, notice: Omit<Notice, 'audience'>, notificationId: number | null, web = false): Promise<PushResult> {
   if (!env.FCM_SERVICE_ACCOUNT) return 'none';
-  const tokens = (await pushTargets(env, audience, recipientId).all<{ token: string }>()).results.map(r => r.token);
+  const tokens = (await (web ? webTokens(env, recipientId!) : pushTargets(env, audience, recipientId)).all<{ token: string; session_hash?: string }>()).results;
   if (!tokens.length) return 'none';
-  let sent = 0;
+  let sent = 0; const devices = web ? 'customer_web_push' : 'push_tokens';
   const account = JSON.parse(env.FCM_SERVICE_ACCOUNT) as { project_id: string; client_email: string; private_key: string };
   const access = await googleAccessToken(account, env);
   const url = `${providerBase(env, 'fcm', 'https://fcm.googleapis.com')}/v1/projects/${account.project_id}/messages:send`;
   const data = { source: env.PUBLIC_BASE_URL.replace(/\/+$/, ''), kind: notice.kind, orderId: String(notice.orderId ?? ''), notificationId: String(notificationId ?? ''), title: notice.title, body: notice.body, audience };
-  for (const token of tokens) {
+  for (const { token, session_hash } of tokens) {
+    const payload = session_hash ? { ...data, binding: await sha256('push:' + session_hash) } : data;
     const tokenHash = await sha256(token);
     if (notificationId != null) {
       const claimed = await env.DB.prepare("INSERT INTO push_deliveries(notification_id,token_hash) VALUES(?,?) ON CONFLICT DO NOTHING").bind(notificationId, tokenHash).run();
@@ -87,16 +93,19 @@ async function pushTo(env: Bindings, audience: Audience, recipientId: number | n
     }
     let res: Response | null = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
-      res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { token, data, android: { priority: 'high', ttl: '3600s', collapse_key: `${notice.kind}-${notice.orderId ?? ''}` } } }) }).catch(() => null);
+      res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { token, data: payload, ...(web
+        // Topic: a browser that was offline gets one message about an order, not a pile. Four hours later «accepted» is no news.
+        ? { webpush: { headers: { TTL: '14400', Urgency: 'high', Topic: `${notice.kind}-${notice.orderId}`.slice(0, 32) } } }
+        : { android: { priority: 'high', ttl: '3600s', collapse_key: `${notice.kind}-${notice.orderId ?? ''}` } }) } }) }).catch(() => null);
       if (res && res.status !== 429 && res.status < 500) break;
       if (attempt === 1) await new Promise(r => setTimeout(r, 800));
     }
     if (res?.ok) sent++;
     const status = res?.ok ? 'sent' : res?.status === 404 ? 'invalid' : 'failed';
     if (notificationId != null) await env.DB.prepare('UPDATE push_deliveries SET status=?,attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE notification_id=? AND token_hash=?').bind(status, notificationId, tokenHash).run();
-    if (res?.ok) await env.DB.prepare('UPDATE push_tokens SET failures=0,last_seen_at=CURRENT_TIMESTAMP WHERE token=?').bind(token).run();
-    else if (res?.status === 404) await env.DB.prepare('DELETE FROM push_tokens WHERE token=?').bind(token).run(); // unregistered; a generic 400 can be a payload error, not a dead device
-    else await env.DB.prepare('UPDATE push_tokens SET failures=failures+1 WHERE token=?').bind(token).run();
+    if (res?.ok) await env.DB.prepare(`UPDATE ${devices} SET failures=0,last_seen_at=CURRENT_TIMESTAMP WHERE token=?`).bind(token).run();
+    else if (res?.status === 404) await env.DB.prepare(`DELETE FROM ${devices} WHERE token=?`).bind(token).run(); // unregistered; a generic 400 can be a payload error, not a dead device
+    else await env.DB.prepare(`UPDATE ${devices} SET failures=failures+1 WHERE token=?`).bind(token).run();
   }
   return sent ? 'sent' : 'failed';
 }

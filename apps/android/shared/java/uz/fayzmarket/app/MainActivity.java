@@ -13,9 +13,11 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -35,6 +37,13 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import java.io.File;
 import java.io.InputStream;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.common.api.ResolvableApiException;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.LocationSettingsRequest;
+import com.google.android.gms.location.Priority;
 
 /**
  * Shared WebView shell for the customer and admin apps. The web UI is bundled in assets and served under
@@ -47,17 +56,20 @@ public final class MainActivity extends Activity {
   private ValueCallback<Uri[]> files;
   private Uri captureUri;
   private File captureFile;
-  private GeolocationPermissions.Callback geoCallback;
-  private String geoOrigin;
+  private LocationConsent locationConsent;
+  private AlertDialog locationExplanation;
+  private final android.os.Handler locationHandler = new android.os.Handler(android.os.Looper.getMainLooper());
   private volatile String pendingOrderId;
   private Biometrics biometrics;
-  private static final int PICK_FILE = 41, CAPTURE_PHOTO = 42, LOCATION_PERMISSION = 43, NOTIFICATION_PERMISSION = 44;
+  private static final int PICK_FILE = 41, CAPTURE_PHOTO = 42, LOCATION_PERMISSION = 43, NOTIFICATION_PERMISSION = 44,
+      LOCATION_RESOLUTION = 45, LOCATION_SETTINGS = 46;
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
     biometrics = new Biometrics(this);
     clearStaleServerOverride();
     web = new WebView(this);
+    locationConsent = createLocationConsent();
     web.setBackgroundColor(Color.parseColor("#FAFAF7"));
     root = new FrameLayout(this);
     root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -84,6 +96,9 @@ public final class MainActivity extends Activity {
     settings.setGeolocationEnabled(true);
     web.addJavascriptInterface(new NativeBridge(), "FayzNative");
     web.setWebViewClient(new WebViewClient() {
+      @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+        locationConsent.cancel();
+      }
       @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri uri = request.getUrl();
         String path = uri.getPath();
@@ -138,10 +153,9 @@ public final class MainActivity extends Activity {
       /** Location is shared only with the app's own origin and only after the Android permission is granted. */
       @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
         if (!sameOrigin(Uri.parse(origin))) { callback.invoke(origin, false, false); return; }
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { callback.invoke(origin, true, false); return; }
-        geoOrigin = origin; geoCallback = callback;
-        requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION_PERMISSION);
+        locationConsent.begin(allowed -> callback.invoke(origin, allowed, false));
       }
+      @Override public void onGeolocationPermissionsHidePrompt() { locationConsent.cancel(); }
     });
     pendingOrderId = getIntent().getStringExtra("orderId");
     openApp();
@@ -193,6 +207,69 @@ public final class MainActivity extends Activity {
     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (ActivityNotFoundException ignored) { }
   }
 
+  // ---------- Foreground location: app permission, then device settings consent ----------
+  private boolean locationEnabled() {
+    LocationManager manager = (LocationManager) getSystemService(LOCATION_SERVICE);
+    if (manager == null) return false;
+    try {
+      return Build.VERSION.SDK_INT >= 28 ? manager.isLocationEnabled()
+          : manager.isProviderEnabled(LocationManager.GPS_PROVIDER) || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    } catch (RuntimeException unavailable) { return false; }
+  }
+
+  private LocationConsent createLocationConsent() {
+    return new LocationConsent(new LocationConsent.Host() {
+      @Override public boolean trusted() {
+        if (isFinishing() || isDestroyed() || web == null) return false;
+        Uri current = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
+        return sameOrigin(current) && "/__app/index.html".equals(current.getPath());
+      }
+      @Override public boolean permitted() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+      }
+      @Override public boolean enabled() { return locationEnabled(); }
+      @Override public void requestPermission() {
+        requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION_PERMISSION);
+      }
+      @Override public void checkSettings(long request) {
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(MainActivity.this) != ConnectionResult.SUCCESS) {
+          locationConsent.settingsUnavailable(request); return;
+        }
+        LocationSettingsRequest settings = new LocationSettingsRequest.Builder()
+            .addLocationRequest(new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10000L).build())
+            .setAlwaysShow(true).build();
+        // A lost Play services response must not leave the WebView waiting indefinitely.
+        locationHandler.postDelayed(() -> locationConsent.settingsUnavailable(request), 10000L);
+        LocationServices.getSettingsClient(MainActivity.this).checkLocationSettings(settings)
+            // Default listeners run on the main thread and survive onStop (e.g. a permission sheet).
+            // The request token and lifecycle cancellation reject late results after navigation/destruction.
+            .addOnSuccessListener(result -> locationConsent.settingsReady(request))
+            .addOnFailureListener(error -> {
+              if (error instanceof ResolvableApiException) {
+                locationConsent.resolve(request, () -> ((ResolvableApiException) error)
+                    .startResolutionForResult(MainActivity.this, LOCATION_RESOLUTION));
+              } else locationConsent.settingsUnavailable(request);
+            });
+      }
+      @Override public void offerSettings(long request) {
+        locationExplanation = new AlertDialog.Builder(MainActivity.this)
+            .setTitle("Joylashuv oʻchirilgan")
+            .setMessage("Joriy joylashuvni aniqlash uchun telefon sozlamalarida joylashuvni yoqing va ilovaga qayting. Yoqmasangiz, pinni xaritada qoʻlda belgilashingiz mumkin.")
+            .setPositiveButton("Sozlamalarni ochish", (dialog, which) -> locationConsent.openSettings(request))
+            .setNegativeButton("Bekor qilish", (dialog, which) -> locationConsent.decline(request))
+            .setOnCancelListener(dialog -> locationConsent.decline(request)).show();
+      }
+      @Override public void openSettings() {
+        startActivityForResult(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), LOCATION_SETTINGS);
+      }
+      @Override public void dismissExplanation() {
+        locationHandler.removeCallbacksAndMessages(null);
+        if (locationExplanation != null) { locationExplanation.dismiss(); locationExplanation = null; }
+      }
+    });
+  }
+
   // ---------- Camera: full-resolution photo into the app cache (not the gallery) ----------
   private boolean startCamera() {
     try {
@@ -212,6 +289,9 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == LOCATION_RESOLUTION || request == LOCATION_SETTINGS) {
+      locationConsent.settingsResult(request == LOCATION_RESOLUTION, result == RESULT_OK); return;
+    }
     if (files == null) return;
     if (request == PICK_FILE) files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
     else if (request == CAPTURE_PHOTO) files.onReceiveValue(result == RESULT_OK && captureFile != null && captureFile.length() > 0 ? new Uri[] { captureUri } : null);
@@ -219,9 +299,8 @@ public final class MainActivity extends Activity {
   }
 
   @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-    if (request != LOCATION_PERMISSION || geoCallback == null) return;
-    boolean granted = false; for (int r : results) granted |= r == PackageManager.PERMISSION_GRANTED;
-    geoCallback.invoke(geoOrigin, granted, false); geoCallback = null; geoOrigin = null;
+    super.onRequestPermissionsResult(request, permissions, results);
+    if (request == LOCATION_PERMISSION) locationConsent.permissionResult();
   }
 
   // ---------- Notifications ----------
@@ -252,8 +331,8 @@ public final class MainActivity extends Activity {
     });
   }
   @Override protected void onStart() { super.onStart(); LiveLocationService.onScreen = true; }
-  @Override protected void onStop() { LiveLocationService.onScreen = false; StoreUpdates.onBackground(); super.onStop(); }
-  @Override protected void onDestroy() { Push.detach(); super.onDestroy(); }
+  @Override protected void onStop() { locationConsent.background(); LiveLocationService.onScreen = false; StoreUpdates.onBackground(); super.onStop(); }
+  @Override protected void onDestroy() { locationConsent.cancel(); Push.detach(); super.onDestroy(); }
 
   // ---------- Menu / debug API address ----------
   @Override public boolean onCreateOptionsMenu(Menu menu) { if (debuggable()) menu.add("API manzili"); menu.add("Yangilash"); return true; }
@@ -335,9 +414,17 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void pushRegistered(String token) { if (token != null) Push.registered(MainActivity.this, token); }
     @JavascriptInterface public String pendingOrder() { return pendingOrderId == null ? "" : pendingOrderId; }
     @JavascriptInterface public void acknowledgeOrder(String id) { if (id != null && id.equals(pendingOrderId)) pendingOrderId = null; }
+    @JavascriptInterface public void pushBinding(String binding) {
+      if (binding != null && binding.matches("[a-f0-9]{64}"))
+        getSharedPreferences("fayz_push", MODE_PRIVATE).edit().putString("binding", binding).putBoolean("signed_in", true).apply();
+    }
     @JavascriptInterface public void pushSignedIn(boolean on) {
       getSharedPreferences("fayz_push", MODE_PRIVATE).edit().putBoolean("signed_in", on).apply();
-      if (!on) getSystemService(NotificationManager.class).cancelAll();
+      if (!on) {
+        pendingOrderId = null;
+        getSharedPreferences("fayz_push", MODE_PRIVATE).edit().remove("binding").apply();
+        getSystemService(NotificationManager.class).cancelAll();
+      }
     }
     /** unconfigured (no Firebase in this build) · denied (notifications off) · pending (no token yet) · ready */
     @JavascriptInterface public String pushStatus() {

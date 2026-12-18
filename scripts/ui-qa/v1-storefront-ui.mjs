@@ -81,7 +81,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 const USER = { latitude: 41.3111, longitude: 69.2797, accuracy: 18 };
 async function open(app, { width = 390, height = 844, geo = true, theme, storage = {}, debugShell = false } = {}) {
   const ctx = await browser.createBrowserContext();
-  if (geo) await ctx.overridePermissions(API, ['geolocation']);
+  await ctx.overridePermissions(API, geo ? ['geolocation'] : []);
   const page = await ctx.newPage(); page.setDefaultTimeout(20000);
   await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700, deviceScaleFactor: 2 });
   if (geo) await page.setGeolocation(USER);

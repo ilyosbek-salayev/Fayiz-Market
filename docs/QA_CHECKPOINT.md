@@ -3,6 +3,30 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-18 — Pre-handoff repairs, local only (c540a3e plus preserved edits)
+
+- QA-01 account switch, delayed reply, cache isolation, staff and courier sessions PASS on local Chrome and D1.
+- Typecheck, 314 unit tests, 39 JVM checks, 413 API checks and 2 APK builds PASS. External map render failed offline.
+- Release blocked on Customer Firebase configuration, cancellation policy and Developer ID / notarization.
+  See local `artifacts/reports/qa-repair-20261218-L9A4eO/HISOBOT.md`. No live or physical device tests.
+
+## 2026-12-17 — Android foreground location consent (isolated c540a3e snapshot; uncommitted)
+
+- Scope: shared native `MainActivity` + `LocationConsent`, both Android dependencies, JVM regression only.
+  No web/push/backend, manifest/permissions, version/signing, release or acceptance-marker changes.
+- PASS: `JAVA_HOME=<installed JDK> bash scripts/codex-audit/location-consent-test.sh` — 30/30 coordinator
+  regressions with fake Android boundaries + 9/9 existing origin checks. Covers enabled/off/permission denied,
+  accept/decline, coarse permission, fallback, canceled/stale/overlapping requests and background/lifecycle cleanup.
+- PASS (source inspection only): home «Aniqlash» → `AddressSheet` / checkout GPS → `currentPosition()` →
+  `navigator.geolocation.getCurrentPosition()` → shared WebChromeClient; Admin store-location uses the same helper.
+  Both Gradle modules include `../shared/java` and pin `play-services-location:21.3.0` from Google Maven.
+- PASS: `./gradlew --offline --no-daemon :customer:assembleDebug :admin:assembleDebug -PfayzApiUrl=http://127.0.0.1:8791`
+  in an isolated checkout after the final code change. These are debug builds, not distribution installers.
+- NOT TESTED: actual «Aniqlash»/checkout UI → native Play consent → returned position,
+  emulator/system fallback UI, physical devices, production. No device installation or deploy.
+- Next: test the GPS action with location off + accept (one tap), decline, app permission denial, and fallback,
+  manual pin, repeated request after toggling location off again, navigation/destruction while waiting.
+
 ## 2026-12-17 — Final packages `v2-rc3` (local `fd63733`; not pushed)
 
 | Check | Result | How |
@@ -344,3 +368,7 @@ App Store/TestFlight, AAB (no Google Play upload key — only the debug certific
 
 NOT verified: Android/desktop UI and emulator suites (no native change in this task; last runs 2026-11-30 / 2026-12-04);
 production FCM (not configured); automatic rollback (needs optional GitHub secret).
+
+## 2026-12-17 — Saved delivery pin at checkout (local)
+- The checkout previously accepted the saved pin on screen but separately required a written street address. A confirmed saved pin now supplies the order's location and a readable coordinate label if no street label exists. No API change.
+- Local mobile-sized Chrome + isolated Worker: 4/4 PASS (save through Profile, one address display, successful order, exact pin in the admin order). Customer and Admin web builds and working-tree Customer type-check passed. Physical APK retest and production release were not performed.

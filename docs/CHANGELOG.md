@@ -3,6 +3,22 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-18 — Handoff fixes (local review only, unreleased)
+
+- Isolated customer caches and staff views across sessions, retired stale requests and bound device push to live sign-ins.
+- Included Customer Android FCM receiver, pending a matching Firebase client. Preserved Admin and browser channels.
+- Cleared stale courier positions on reassignment, separated typed addresses from saved pins and localized map recovery.
+- Paged order CSV exports and separated order value, receipts and refunds on the daily dashboard.
+
+## 2026-12-17 — Android location settings consent (local patch; uncommitted, NOT released)
+
+- Both Android shells hold the foreground WebView location request while requesting native Play services device
+  settings consent. Acceptance resumes the same callback once, only with app permission and device location enabled.
+- Unsupported/nonresolvable devices offer Android location settings with a manual-pin explanation. Decline, stale
+  results, navigation and destruction terminate safely; no startup prompt, new permission or web/backend change.
+- JVM regression: 30/30 + origin policy 9/9 PASS. Both Android debug builds passed;
+  native dialogs and checkout UI runtime remain NOT TESTED (see [QA checkpoint](QA_CHECKPOINT.md)).
+
 ## 2026-12-17 — Fingerprint lock and final packages v2-rc3 (local commits only; NOT pushed)
 
 - Customer app: two quick touches of the fingerprint button without a network no longer open the lock (a fault of the previous candidate, never released).

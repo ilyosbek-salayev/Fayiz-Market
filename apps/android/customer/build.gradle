@@ -1,5 +1,21 @@
 plugins { id 'com.android.application' }
+// Never use the admin application id for the customer package.
+def configPath = project.findProperty('fayzCustomerGoogleServicesFile') ?: System.getenv('FAYZ_CUSTOMER_GOOGLE_SERVICES_FILE')
+def configFile = configPath ? file(configPath) : rootProject.file('../../google-services.json')
+def fcm = [:]
+if (configPath || configFile.exists()) {
+    def config = new groovy.json.JsonSlurper().parse(configFile)
+    if (config.private_key || config.type == 'service_account') throw new GradleException('Server credentials are forbidden in Android configuration')
+    def client = config.client?.find { it.client_info?.android_client_info?.package_name == 'uz.fayzmarket.customer' }
+    if (client) {
+        fcm = [google_app_id: client.client_info.mobilesdk_app_id, google_api_key: client.api_key?.getAt(0)?.current_key,
+               project_id: config.project_info?.project_id, gcm_defaultSenderId: config.project_info?.project_number]
+        if (!fcm.values().every { it }) throw new GradleException('Incomplete customer Firebase configuration')
+    } else if (configPath) throw new GradleException('Firebase configuration must contain uz.fayzmarket.customer')
+}
+if (!fcm) logger.warn('Customer FCM unconfigured: missing uz.fayzmarket.customer Firebase client')
 android {
+    defaultConfig { fcm.each { resource, value -> resValue 'string', resource, value.toString() } }
     namespace 'uz.fayzmarket.customer'
     compileSdk 35
     defaultConfig { applicationId 'uz.fayzmarket.customer'; minSdk 23; targetSdk 36; versionCode 16; versionName new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json')).version; resValue 'string', 'default_api_url', 'https://fayz-market-api.ilyosbeksalayev240.workers.dev' }
@@ -30,3 +46,6 @@ android {
 }
 // Google Play In-App Updates (StoreUpdates.java): Play's own consent sheet, flexible background download.
 dependencies { implementation 'com.google.android.play:app-update:2.1.0' }
+// Official Google Maven SDK; foreground device-settings consent shared with the admin shell.
+dependencies { implementation 'com.google.android.gms:play-services-location:21.3.0' }
+dependencies { implementation 'com.google.firebase:firebase-messaging:24.1.2' }

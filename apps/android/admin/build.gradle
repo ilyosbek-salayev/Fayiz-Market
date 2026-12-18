@@ -42,3 +42,5 @@ android {
 }
 // Official Google Maven artifact (Apache-2.0); pinned for the existing compileSdk 35 toolchain.
 dependencies { implementation 'com.google.firebase:firebase-messaging:24.1.2' }
+// Official Google Maven SDK; foreground device-settings consent shared with the customer shell.
+dependencies { implementation 'com.google.android.gms:play-services-location:21.3.0' }
