@@ -24,7 +24,7 @@ import { forgetWebPush, refreshWebPush } from './web-push';
 import { WebPushCard } from './web-push-card';
 import { useBackClose } from '../../../packages/ui/src/back';
 import { ProductDetail, discountPercent, hasVariants, lineKey } from './product';
-import { AddressSheet, addressTitle, hasPoint, useAddresses, type SavedAddress } from './address';
+import { AddressSheet, addressTitle, hasPoint, useAddresses, useCheckoutLocation, type LocationFix, type SavedAddress } from './address';
 import '../../../packages/ui/src/tokens.css';
 import '../../../packages/ui/src/expansion.css';
 import '../../../packages/ui/src/storefront.css';
@@ -45,6 +45,7 @@ type OrderDetail = OrderView;
 type Profile = { customerName: string; phone: string; address: string };
 // /__app/ = Android/iPhone app shell, /app/ = installed iPhone PWA on the production Worker: the API is the page origin.
 const PWA = location.pathname.startsWith('/app/');
+const webCheckout = !window.FayzNative && !location.pathname.startsWith('/__app/');
 const API = import.meta.env.VITE_API_URL || (location.pathname.startsWith('/__app/') || PWA ? location.origin : 'http://localhost:8787');
 // PWA only: offline shell + automatic updates (network-first HTML; never caches catalog/orders/account data).
 if (PWA && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).then(reg => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update().catch(() => undefined); })).catch(() => undefined);
@@ -155,7 +156,7 @@ function App({ initial, signal, start, message, orderId }: Session) {
   const [locked,setLocked] = useState(() => !initial && localStorage.getItem(BIO_FLAG)==='1' && biometricStored());
   const [accountError,setAccountError] = useState('');
   const addresses = useAddresses(storage);
-  const [addressSheet,setAddressSheet] = useState<{for:'home'|'profile'|'checkout';locate?:boolean}|null>(null);
+  const [addressSheet,setAddressSheet] = useState<{for:'home'|'profile'|'checkout';locate?:boolean;suggestion?:LocationFix}|null>(null);
   const [deliveryDetails,setDeliveryDetails] = useState('');
   const [accountOrders,setAccountOrders] = useState<OrderView[]>([]);
   const [tracking,setTracking] = useState<OrderView|null>(null); const [reviewing,setReviewing] = useState<OrderView|null>(null);
@@ -437,6 +438,9 @@ function App({ initial, signal, start, message, orderId }: Session) {
   // A customer-confirmed saved point is a delivery address even without a street label.
   // Preserve the text contract for older servers and admin UIs; coordinates are also sent separately.
   const dropoff = addresses.current;
+  const writtenAddress = useRef<HTMLTextAreaElement>(null);
+  const previewFix = useCallback((suggestion: LocationFix) => setAddressSheet({for:'checkout', suggestion}), []);
+  const geo = useCheckoutLocation(webCheckout && checkout && !pickup && !hasPoint(dropoff) && !addressSheet && !submitting, previewFix);
   const savedAddressText = dropoff?.text.trim() || '';
   const savedAddressReady = savedAddressText.length >= 5 || hasPoint(dropoff);
   const deliveryAddress = savedAddressText.length >= 5 ? savedAddressText
@@ -446,7 +450,10 @@ function App({ initial, signal, start, message, orderId }: Session) {
   async function submit() {
     if(submitting) return;
     setAttempted(true);
-    if(nameInvalid || phoneInvalid || addressInvalid) { setCheckoutError(pickup || !addressInvalid ? PICKUP_RULES : CHECKOUT_RULES); return; }
+    if(nameInvalid || phoneInvalid || addressInvalid) {
+      setCheckoutError(!addressInvalid ? PICKUP_RULES : webCheckout ? t('Xaritada nuqtani belgilang yoki manzilni yozing (koʻcha, uy).') : CHECKOUT_RULES);
+      return;
+    }
     if(!cartItems.length) return;
     // Never pretend an order went out while offline: nothing is sent or confirmed until the server answers.
     if(!navigator.onLine) { setCheckoutError(t('Internet yoʻq — buyurtma yuborilmadi. Aloqa tiklangach «Buyurtmani yuborish» ni qayta bosing; savat saqlanadi.')); return; }
@@ -566,7 +573,7 @@ function App({ initial, signal, start, message, orderId }: Session) {
     setAddressSheet(null); setToast({message:t('Manzil saqlandi')});
   };
   /** Checkout uses the address the customer confirmed earlier — never a raw, unconfirmed GPS fix. */
-  const openCheckout = () => { setToast(null); setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
+  const openCheckout = () => { geo.begin(); setToast(null); setCheckoutError(''); if(dropoff && !deliveryDetails) setDeliveryDetails(dropoff.details); if(dropoff?.text && profile.address.trim().length<5) setProfile(old => ({...old,address:dropoff.text})); setCheckout(true); };
   const bannerAction = (target:string) => {
     track('banner_click');
     if(target==='store') setStoreOpen(true);
@@ -593,7 +600,7 @@ function App({ initial, signal, start, message, orderId }: Session) {
   const profileFields = (inSheet:boolean, withAddress=true) => <>
     <Field label={t('Ism')} error={inSheet && attempted && nameInvalid ? t('Ismingizni kiriting (kamida 2 ta harf)') : undefined}><input className="input" value={profile.customerName} onChange={e => setProfile({...profile,customerName:e.target.value})} onFocus={revealOnFocus} autoComplete="name" enterKeyHint="next" placeholder={t('Ismingiz')} aria-invalid={inSheet && attempted && nameInvalid} /></Field>
     <Field label={t('Telefon')} error={inSheet && attempted && phoneInvalid ? t('Raqamni +998 va 9 ta raqam bilan kiriting') : undefined} hint={t('Masalan: +998901234567')}><input className="input num" type="tel" inputMode="tel" value={profile.phone} onChange={e => setProfile({...profile,phone:e.target.value})} onFocus={revealOnFocus} placeholder="+998901234567" autoComplete="tel" enterKeyHint="next" aria-invalid={inSheet && attempted && phoneInvalid} /></Field>
-    {withAddress && inSheet && <Field label={t('Yetkazib berish manzili')} error={inSheet && attempted && addressInvalid ? t('Manzilni toʻliq kiriting') : undefined}><textarea className="input" value={profile.address} onChange={e => setProfile({...profile,address:e.target.value})} onFocus={revealOnFocus} autoComplete="street-address" placeholder={t('Shahar, tuman, koʻcha, uy')} aria-invalid={inSheet && attempted && addressInvalid} /></Field>}
+    {withAddress && inSheet && <Field label={t('Yetkazib berish manzili')} error={inSheet && attempted && addressInvalid ? t('Manzilni toʻliq kiriting') : undefined}><textarea ref={writtenAddress} className="input" value={profile.address} onChange={e => setProfile({...profile,address:e.target.value})} onFocus={e => { geo.cancel(); revealOnFocus(e); }} autoComplete="street-address" placeholder={t('Shahar, tuman, koʻcha, uy')} aria-invalid={inSheet && attempted && addressInvalid} /></Field>}
   </>;
 
   let screen;
@@ -752,9 +759,17 @@ function App({ initial, signal, start, message, orderId }: Session) {
         <div className="loc-summary"><Icon name="store" size={20} /><div><strong>{storefront?.store.name||t('Fayz Market')}</strong><span className="t-caption">{checkoutOptions?.pickupAddress||storefront?.store.address}</span></div><button className="link-btn" onClick={() => setStoreOpen(true)}>{t('Xaritada')}</button></div>
         <p className="t-caption">{t('Buyurtma tayyor boʻlganda holati «Olib ketishga tayyor» boʻladi.')}</p>
       </div> : <div className="form-stack"><h3 className="t-h2">{t('Yetkazish manzili')}</h3>
-        {addresses.list.length>1 && <div className="rail chips saved-addr" role="radiogroup" aria-label={t('Saqlangan manzillar')}>{addresses.list.slice(0,4).map(a => <button key={a.id} type="button" role="radio" aria-checked={dropoff?.id===a.id} className={`chip${dropoff?.id===a.id?' active':''}`} onClick={() => { addresses.save(a); if(a.text) setProfile(old => ({...old,address:a.text})); setDeliveryDetails(a.details||''); }}><Icon name={hasPoint(a) ? 'pin' : 'home'} size={16} /><span>{addressTitle(a)}</span></button>)}</div>}
-        {dropoff ? <><div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{dropoff.text || t('Tanlangan nuqta')}</strong><span className="t-caption num">{hasPoint(dropoff) ? <>{dropoff.source==='gps' ? t('GPS') : t('Xaritada')} · {formatCoords(dropoff)}{dropoff.accuracy ? ` · ±${dropoff.accuracy} m` : ''}</> : t('Xaritada belgilanmagan — kuryer matn boʻyicha topadi')}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'checkout'})}>{t('Oʻzgartirish')}</button></div><p className="t-caption">{hasPoint(dropoff) ? t('Kuryer shu nuqtaga keladi va yetib kelganda sizga qoʻngʻiroq qiladi.') : t('Aniqroq boʻlishi uchun xaritada belgilashingiz mumkin.')}</p></>
-          : <div className="loc-choice"><button className="btn btn-primary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout',locate:true})}><Icon name="target" size={20} />{t('Joylashuvimni aniqlash (GPS)')}</button><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout'})}><Icon name="map" size={20} />{t('Xaritada tanlash')}</button><p className="t-caption">{t('GPS nuqtasi siz tasdiqlagandan keyingina yetkazish manzili boʻladi. Manzilni pastda matn bilan ham yozishingiz mumkin.')}</p></div>}
+        {addresses.list.length>1 && <div className="rail chips saved-addr" role="radiogroup" aria-label={t('Saqlangan manzillar')}>{addresses.list.slice(0,4).map(a => <button key={a.id} type="button" role="radio" aria-checked={dropoff?.id===a.id} className={`chip${dropoff?.id===a.id?' active':''}`} onClick={() => { geo.cancel(); confirmAddress(a); }}><Icon name={hasPoint(a) ? 'pin' : 'home'} size={16} /><span>{addressTitle(a)}</span></button>)}</div>}
+        {dropoff && <><div className="loc-summary"><Icon name={hasPoint(dropoff) ? 'pin' : 'home'} size={20} /><div><strong>{dropoff.text || t('Tanlangan nuqta')}</strong><span className="t-caption num">{hasPoint(dropoff) ? <>{dropoff.source==='gps' ? t('GPS') : t('Xaritada')} · {formatCoords(dropoff)}{dropoff.accuracy ? ` · ±${dropoff.accuracy} m` : ''}</> : t('Xaritada belgilanmagan — kuryer matn boʻyicha topadi')}</span></div><button className="link-btn" onClick={() => setAddressSheet({for:'checkout'})}>{t('Oʻzgartirish')}</button></div><p className="t-caption">{hasPoint(dropoff) ? t('Kuryer shu nuqtaga keladi va yetib kelganda sizga qoʻngʻiroq qiladi.') : t('Aniqroq boʻlishi uchun xaritada belgilashingiz mumkin.')}</p></>
+        }
+        {!dropoff && !webCheckout && <div className="loc-choice"><button className="btn btn-primary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout',locate:true})}><Icon name="target" size={20} />{t('Joylashuvimni aniqlash (GPS)')}</button><button className="btn btn-secondary btn-block loc-btn" onClick={() => setAddressSheet({for:'checkout'})}><Icon name="map" size={20} />{t('Xaritada tanlash')}</button><p className="t-caption">{t('GPS nuqtasi siz tasdiqlagandan keyingina yetkazish manzili boʻladi. Manzilni pastda matn bilan ham yozishingiz mumkin.')}</p></div>}
+        {webCheckout && !hasPoint(dropoff) && <div className="loc-choice">
+          {geo.message && <div className="banner banner-warning" role="alert">{geo.message}</div>}
+          {geo.available && <button type="button" className="btn btn-primary btn-block loc-btn" disabled={geo.busy} onClick={geo.locate}><Icon name="target" size={20} />{geo.busy ? t('Aniqlanmoqda...') : t('Joylashuvimni aniqlash')}</button>}
+          <button type="button" className="btn btn-secondary btn-block loc-btn" onClick={() => { geo.cancel(); setAddressSheet({for:'checkout'}); }}><Icon name="map" size={20} />{t('Xaritadan tanlash')}</button>
+          {!savedAddressReady && <button type="button" className="btn btn-secondary btn-block" onClick={() => { geo.cancel(); writtenAddress.current?.focus(); }}>{t('Manzilni yozish')}</button>}
+          <p className="t-caption">{t('Tasdiqlangan nuqta yoki yozilgan manzilning oʻzi yetarli.')}</p>
+        </div>}
         <Field label={t('Podyezd, qavat, moʻljal')} hint={t('Ixtiyoriy — kuryerga yordam beradi')}><input className="input" value={deliveryDetails} maxLength={300} onChange={e => setDeliveryDetails(e.target.value)} onFocus={revealOnFocus} placeholder={t('Masalan: 3-podyezd, 5-qavat, doʻkon yonida')} /></Field>
       </div>}
       <div className="form-stack"><h3 className="t-h2">{t('Toʻlov usuli')}</h3>
@@ -767,7 +782,7 @@ function App({ initial, signal, start, message, orderId }: Session) {
     {marketingOpen && customer && <MarketingSheet api={api} onClose={() => setMarketingOpen(false)} />}
     {loyaltyOpen && <LoyaltySheet api={api} onClose={() => setLoyaltyOpen(false)} />}
     {storeOpen && <StoreScreen api={api} storefront={storefront} user={userLocation} onUser={l => setUserLocation(l as UserLocation|null)} mapsKey={mapsKey} onClose={() => setStoreOpen(false)} />}
-    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addresses.current} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} area={storefront?.maps?.deliveryAreaKm && storefront.store.lat!=null && storefront.store.lng!=null ? { center: { lat: storefront.store.lat, lng: storefront.store.lng }, km: storefront.maps.deliveryAreaKm } : null} />}
+    {addressSheet && <AddressSheet apiKey={mapsKey} title={addressSheet.for==='home' ? t('Sizning joylashuvingiz') : addressSheet.for==='checkout' ? t('Yetkazish manzili') : t('Manzilim')} saved={addresses.list} initial={addressSheet.suggestion ? null : addresses.current} suggestion={addressSheet.suggestion} webDelivery={webCheckout && addressSheet.for==='checkout'} autoLocate={addressSheet.locate} onConfirm={confirmAddress} onRemove={addresses.remove} onClose={() => setAddressSheet(null)} area={storefront?.maps?.deliveryAreaKm && storefront.store.lat!=null && storefront.store.lng!=null ? { center: { lat: storefront.store.lat, lng: storefront.store.lng }, km: storefront.maps.deliveryAreaKm } : null} />}
     {quickLogin && <PhoneLoginSheet api={api} config={authConfig} onDone={signIn} onClose={() => setQuickLogin(false)} onOther={() => { setQuickLogin(false); setAuthSheet('login'); }} />}
     {authSheet && <AuthSheet api={api} config={authConfig} initialMode={authSheet} onDone={signIn} onClose={() => setAuthSheet(null)} />}
     {linkPhone && <LinkPhoneSheet api={api} config={authConfig} onClose={() => setLinkPhone(false)} onDone={who => { setCustomer(who); setLinkPhone(false); setToast({message:t('Telefon tasdiqlandi')}); }} />}

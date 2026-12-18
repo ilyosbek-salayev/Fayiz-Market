@@ -142,6 +142,7 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 | Full UI/UX audit (local) | `node scripts/build-pwa.mjs && node scripts/ui-qa/full-audit.mjs && node scripts/ui-qa/audit-sheets.mjs` |
 | Order burst / idempotency (staging) | `LT_BASE=<staging> node scripts/load/stock-race.mjs 150` |
 | Load test (staging only) | `LT_BASE=<staging> LT_TOKEN_FILE=<file> node scripts/load/loadtest.mjs 50,100,250,500,1000` |
+| Web delivery address (local HTTPS, browser permission, pin and text fallback) | `node scripts/build-pwa.mjs && node scripts/ui-qa/checkout-location.mjs` |
 | Customer v2 UI (filters, search, favourites, cart, offline checkout, orders, ru, 320–820 px) | `node scripts/build-pwa.mjs && node scripts/ui-qa/customer-v2-ui.mjs` |
 | Customer performance before/after | `node scripts/ui-qa/customer-perf.mjs <build/pwa> <label>` |
 | Android customer update 14 → 15 (emulator) | `node scripts/android-qa/upgrade15-check.mjs <dir with build-14 customer-debug.apk>` |

@@ -40,6 +40,7 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 
 | Item | Status | Needs |
 |---|---|---|
+| Web delivery location | Local review only, based on 7203e71 | Windows, physical browsers and live tile checks pending. See [QA checkpoint](QA_CHECKPOINT.md). |
 | 2026-12-18 handoff fixes | Local review only, release blocked | Customer Firebase client, customer cancellation policy, Developer ID and separately approved notarization. See QA_CHECKPOINT.md. |
 | Android foreground location consent | Local patch based on c540a3e, uncommitted; JVM 30/30 + origin 9/9 and both debug builds PASS; runtime NOT TESTED — [QA_CHECKPOINT.md](QA_CHECKPOINT.md) | Emulator and physical-device user-entry-point checks; not released |
 | Owner sign-in on the real phone after the fix | PASS (owner, 2026-12-07) | — |

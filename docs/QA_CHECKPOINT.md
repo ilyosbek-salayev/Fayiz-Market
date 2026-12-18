@@ -3,6 +3,13 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-18 — Web checkout location (local 7203e71 + edits)
+
+- Typecheck, PWA, 314 unit, 12 HTTPS location, 109 UI, 39 Customer v2, 11 PWA and 13 account checks passed.
+- Android 14 emulator Chrome showed the site prompt on tap and reused the grant. Synthetic positions only.
+- Mac Safari localhost and iOS simulator Safari HTTPS used mock permissions and GPS. Windows, physical phones,
+  production and live map tiles unverified. See local `artifacts/reports/web-geo-vYORpw/HISOBOT.md`.
+
 ## 2026-12-18 — Pre-handoff repairs, local only (c540a3e plus preserved edits)
 
 - QA-01 account switch, delayed reply, cache isolation, staff and courier sessions PASS on local Chrome and D1.

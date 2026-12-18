@@ -3,6 +3,11 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-18 — Web delivery address (local review only, unreleased)
+
+- Web checkout reuses the selected pin or previews a location once with an existing grant. Otherwise the buyer
+  can request location, move the pin or enter an address. Switching to pickup or typing discards late fixes.
+
 ## 2026-12-18 — Handoff fixes (local review only, unreleased)
 
 - Isolated customer caches and staff views across sessions, retired stale requests and bound device push to live sign-ins.
