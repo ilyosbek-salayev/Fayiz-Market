@@ -41,12 +41,24 @@ try {
   assert.equal(audit.length,2);
   assert.ok(audit.every(r=>r.admin_id && r.created_at && r.target==='admin:'+id && !r.detail));
   console.log('PASS old session revoked, new login, audit without secrets');
+  const other=await login({...staff,password});
+  const issued=await issue();
+  assert.equal(issued.status,200);
+  w.sql("UPDATE staff_reset SET expires=datetime('now','-1 minute') WHERE staff_id="+Number(id));
+  const next=randomUUID();
+  assert.equal((await post('password',{currentPassword:password,password:next},fresh)).status,200);
+  assert.equal(w.sql("SELECT COUNT(*) AS n FROM staff_reset WHERE staff_id="+Number(id))[0].n,0);
+  assert.equal((await w.call('/admin/me',{auth:fresh})).status,200);
+  assert.equal((await w.call('/admin/me',{auth:other})).status,401);
+  assert.equal((await w.call('/admin/me',{auth})).status,200);
+  assert.equal((await redeem(issued.data.code)).status,400);
+  console.log('PASS self change keeps current session and cancels expired recovery');
   const pending=await issue();
   assert.equal(pending.status,200);
   w.sql("UPDATE admins SET role='courier' WHERE id="+Number(id));
   assert.equal((await w.call('/admin/me',{auth:fresh})).status,401);
   assert.equal((await redeem(pending.data.code)).status,400);
-  const courier=await login({...staff,password});
+  const courier=await login({...staff,password:next});
   assert.equal((await issue(courier)).status,403);
   console.log('PASS role change revokes session and pending code, courier denied');
 } finally {await w.stop()}

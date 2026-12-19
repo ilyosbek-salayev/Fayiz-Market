@@ -172,6 +172,8 @@ export function registerStaff(app: App) {
     if (!(await verifyPassword(input.currentPassword, row.password_hash))) fail(401, 'INVALID_CREDENTIALS', 'Joriy parol notoʻgʻri');
     const current = c.req.header('Authorization')!.slice(7);
     await c.env.DB.batch([
+      // Cancel pending recovery before the trigger sees a self-service password change.
+      c.env.DB.prepare('DELETE FROM staff_reset WHERE staff_id=?').bind(me.id),
       c.env.DB.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await passwordHash(input.password), me.id),
       ...closeOthers(c.env.DB, me.id, await sha256(current)),
     ]);
