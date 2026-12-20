@@ -3,6 +3,7 @@
 // ISOLATED local Worker with synthetic data, temporary browser profile; production is never contacted.
 //   node scripts/build-pwa.mjs && node scripts/ui-qa/phase10-ui.mjs      Screenshots: artifacts/reports/phase10/ui
 import puppeteer from 'puppeteer-core';
+import { customerKey, customerSession } from './customer-fixture.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer, request as proxyRequest } from 'node:http';
@@ -67,7 +68,7 @@ try {
   const tab = (page, label) => tap(page, label, '[role=tab]'), top = (page, sel) => page.evaluateHandle(s => { const m = [...document.querySelectorAll('.modal')].at(-1); return m?.querySelector(s) || null; }, sel);
   const tapTop = (page, label) => page.evaluate(l => { const m = [...document.querySelectorAll('.modal')].at(-1), b = [...m.querySelectorAll('button')].find(x => !x.disabled && x.innerText.trim().includes(l)); b?.click(); return !!b; }, label), sure = async page => { await pause(300); await page.evaluate(() => [...document.querySelectorAll('.modal-sm')].at(-1).querySelector('.modal-foot button:last-child').click()); await pause(900); };
   const number = async (page, label, value) => { const el = (await page.evaluateHandle(l => [...document.querySelectorAll('input')].filter(x => x.offsetParent !== null).find(x => x.getAttribute('aria-label') === l) || null, label)).asElement(); if (!el) throw new Error('no input ' + label); await el.click({ clickCount: 3 }); await page.keyboard.press('Backspace'); await el.type(String(value)); };
-  const item = async (p, x = 0) => (await call(`/admin/inventory/items/${p}/${x}`, 'GET', undefined, owner)).data.item, store = (who, lines) => ({ fayz_customer_token: who.token, fayz_profile: JSON.stringify({ customerName: who.name, phone: who.phone, address: 'Toshkent, Chilonzor 9-mavze, 12-uy' }), ...(lines || {}) });
+  const item = async (p, x = 0) => (await call(`/admin/inventory/items/${p}/${x}`, 'GET', undefined, owner)).data.item, store = customerSession;
 
   // ================= Flag off =================
   { const { page, ctx } = await open('/admin-app/', 1280, { height: 900 }); await signIn(page, OWNER); check(!(await section(page, 'Ombor')), 'flag off: there is no «Ombor» section'); await ctx.close(); }
@@ -102,7 +103,7 @@ try {
   check(same(await crm(), { spent: 0, balance: 10000, cancelled: 1 }), 'cancelled: 10 000 points are back, net purchases unchanged', await crm()); await closeAll(adm); await section(adm, 'Ombor'); await openUnit(adm, '(Qora)'); check(await sees(adm, 'Buyurtma bekor — qaytdi', '.inv-moves'), 'journal: the release is a row of its own'); await closeAll(adm);
 
   // ================= Last unit in two sessions =================
-  const B = await open('/app/', 390, { store: store(bek) }), other = B.page; await cus.evaluate(() => localStorage.removeItem('fayz_cart')); await cus.reload({ waitUntil: 'networkidle2' }); await toCart(cus, white); await toCart(other, white);
+  const B = await open('/app/', 390, { store: store(bek) }), other = B.page; await cus.evaluate(key => localStorage.removeItem(key), customerKey(dil.id, 'fayz_cart')); await cus.reload({ waitUntil: 'networkidle2' }); await toCart(cus, white); await toCart(other, white);
   // Both pay partly with points, so a refused attempt could also lose points: what each customer owns is compared before and after.
   await call(`/admin/loyalty/customers/${bek.id}/adjust`, 'POST', { points: 10000, reason: 'Sinov uchun', requestId: randomUUID() }, owner); await other.reload({ waitUntil: 'networkidle2' }); await tap(other, 'Savat', '.tabbar button'); for (const p of [cus, other]) { await until(p, () => tap(p, 'Hammasi', '.bonus-box button')); await until(p, async () => (await text(p, '.action-bar .action-meta')).includes('105 000')); }
   const owns = async who => { const orders = (await call('/customer/orders', 'GET', undefined, who.auth)).data.orders; return { orders: orders.length, paid: orders.filter(o => o.payment.status !== 'pending' && o.payment.status !== 'cancelled').length, points: (await call('/customer/loyalty', 'GET', undefined, who.auth)).data.loyalty.balance }; }, had = [await owns(dil), await owns(bek)];

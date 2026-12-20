@@ -118,7 +118,18 @@ try {
   await login(courier.page, COURIER);
   const openDelivery = async page => { await page.evaluate(n => [...document.querySelectorAll('.delivery-card')].find(c => c.textContent.includes(n))?.click(), o1.orderNumber); await pause(1500); };
   await openDelivery(courier.page);
-  for (const label of ['Qabul qilish', 'Mahsulotni oldim', 'Yoʻlga chiqdim']) { await clickText(courier.page, label, '.courier-actions button'); await pause(2200); }
+  // Keep tracking open across transitions. A new sheet would hide a stale polling snapshot.
+  const early = await open('app', 390, 844, { storage: custStorage });
+  await tab(early.page, 3); await early.page.waitForSelector('.order-actions button');
+  await clickText(early.page, 'Kuzatish'); await early.page.waitForSelector('.live-card');
+  for (const [label, stage] of [['Qabul qilish', 'Kuryer qabul qildi'], ['Mahsulotni oldim', 'Kuryerda'], ['Yoʻlga chiqdim', 'Yoʻlda']]) {
+    await clickText(courier.page, label, '.courier-actions button'); await pause(2200);
+    const heading = await early.page.$eval('.track-sub', e => e.innerText);
+    check(heading.endsWith(stage), 'open tracking sheet follows ' + stage + ' before the next poll', heading);
+    check(!await early.page.$('.live-eta,.eta-card') && !/tirbandlik maʼlumotisiz/.test(await early.page.$eval('.live-card', e => e.innerText)),
+      'no ETA or estimate caption before customer navigation: ' + stage);
+  }
+  await early.ctx.close();
   let ctext = await text(courier.page);
   check(/Yoʻldaman/.test(ctext) && /Jonli kuzatuv yoqilgan|Joylashuv aniqlanmoqda|Aloqa tiklanmoqda/.test(ctext), 'courier: on the way, live tracking strip visible with a stop control', ctext.match(/(Jonli kuzatuv[^\n]*|Joylashuv[^\n]*)/)?.[0]);
   check(requests.some(u => /\/live\/courier\//.test(u)), 'courier app opened the live WebSocket');

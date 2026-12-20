@@ -3,6 +3,22 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-20 — Customer tracking regression (local only)
+
+An open tracking sheet now follows courier status changes between polls. It shows the estimate explanation only with an ETA and the destination legend only with a destination. Added live-transition checks, enabled navigation in the local role fixture and tested OTP phone normalization and cooldown. No version or production changes.
+
+## 2026-12-20 — Delivery handoff checks (1C, local only)
+
+Keep the selected place name, show the assigned courier the contact number and resume the route version after a restart. Hide store-leg progress from customers, fit the first customer route and check location permission and service prerequisites before starting Android background tracking. Updated local account fixtures and delivery regressions. No release or flag change.
+
+## 2026-12-20 — Courier navigation (local only)
+
+Couriers can open Fayz directions to the store before accepting a delivery and switch to customer directions after pickup. Reopening navigation keeps route updates in sequence during the courier session. External maps have a separate button.
+
+## 2026-12-20 — Delivery pin (local only)
+
+Zooming, opening or resizing the address map leaves the selected delivery point unchanged. Dragging the map or using the arrow keys still selects a point.
+
 ## 2026-12-18 — Staff recovery (local only)
 
 Owner-confirmed staff recovery codes replace direct staff password assignment. Employees choose their own passwords. Both Android variants target API 36, versionCode 17.

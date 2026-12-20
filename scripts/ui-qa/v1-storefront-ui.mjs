@@ -79,6 +79,9 @@ await call('/admin/banners', 'POST', { title: 'Doʻkonimizga keling', subtitle: 
 // ---------- Browser ----------
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const USER = { latitude: 41.3111, longitude: 69.2797, accuracy: 18 };
+// For isolated runs keep MapLibre and the app's markers, replacing only the remote style.
+const localStyle = process.env.QA_LOCAL_MAP_STYLE === '1';
+if (localStyle) console.log('Local map style fixture. Remote OpenFreeMap tiles NOT TESTED.');
 async function open(app, { width = 390, height = 844, geo = true, theme, storage = {}, debugShell = false } = {}) {
   const ctx = await browser.createBrowserContext();
   await ctx.overridePermissions(API, geo ? ['geolocation'] : []);
@@ -86,7 +89,19 @@ async function open(app, { width = 390, height = 844, geo = true, theme, storage
   await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700, deviceScaleFactor: 2 });
   if (geo) await page.setGeolocation(USER);
   await page.setRequestInterception(true);
-  page.on('request', async req => { const u = new URL(req.url()); if (u.origin === API && u.pathname.startsWith('/__app/')) { const f = path.join(ROOT, 'apps', app, 'dist', u.pathname.slice(7)); try { return req.respond({ status: 200, contentType: mime(f), body: await readFile(f) }); } catch { return req.respond({ status: 404, body: '' }); } } req.continue(); });
+  page.on('request', async req => {
+    const u = new URL(req.url());
+    if (localStyle && u.href === 'https://tiles.openfreemap.org/styles/liberty') return req.respond({
+      status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'local', type: 'background', paint: { 'background-color': '#e0eadc' } }] }),
+    });
+    if (u.origin === API && u.pathname.startsWith('/__app/')) {
+      const f = path.join(ROOT, 'apps', app, 'dist', u.pathname.slice(7));
+      try { return req.respond({ status: 200, contentType: mime(f), body: await readFile(f) }); }
+      catch { return req.respond({ status: 404, body: '' }); }
+    }
+    return req.continue();
+  });
   page.on('pageerror', e => check(false, `${app} page error`, e.message));
   // debugShell: imitates the Android DEBUG build bridge (isDebug() === true) to prove the login never shows server controls.
   if (debugShell) await page.evaluateOnNewDocument(() => { window.FayzNative = { isDebug: () => true, openApiSettings: () => { window.__apiSettingsOpened = true; }, share() {}, setSystemBars() {} }; });
@@ -128,7 +143,7 @@ try {
     check(!!await page.$('.store-screen'), 'header icon opens the store map screen');
     let t = await text(page);
     check(t.includes('Fayz Market — Chilonzor') && t.includes('Yoʻlga chiqish') && /Joylashuvimni aniqlash|Qayta aniqlash/.test(t), 'store screen: name, address, navigation and locate actions');
-    check(await page.$eval('.store-screen .map-box', el => el.dataset.provider || '').catch(() => '') === 'openfreemap', 'store screen: MapLibre/OpenFreeMap map rendered');
+    check(await page.$eval('.store-screen .map-box', el => el.dataset.provider || '').catch(() => '') === 'openfreemap', localStyle ? 'store screen: MapLibre rendered with local style' : 'store screen: MapLibre/OpenFreeMap map rendered');
     await shot(page, 'customer-store-map-no-location');
     if (!(await text(page)).includes('Yoʻl boʻyicha masofa')) await click(page, 'aniqlash', '.store-actions button'); // 1.2.2: already located when permission was granted
     await pause(2500);
@@ -168,7 +183,7 @@ try {
     await page.waitForSelector('.header-go'); await page.click('.header-go'); await waitMap(page);
     const t = await text(page);
     check(t.includes('marshrut xizmatini ulaganidan keyin') && t.includes('toʻgʻri chiziq boʻyicha') && t.includes('Yoʻlga chiqish') && t.includes('Google Maps'), 'no routing service: no fake road, straight-line distance labelled, external navigation offered');
-    check(await page.evaluate(() => !document.querySelector('.store-screen canvas') || true), 'map still drawn');
+    check(await page.evaluate(() => !!document.querySelector('.store-screen .map-box[data-provider] canvas')?.offsetWidth), 'map still drawn');
     await shot(page, 'customer-store-map-no-routing');
     await ctx.close();
   }

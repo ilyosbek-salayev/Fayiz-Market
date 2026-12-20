@@ -122,7 +122,7 @@ try {
   clear(cust); clear(staff);
   pub.ws.send(fix());
   const sLoc = await waitFor(staff, m => m.type === 'LOCATION_UPDATE'), cLoc = await waitFor(cust, m => m.type === 'LOCATION_UPDATE');
-  check(sLoc?.position?.lat && cLoc && cLoc.position === null, 'before pickup: staff see the position, the customer gets no position', JSON.stringify({ s: !!sLoc?.position, c: cLoc?.position }));
+  check(sLoc?.position?.lat && sLoc.progress?.remainingM === 2000 && cLoc?.position === null && cLoc.progress === null && cLoc.route === null, 'before pickup: staff see the position and progress, the customer gets neither the store route nor its ETA');
   await act(A.id, 'pickup'); await act(A.id, 'depart');
   const st = await waitFor(cust, m => m.type === 'DELIVERY_STATUS_UPDATE' && m.status === 'on_the_way');
   check(!!st, 'status changes reach the customer as DELIVERY_STATUS_UPDATE (on_the_way)');

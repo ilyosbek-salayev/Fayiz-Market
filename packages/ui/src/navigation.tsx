@@ -61,10 +61,10 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
   return speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang === 'ru' ? 'ru' : 'uz')) || null;
 }
 
-type Props = { request: Request; orderId: number; destination: LatLng; leg: 'to_store' | 'to_customer'; profile: Profile; onClose: () => void; onReport?: () => void; mapsKey?: string };
+type Props = { request: Request; orderId: number; destination: LatLng; leg: 'to_store' | 'to_customer'; nextRouteVersion: () => number; profile: Profile; onClose: () => void; onReport?: () => void; mapsKey?: string };
 
 /** Full-screen in-app navigation for one delivery leg. */
-export function NavigationScreen({ request, orderId, destination, leg, profile, onClose, mapsKey }: Props) {
+export function NavigationScreen({ request, orderId, destination, leg, nextRouteVersion, profile, onClose, mapsKey }: Props) {
   const maps = useMapsConfig(), nav = maps.navigation!;
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState(''); const [errorCode, setErrorCode] = useState(''); const [info, setInfo] = useState('');
@@ -74,7 +74,7 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
   const [lang, setLang] = useState<Lang>(savedLang);
   const [voice, setVoice] = useState(() => { try { return localStorage.getItem(VOICE_KEY) === '1'; } catch { return false; } });
   const [reporting, setReporting] = useState(false); const [reportNote, setReportNote] = useState(''); const [reportMsg, setReportMsg] = useState('');
-  const meta = useRef<{ graphVersion: string; mapVersion: string; overlayVersion: string; routeId: string; syncVersion: number; liveRouteVersion: number; lastSync: number; lastEtaAt: number; spoken: string }>({ graphVersion: '', mapVersion: '', overlayVersion: '0', routeId: `o${orderId}-${Date.now().toString(36)}`, syncVersion: 0, liveRouteVersion: 0, lastSync: 0, lastEtaAt: 0, spoken: '' });
+  const meta = useRef<{ graphVersion: string; mapVersion: string; overlayVersion: string; routeId: string; liveRouteVersion: number; lastSync: number; lastEtaAt: number; spoken: string }>({ graphVersion: '', mapVersion: '', overlayVersion: '0', routeId: `o${orderId}-${Date.now().toString(36)}`, liveRouteVersion: 0, lastSync: 0, lastEtaAt: 0, spoken: '' });
   const started = useRef(false);
 
   // Route sync: a new route version, a status change or ≥60 s with a moved ETA → one small POST. Never order status.
@@ -88,8 +88,8 @@ export function NavigationScreen({ request, orderId, destination, leg, profile, 
     const changed = !!polyline || Math.abs(etaAt - m.lastEtaAt) > 60_000;
     if (!polyline && (now - m.lastSync < 60_000 || !changed) && status === 'ROUTE_READY') return;
     if (status === 'ROUTE_READY' && !lastPolyline.current) return;
-    m.syncVersion++; m.lastSync = now; m.lastEtaAt = etaAt;
-    const body: RouteSync = { v: ROUTE_SYNC_VERSION, routeId: m.routeId, version: m.syncVersion, profile, leg, mapVersion: m.mapVersion, graphVersion: m.graphVersion, overlayVersion: m.overlayVersion,
+    m.lastSync = now; m.lastEtaAt = etaAt;
+    const body: RouteSync = { v: ROUTE_SYNC_VERSION, routeId: m.routeId, version: nextRouteVersion(), profile, leg, mapVersion: m.mapVersion, graphVersion: m.graphVersion, overlayVersion: m.overlayVersion,
       polyline: lastPolyline.current || '', distanceM: lastDistance.current, durationS: Math.round(st.eta?.remainingS ?? st.durationS ?? 0), etaAt: new Date(etaAt).toISOString(),
       etaLowS: st.eta?.lowS ?? 0, etaHighS: st.eta?.highS ?? 0, confidence: st.eta?.confidence ?? 'low', createdAt: new Date().toISOString(), observedAt: st.gps.last ? new Date(st.gps.last.at).toISOString() : null, status };
     try { await request(`/courier/deliveries/${orderId}/route-sync`, { method: 'POST', body: JSON.stringify(body) }); if (body.polyline && status === 'ROUTE_READY') m.liveRouteVersion = body.version; } catch { /* best effort — the courier's navigation continues */ }

@@ -22,6 +22,7 @@ import { PasswordPanel, useNotifications, type Request } from './expansion';
 
 type Row = { id: number; status: string; version: number; assignedAt: string; updatedAt: string; orderNumber: string; total: number; address: string; itemCount: number };
 type Detail = {
+  routeVersion?: number;
   delivery: { id: number; status: string; version: number; assignedAt: string; acceptedAt: string | null; pickedUpAt: string | null; arrivedAt: string | null; handedOverAt: string | null; confirmedAt: string | null };
   order: { orderNumber: string; total: number; status: string; createdAt: string; items: { name: string; quantity: number; price: number }[]; customerName: string; phone: string | null; address: string | null; details: string | null; note: string | null; location: LatLng | null };
   pickup: { address: string; lat: number | null; lng: number | null };
@@ -46,6 +47,8 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
   const mapsCfg = useMapsConfig();
   // Never share an offline destination with another sign-in, even after a late response.
   const detailCache = useRef(new Map<number, Detail>()).current;
+  // Route sync versions belong to a delivery, even when its navigation screen is closed between legs.
+  const routeVersions = useRef(new Map<number, number>()).current;
   const [tab, setTab] = useState<'active' | 'history' | 'profile'>('active');
   const [rows, setRows] = useState<Row[] | null>(null); const [openId, setOpenId] = useState(0); const [error, setError] = useState('');
   const [banner, setBanner] = useState(''); const [bellOpen, setBellOpen] = useState(false);
@@ -69,7 +72,12 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
     // Multi-stop (dispatcher-approved order): active deliveries follow the stop sequence.
     .sort((x, y) => tab === 'active' && stops.length ? (stops.indexOf(x.id) + 1 || 99) - (stops.indexOf(y.id) + 1 || 99) : 0);
   useBackClose(!!openId, () => { setOpenId(0); void load(); });
-  if (openId) return <CourierDetail key={openId} detailCache={detailCache} id={openId} request={request} mapsKey={mapsKey} tracker={tracker} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
+  const nextRouteVersion = () => {
+    const version = Math.max(routeVersions.get(openId) ?? 0, detailCache.get(openId)?.routeVersion ?? 0) + 1;
+    routeVersions.set(openId, version);
+    return version;
+  };
+  if (openId) return <CourierDetail key={openId} detailCache={detailCache} id={openId} request={request} mapsKey={mapsKey} tracker={tracker} nextRouteVersion={nextRouteVersion} onChanged={load} onBack={() => { setOpenId(0); void load(); }} />;
   return <div className="courier-shell">
     <header className="courier-top glass"><BrandMark size={40} /><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli · {me.name || me.email}</span></div>
       <HintButton hint="Yangilash" hintText="Yetkazmalar roʻyxatini qayta oladi" className="icon-btn" onClick={load}><Icon name="refresh" size={20} /></HintButton>
@@ -100,7 +108,7 @@ export function CourierApp({ connected, request, me, onLogout, onLock, mapsKey, 
   </div>;
 }
 
-function CourierDetail({ detailCache, id, request, mapsKey, tracker, onBack, onChanged }: { detailCache: Map<number, Detail>; id: number; request: Request; mapsKey?: string; tracker: Tracker; onBack: () => void; onChanged: () => Promise<void> }) {
+function CourierDetail({ detailCache, id, request, mapsKey, tracker, nextRouteVersion, onBack, onChanged }: { detailCache: Map<number, Detail>; id: number; request: Request; mapsKey?: string; tracker: Tracker; nextRouteVersion: () => number; onBack: () => void; onChanged: () => Promise<void> }) {
   const [data, setData] = useState<Detail | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [declining, setDeclining] = useState(false); const [reason, setReason] = useState('');
   const [route, setRoute] = useState<{ text: string; ok: boolean } | null>(null);
@@ -130,6 +138,7 @@ function CourierDetail({ detailCache, id, request, mapsKey, tracker, onBack, onC
   const { delivery: d, order: o, pickup } = data;
   const store = pickup.lat != null && pickup.lng != null ? { lat: pickup.lat, lng: pickup.lng } : null;
   const beforePickup = ['assigned', 'accepted'].includes(d.status);
+  const routeStage = beforePickup || d.status === 'picked_up' || d.status === 'on_the_way';
   const target = beforePickup ? store : o.location;
   const markers: MapMarker[] = [];
   if (o.location) markers.push({ ...o.location, kind: 'destination', title: 'Mijoz' });
@@ -139,19 +148,16 @@ function CourierDetail({ detailCache, id, request, mapsKey, tracker, onBack, onC
     ? (['Xaritada manzil belgilanmagan', 'Matnli manzilni tekshiring yoki mijozga qoʻngʻiroq qiling.', 'pin'] as [string, string, IconName])
     : stepCards[d.status] || [deliveryNames[d.status] || d.status, '', 'courier' as IconName];
   const call = o.phone ? () => openExternal(`tel:${o.phone}`) : null;
-  // Primary action per step (mockups delivery 02–06). Navigation only opens a directions link; it never changes the
-  // delivery state. Without a map pin there is no route — the call button takes its place.
+  // Only explicit delivery actions advance the order. Both store stages use the same in-app route.
   const state = actions[d.status]?.[0];
   const stateBtn = (primary: boolean) => state && <button key={state[0]} className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-lg btn-block`} disabled={busy} onClick={() => act(state[0])}>{busy ? <span className="spinner" /> : <Icon name={state[2]} size={20} />}{state[1]}</button>;
-  if (navOpen && target) return <div className="courier-shell"><NavigationScreen request={request} orderId={id} destination={target} leg={beforePickup ? 'to_store' : 'to_customer'} profile={profile} mapsKey={mapsKey} onClose={() => setNavOpen(false)} /></div>;
-  // With the Fayz navigation flag on, the primary button opens in-app navigation; the external maps link stays as a
-  // fallback (always available, needs no key). The legacy routing API is never called in that mode.
-  const navBtn = target ? (navOn ? <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => setNavOpen(true)}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
-    : <button key="nav" className="btn btn-primary btn-lg btn-block" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>)
-    : !beforePickup && call ? <button key="call" className="btn btn-primary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Mijozga qoʻngʻiroq qilish</button> : null;
+  if (navOpen && navOn && routeStage && target) return <div className="courier-shell"><NavigationScreen request={request} orderId={id} destination={target} leg={beforePickup ? 'to_store' : 'to_customer'} nextRouteVersion={nextRouteVersion} profile={profile} mapsKey={mapsKey} onClose={() => setNavOpen(false)} /></div>;
+  const navBtn = target && navOn
+    ? <button key="nav" className={d.status === 'assigned' ? 'btn btn-secondary' : 'btn btn-primary btn-lg btn-block'} onClick={() => setNavOpen(true)}><Icon name="navigation" size={20} />{beforePickup ? 'Doʻkonga navigatsiya' : 'Mijozga navigatsiya'}</button>
+    : !target && !beforePickup && call ? <button key="call" className="btn btn-primary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Mijozga qoʻngʻiroq qilish</button> : null;
   const buttons = d.status === 'assigned' ? (declining ? [] : [<button key="decline" className="btn btn-secondary btn-lg btn-block" onClick={() => setDeclining(true)}>Rad etish</button>, stateBtn(true)])
     : d.status === 'arrived' ? [call && <button key="call2" className="btn btn-secondary btn-lg btn-block" onClick={call}><Icon name="phone" size={20} />Qoʻngʻiroq</button>, stateBtn(true)]
-    : ['accepted', 'picked_up', 'on_the_way'].includes(d.status) ? (navBtn ? [stateBtn(false), navBtn] : [stateBtn(true)]) : [];
+    : routeStage ? (navBtn ? [stateBtn(false), navBtn] : [stateBtn(true)]) : [];
   return <div className="courier-shell">
     <header className="courier-top glass"><HintButton hint="Orqaga" hintText="Yetkazmalar roʻyxatiga qaytish" className="icon-btn" onClick={onBack}><Icon name="back" /></HintButton><div><strong>Fayz Market</strong><span className="t-caption">Kuryer paneli</span></div></header>
     <div className="page-head courier-head"><div className="topbar-title"><h1>Kuryer · <span className="num">{o.orderNumber}</span></h1><p>Yetkazma tafsiloti · {deliveryNames[d.status] || d.status}</p></div></div>
@@ -166,13 +172,17 @@ function CourierDetail({ detailCache, id, request, mapsKey, tracker, onBack, onC
       {buttons}
       {d.status === 'assigned' && declining && <div className="form-stack"><Field label="Rad etish sababi"><textarea className="input" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Masalan: mashina buzildi" /></Field><div className="form-actions"><button className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => act('decline', { reason: reason.trim() })}>Rad etish</button><button className="btn btn-quiet" onClick={() => setDeclining(false)}>Orqaga</button></div></div>}
     </div>}
-    {target && d.status === 'assigned' && <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="navigation" size={18} />Doʻkonga navigatsiya</button></div>}
-    {target && navOn && ['accepted', 'picked_up', 'on_the_way'].includes(d.status) && <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="directions" size={18} />Tashqi xarita ilovasida ochish</button></div>}
+    {beforePickup && !store && <p className="t-caption" role="status">Doʻkon xaritada belgilanmagan. {pickup.address}</p>}
+    {routeStage && target && <>
+      {d.status === 'assigned' && navBtn}
+      {!navOn && <p className="t-caption" role="status">Fayz navigatsiyasi yoqilmagan. Xohlasangiz, tashqi xaritadan foydalaning.</p>}
+      <div className="nav-row"><button className="btn btn-quiet" onClick={() => openExternal(directionsLink(target, tracker.last))}><Icon name="directions" size={18} />Tashqi xarita ilovasida ochish</button></div>
+    </>}
     {target && !beforePickup && !navOn && <div className="nav-row"><button className="btn btn-quiet" onClick={loadRoute}><Icon name="map" size={18} />Masofa va vaqt</button></div>}
     {route && <p className={`t-caption route-line ${route.ok ? '' : 'bad'}`}>{route.text}</p>}
     <section className="panel courier-facts">
       {o.address && <div className="info-line"><Icon name="pin" size={18} /><div><strong>{o.address}</strong>{o.details && <span className="t-caption">{o.details}</span>}{o.location && <span className="t-caption num">{formatCoords(o.location)}</span>}</div></div>}
-      <div className="info-line"><Icon name="user" size={18} /><div><strong>{o.customerName}</strong>{o.note && <span className="t-caption">Izoh: {o.note}</span>}</div>{o.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${o.phone}`)}><Icon name="phone" size={16} />Qoʻngʻiroq</button>}</div>
+      <div className="info-line"><Icon name="user" size={18} /><div><strong>{o.customerName}</strong>{o.phone && ACTIVE.includes(d.status) && <span className="num">{o.phone}</span>}{o.note && <span className="t-caption">Izoh: {o.note}</span>}</div>{o.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${o.phone}`)}><Icon name="phone" size={16} />Qoʻngʻiroq</button>}</div>
       {store && beforePickup && <div className="info-line"><Icon name="box" size={18} /><div><strong>Olib ketish: doʻkon</strong><span className="t-caption">{pickup.address || formatCoords(store)}</span></div></div>}
       <ul className="line-items">{o.items.map((item, i) => <li key={i}><span className="li-name">{item.name}<span className="t-caption num"> × {item.quantity}</span></span><span className="num">{money(item.price * item.quantity)}</span></li>)}</ul>
       <div className="li-total"><span>Buyurtma summasi</span><strong className="num">{money(o.total)}</strong></div>

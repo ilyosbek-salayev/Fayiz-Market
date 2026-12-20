@@ -8,7 +8,7 @@ import { ACTIVE, FINISHED, REASSIGNABLE, TRACKABLE, courierTransitions, nextDeli
 import { notify, pushCustomer } from './push';
 import { customerPaymentView } from './payments';
 import { computeRoute, routingProvider } from './routing';
-import { customerRouteView, deleteRoute, registerRouteSync } from './navigation';
+import { courierRouteVersion, customerRouteView, deleteRoute, registerRouteSync } from './navigation';
 import { liveAfterTransition, liveFlag, registerLiveFix } from './live';
 
 type OrderRow = { id: number; order_number: string; customer_name: string; phone: string; address: string; note: string; status: string; total: number; created_at: string; customer_id: number | null; delivery_lat: number | null; delivery_lng: number | null; delivery_details: string; delivery_fee_pending?: number; discount_total?: number; fulfillment?: 'delivery' | 'pickup'; payment_method?: 'cash' | 'card_terminal' | 'bank_transfer' | 'payme' | 'click'; payment_status?: string; paid_at?: string | null; payment_note?: string; delivery_fee?: number };
@@ -244,6 +244,7 @@ export function registerDelivery(app: App) {
     const order = (await c.env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(id).first<OrderRow>())!;
     const active = ACTIVE.includes(delivery!.status) || delivery!.status === 'handed_over';
     return c.json({
+      routeVersion: ACTIVE.includes(delivery!.status) ? await courierRouteVersion(c.env, id, me.id).catch(() => 0) : 0,
       delivery: { id, status: delivery!.status, version: delivery!.version, assignedAt: delivery!.assigned_at, acceptedAt: delivery!.accepted_at, pickedUpAt: delivery!.picked_up_at, arrivedAt: delivery!.arrived_at, handedOverAt: delivery!.handed_over_at, confirmedAt: delivery!.confirmed_at },
       order: {
         orderNumber: order.order_number, total: order.total, status: order.status, createdAt: order.created_at, items: await items(c.env.DB, id),

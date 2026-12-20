@@ -36,8 +36,13 @@ try {
   await call('/admin/store',{placeName:'QA',address:'Test markazi',lat:41.31,lng:69.28},admin,'PUT');
   await call('/admin/payment-settings',{cash:true,cardTerminal:true,bankTransfer:false,bankTransferDetails:'',pickup:true,deliveryFeeMode:'fixed',deliveryFee:15000},admin,'PUT');
   site = await serveApps(worker.API,18612);
+  let loseOrderReply = false;
   server = createServer({cert,key:readFileSync(path.join(dir,'key'))},(req,res) => {
     const upstream = request({host:'127.0.0.1',port:18612,path:req.url,method:req.method,headers:req.headers}, r => {
+      if (loseOrderReply && req.method==='POST' && req.url==='/orders' && r.statusCode < 300) {
+        loseOrderReply = false;
+        r.resume(); res.destroy(); return; // The database committed before the connection failed.
+      }
       if (req.url.startsWith('/app/')) for (const line of headers.trim().split('\n')) {
         const i=line.indexOf(':'); res.setHeader(line.slice(0,i).trim(),line.slice(i+1).trim());
       }
@@ -54,7 +59,7 @@ try {
   async function scenario(mode, width, test) {
     const context = await browser.createBrowserContext();
     try {
-      if (mode==='denied' || mode==='manual') await context.overridePermissions(origin,[]);
+      if (['denied','manual','zoom','retry'].includes(mode)) await context.overridePermissions(origin,[]);
       else if (mode!=='prompt' && mode!=='allow') await context.overridePermissions(origin,['geolocation']);
       const p = await context.newPage();
       p.setDefaultTimeout(10000);
@@ -116,6 +121,26 @@ try {
     assert.equal(order.address,street);
     assert.ok(order.location==null);
   };
+  await scenario('zoom',1280,async ({p,checkout,click})=>{
+    await checkout();
+    await click('Xaritadan tanlash','.loc-choice button');
+    const zoom = '.address-sheet .map-box[data-provider] .maplibregl-ctrl-zoom-';
+    await p.waitForSelector(zoom+'in',{visible:true});
+    const expectNoPick = async () => {
+      await pause(900); // Let the camera finish moving before checking the pin.
+      assert.deepEqual(await p.evaluate(()=>({
+        selected: !!document.querySelector('.address-sheet .loc-summary'),
+        disabled: [...document.querySelectorAll('.sheet-foot button')].find(b=>b.textContent.includes('Shu joyni tasdiqlash')).disabled,
+      })),{selected:false,disabled:true});
+    };
+    await expectNoPick();
+    await p.click(zoom+'in');
+    await expectNoPick();
+    await p.click(zoom+'out');
+    await expectNoPick();
+    await p.setViewport({width:1100,height:700});
+    await expectNoPick();
+  });
   await scenario('granted',1280,async ({p,checkout,calls,click,submit})=>{
     await checkout();
     await p.waitForSelector('.address-sheet .loc-summary');
@@ -170,6 +195,26 @@ try {
     await p.waitForSelector('textarea[autocomplete=street-address]:focus');
     await p.keyboard.type(street);
     await textOnly(submit);
+  });
+  await scenario('retry',390,async ({p,checkout,click,submit})=>{
+    const count = () => worker.sql('SELECT COUNT(*) AS n FROM orders')[0].n;
+    const before = count();
+    await checkout();
+    await click('Manzilni yozish','.loc-choice button');
+    await p.type('textarea[autocomplete=street-address]',street);
+    const cart = await p.evaluate(()=>localStorage.fayz_cart);
+    assert.equal(Object.values(JSON.parse(cart)).length,1);
+    await p.setOfflineMode(true);
+    await click('Buyurtmani yuborish','.sheet-foot button');
+    await p.waitForFunction(()=>document.querySelector('.sheet .banner-error')?.innerText.includes('Internet yoʻq'));
+    assert.equal(await p.evaluate(()=>localStorage.fayz_cart),cart);
+    assert.equal(count(),before);
+    await p.setOfflineMode(false);
+    loseOrderReply = true;
+    await textOnly(submit);
+    assert.equal(loseOrderReply,false);
+    assert.equal(count(),before+1);
+    await p.waitForFunction(()=>localStorage.fayz_cart==='{}');
   });
   await scenario('inaccurate',390,async ({p,checkout,click,submit})=>{
     await checkout();

@@ -125,6 +125,12 @@ try {
       const filled = await page.$eval('.address-sheet textarea', e => e.value);
       check(filled.includes(house[1]) && /Aniq uy/.test(await text(page)), 'selecting it fills the address and says «Aniq uy»', filled);
     } else check(false, 'index has a house on Al-Xorazmiy street');
+    // The nearest house is not the place the customer selected from search.
+    await page.type('.map-search input', 'MIR JAXON');
+    await page.waitForFunction(() => [...document.querySelectorAll('.map-search-results button')].some(b => b.innerText.includes('MIR JAXON')));
+    await clickText(page, 'MIR JAXON', '.map-search-results button');
+    await pause(2500); // allow reverse lookup after the camera settles
+    check((await page.$eval('.address-sheet textarea', e => e.value)).includes('MIR JAXON'), 'selected POI keeps its name after reverse lookup');
     // delivery area warning (8 km): Khiva is ~28 km away
     await page.type('.map-search input', 'Xiva'); await pause(1500);
     await page.evaluate(() => [...document.querySelectorAll('.map-search-results button')].find(b => /Aholi punkti/.test(b.innerText))?.click()); await pause(2500);

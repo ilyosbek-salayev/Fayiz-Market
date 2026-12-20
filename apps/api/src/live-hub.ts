@@ -156,7 +156,7 @@ export class LiveSession {
     if (role === 'staff') return e;
     const hide = !CUSTOMER_TRACKABLE.includes(meta.status) || e.waitingOtherStop === true;
     if (!hide) return e;
-    return { ...e, position: null, progress: e.waitingOtherStop ? null : e.progress, route: CUSTOMER_TRACKABLE.includes(meta.status) && !e.waitingOtherStop ? e.route : null };
+    return { ...e, position: null, progress: null, route: null };
   }
   private broadcast(partial: Partial<LiveEvent> & { type: LiveEvent['type'] }, meta: LiveMeta) {
     const e = this.event(partial.type, meta, partial);

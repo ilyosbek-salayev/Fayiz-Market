@@ -40,6 +40,11 @@ try {
   const OWNER = { email: 'p04-owner@example.invalid', password: 'Phase04Owner-2026-check' }, MANAGER = { email: 'p04-manager@example.invalid', password: 'Phase04Manager-2026-check' }, COURIER = { email: 'p04-courier@example.invalid', password: 'Phase04Courier-2026-check' };
   await call('/admin/bootstrap', 'POST', OWNER);
   const owner = 'Bearer ' + (await call('/admin/login', 'POST', OWNER)).data.token;
+  // The courier button checks below exercise in-app directions on this disposable Worker.
+  for (const key of ['map_engine', 'navigation']) {
+    const result = await call('/admin/features/' + key, 'PUT', { enabled: true }, owner);
+    check(result.status === 200, 'local fixture enables ' + key, result.status);
+  }
   await call('/admin/users', 'POST', { ...MANAGER, role: 'manager', name: 'Menejer' }, owner);
   const courierId = (await call('/admin/users', 'POST', { ...COURIER, role: 'courier', name: 'Aziz Kuryer', phone: '+998901112233' }, owner)).data.id;
   const cat = (await call('/admin/categories', 'POST', { name: 'Kabellar', slug: 'kabellar' }, owner)).data.id;

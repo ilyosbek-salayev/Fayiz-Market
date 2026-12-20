@@ -54,7 +54,15 @@ public class LiveLocationService extends Service implements LocationListener {
 
   public static boolean isRunning() { return running; }
 
+  private static boolean canStart(Context ctx, String api, String token, long[] orders) {
+    return api != null && api.startsWith("https://") && token != null && token.matches("[a-f0-9]{64}")
+        && orders != null && orders.length > 0
+        && (Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+  }
+
   public static void start(Context ctx, String api, String token, long[] orders) {
+    // Android requires foreground promotion after startForegroundService, even for a rejected start.
+    if (!canStart(ctx, api, token, orders)) { stop(ctx); return; }
     Intent i = new Intent(ctx, LiveLocationService.class).putExtra("api", api).putExtra("token", token).putExtra("orders", orders);
     if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i); else ctx.startService(i);
   }
@@ -65,12 +73,11 @@ public class LiveLocationService extends Service implements LocationListener {
 
   @Override public int onStartCommand(Intent intent, int flags, int startId) {
     if (intent == null || ACTION_STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
-    if (!permitted()) { stopSelf(); return START_NOT_STICKY; }
     api = intent.getStringExtra("api");
     token = intent.getStringExtra("token");
     long[] o = intent.getLongArrayExtra("orders");
     orders = o == null ? new long[0] : o;
-    if (api == null || !api.startsWith("https://") || token == null || !token.matches("[a-f0-9]{64}") || orders.length == 0) { stopSelf(); return START_NOT_STICKY; }
+    if (!canStart(this, api, token, orders)) { stopSelf(); return START_NOT_STICKY; }
     startInForeground();
     if (!running) {
       running = true;
@@ -83,10 +90,6 @@ public class LiveLocationService extends Service implements LocationListener {
       } catch (SecurityException e) { stopSelf(); }
     }
     return START_NOT_STICKY;
-  }
-
-  private boolean permitted() {
-    return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
   }
 
   private void startInForeground() {

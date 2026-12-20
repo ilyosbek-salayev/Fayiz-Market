@@ -66,12 +66,13 @@ export function useLiveCourier(apiBase: string, token: string, deliveries: { id:
     return () => { window.removeEventListener('online', online); document.removeEventListener('visibilitychange', online); };
   }, [key, token, enabled]);
   // Android (flag background_location): the visible foreground service keeps sending while the screen is off. Started
-  // only from the open app for active deliveries, stopped when none is left, on pause and on sign-out.
+  // after the foreground watch has obtained permission and a fix, including a first-time grant.
+  const gpsReady = view.state === 'on';
   useEffect(() => {
     if (!background || !liveLocationSupported()) return;
-    if (key && token && !paused.current) liveLocationStart(apiBase, token, key.split(',').map(Number)); else liveLocationStop();
+    if (key && token && gpsReady && !paused.current) liveLocationStart(apiBase, token, key.split(',').map(Number)); else liveLocationStop();
     return () => liveLocationStop();
-  }, [key, background, token, view.paused]);
+  }, [key, background, token, apiBase, gpsReady, view.paused]);
   // close everything on unmount (sign-out, app closed)
   useEffect(() => () => { for (const c of conns.current.values()) { window.clearTimeout(c.timer); c.state = 'ended'; try { c.ws?.close(1000, 'bye'); } catch { /* */ } } conns.current.clear(); }, []);
 

@@ -21,7 +21,11 @@ try {
   const order = async who => (await post('/orders', { customerName: 'Ali Maxfiy', phone: '+998901234567', address: 'Urganch, Maxfiy koʻcha 5', note: 'maxfiy izoh', items: [{ productId: pid, quantity: 1 }], paymentMethod: 'cash' }, who?.auth)).data.order, set = (o, status) => call(`/admin/orders/${o.id}/status`, { method: 'PATCH', auth: owner, body: { status } }), to = async (...t) => { await pause(700); return got.filter(m => t.includes(m.token)); }, flag = async on => { await put('/admin/features/customer_web_push', { enabled: on }, owner); await pause(31_000); };
   const T = tok('ali'), G = tok('guli'), PHONE = tok('android'), reg = (t, who, x = {}) => post('/customer/web-push', { token: t, ...x }, who?.auth);
   // ---------- off ----------
-  check(!('webPush' in (await call('/storefront')).data) && (await reg(T, ali)).status === 404 && rows().length === 0, 'switched off: the site is told nothing, no browser can register'); await post('/customer/push-token', { token: PHONE, platform: 'android' }, ali.auth);
+  check(!('webPush' in (await call('/storefront')).data) && (await reg(T, ali)).status === 404 && rows().length === 0, 'switched off: the site is told nothing, no browser can register');
+  // Browser logout must revoke only its own session. The phone signs in independently.
+  const phoneLogin = await post('/auth/login', { phone: ali.phone, password: 'Mijoz-parol-2026' });
+  const phoneAuth = 'Customer ' + phoneLogin.data.token;
+  check(phoneLogin.status === 200 && phoneAuth !== ali.auth && (await post('/customer/push-token', { token: PHONE, platform: 'android' }, phoneAuth)).status === 200, 'Android uses a separate session of the same customer');
   await flag(true);
   check((await call('/storefront')).data.webPush === true, 'switched on (local preview only): the site may offer it');
   // ---------- registration ----------

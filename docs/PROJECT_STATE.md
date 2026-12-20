@@ -7,9 +7,9 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 | Item | State |
 |---|---|
 | User-facing version | **1.2.4** (version lock — [PRODUCTION_RULES.md](PRODUCTION_RULES.md)) |
-| Git | `main` = `origin/main`; About module `8a9461f`, iOS target `5066408` (see git log) |
-| Production Worker | `fayz-market-api`; `GET /health` shows the exact commit/deployment. Every push of `main` deploys (Workers Builds). Rollback floor `4f030d8e` (OrderHub) |
-| Production D1 | `fayz-market`, migrations **0001–0011** applied (0011 analytics on 2026-12-09 16:57Z) |
+| Git | 2026-12-20 local and GitHub `main` at `cceb12a`. GitHub reports default branch `feat/v1-complete`. [Production verification failed](https://github.com/ilyosbek-salayev/Fayiz-Market/actions/runs/50503941330) with exit 2. |
+| Production Worker | 2026-12-20 `fayz-market-api` health reports `9c6d6b4`, deployment `79a47be0-e3ce-4ff4-b74c-bab3ece396fd`. Rollback floor `4f030d8e` (OrderHub) |
+| Production D1 | 2026-12-20 `GET /health` reports required and applied `0018_customer_web_push.sql`. Pending `0019_staff_reset.sql` stops automatic migration. See [database policy](DATABASE_POLICY.md). |
 | R2 | `fayz-market-images` — untouched |
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |
 | Secrets | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT` (set 2026-12-07; verified with an FCM validate-only call), `WEB_PUSH_VAPID_JWK` (2026-12-08, generated straight into the secret) |
@@ -40,7 +40,8 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 
 | Item | Status | Needs |
 |---|---|---|
-| Staff recovery and Android 17 (versionCode) | Local only, migration 0019 pending | Confirm upload history, Admin signing and Play policy before distribution |
+| 2026-12-20 handoff (1A/1B/1C) | Three local handoffs on the corrected working tree, no release | [QA checkpoint](QA_CHECKPOINT.md), physical devices, provider approvals, signed scope and separate database/release authorization |
+| Staff recovery and Android 17 (versionCode) | On main, migration 0019 pending in production | Confirm upload history, Admin signing and Play policy before distribution |
 | Web delivery location | Local review only, based on 7203e71 | Windows, physical browsers and live tile checks pending. See [QA checkpoint](QA_CHECKPOINT.md). |
 | 2026-12-18 handoff fixes | Local review only, release blocked | Customer Firebase client, customer cancellation policy, Developer ID and separately approved notarization. See QA_CHECKPOINT.md. |
 | Android foreground location consent | Local patch based on c540a3e, uncommitted; JVM 30/30 + origin 9/9 and both debug builds PASS; runtime NOT TESTED — [QA_CHECKPOINT.md](QA_CHECKPOINT.md) | Emulator and physical-device user-entry-point checks; not released |

@@ -152,15 +152,32 @@ export const formatDuration = (s: number) => s < 3600 ? t('{0} daqiqa', Math.max
 /** Common surface both providers implement, so markers/fit/picker logic is written once. */
 type Engine = { setMarkers(m: MapMarker[], camera: CameraMove, route: RouteLine | null): void; panTo(p: LatLng): void; destroy(): void };
 
-async function googleEngine(el: HTMLElement, key: string, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean, onAddress?: (a: string) => void): Promise<Engine> {
+type PickerMove = (p: LatLng, source: 'pan' | 'center') => void;
+function isPanKey(e?: Event) {
+  return e instanceof KeyboardEvent && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.startsWith('Arrow');
+}
+
+async function googleEngine(el: HTMLElement, key: string, center: LatLng | null | undefined, picker: boolean, onMove: PickerMove, onAddress?: (a: string) => void): Promise<Engine> {
   const google = await loadGoogleMaps(key);
   const map = new google.maps.Map(el, { center: center || DEFAULT_CENTER, zoom: center ? 16 : 12, disableDefaultUI: true, zoomControl: true, gestureHandling: 'greedy', clickableIcons: false });
   let drawn: any[] = []; let timer: number | undefined; let line: any = null;
-  if (picker) map.addListener('idle', () => {
-    const c = map.getCenter(); const p = { lat: c.lat(), lng: c.lng() };
-    if (!onIdle(p)) return; // not a pick (first load, resize): no point and no guessed address
+  const geocode = (p: LatLng) => {
     if (onAddress) { window.clearTimeout(timer); timer = window.setTimeout(() => new google.maps.Geocoder().geocode({ location: p }).then((r: any) => onAddress(r.results?.[0]?.formatted_address || '')).catch(() => onAddress('')), 700); }
-  });
+  };
+  let panStart: ReturnType<typeof map.getCenter> | undefined;
+  const keydown = (e: KeyboardEvent) => { if (isPanKey(e)) panStart = map.getCenter(); };
+  if (picker) {
+    el.addEventListener('keydown', keydown, true);
+    map.addListener('dragstart', () => { panStart = map.getCenter(); });
+    map.addListener('zoom_changed', () => { panStart = undefined; });
+    map.addListener('idle', () => {
+      const from = panStart; panStart = undefined;
+      const c = map.getCenter();
+      if (!from || from.equals(c)) return;
+      const p = { lat: c.lat(), lng: c.lng() };
+      onMove(p, 'pan'); geocode(p);
+    });
+  }
   return {
     setMarkers(markers, camera, route) {
       drawn.forEach(m => m.setMap(null)); line?.setMap(null); line = null;
@@ -170,12 +187,12 @@ async function googleEngine(el: HTMLElement, key: string, center: LatLng | null 
       if (camera === 'fit') { const b = new google.maps.LatLngBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, 56); }
       else if (camera === 'center' && markers[0]) map.setCenter(markers[0]);
     },
-    panTo: p => map.panTo(p),
-    destroy: () => { window.clearTimeout(timer); drawn.forEach(m => m.setMap(null)); line?.setMap(null); },
+    panTo: p => { panStart = undefined; map.panTo(p); geocode(p); },
+    destroy: () => { el.removeEventListener('keydown', keydown, true); window.clearTimeout(timer); drawn.forEach(m => m.setMap(null)); line?.setMap(null); },
   };
 }
 
-async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefined, picker: boolean, onIdle: (p: LatLng) => boolean, independent = false): Promise<Engine> {
+async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefined, picker: boolean, onMove: PickerMove, independent = false): Promise<Engine> {
   if (!webglAvailable()) throw new Error(t('Bu qurilmada WebGL yoʻq — xarita chizilmaydi'));
   const ml = await loadMapLibre();
   let style: unknown = OPENFREEMAP_STYLE, start = center || DEFAULT_CENTER;
@@ -200,7 +217,19 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
     const field = map.getLayoutProperty(layer.id, 'text-field');
     if (field && JSON.stringify(field).includes('"name')) map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:uz'], ['get', 'name:latin'], ['get', 'name']]);
   }
-  if (picker) map.on('moveend', () => { const c = map.getCenter(); onIdle({ lat: c.lat, lng: c.lng }); });
+  if (picker) {
+    // Pinch can drag and zoom in the same gesture. Only a deliberate pan moves the pin.
+    let dragged = false, zoomed = false;
+    map.on('dragstart', () => { dragged = true; });
+    map.on('zoomstart', () => { zoomed = true; });
+    map.on('moveend', ({ originalEvent }: { originalEvent?: Event }) => {
+      const pick = !zoomed && (dragged || isPanKey(originalEvent));
+      dragged = zoomed = false;
+      if (!pick) return;
+      const c = map.getCenter();
+      onMove({ lat: c.lat, lng: c.lng }, 'pan');
+    });
+  }
   let drawn: any[] = [];
   return {
     setMarkers(markers, camera, route) {
@@ -225,24 +254,21 @@ async function openFreeMapEngine(el: HTMLElement, center: LatLng | null | undefi
       if (camera === 'fit') { const b = new ml.LngLatBounds(); points.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 64, maxZoom: 16, duration: 0 }); }
       else if (camera === 'center' && markers[0]) map.jumpTo({ center: [markers[0].lng, markers[0].lat], zoom: Math.max(map.getZoom(), 15) });
     },
-    panTo: p => map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 16), duration: 400 }),
+    panTo: p => { map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 16), duration: 400 }); onMove(p, 'center'); },
     destroy: () => map.remove(),
   };
 }
 
 /**
  * Map with markers. In picker mode the map moves under a fixed centre pin and `onPick` receives the centre
- * after each pan; `onAddress` receives a reverse-geocoded address only on Google (OpenFreeMap has no geocoder).
- * A pick is only reported after a person touched the map (drag, pinch, zoom buttons, wheel) or after `center`
- * moved it (GPS, a saved point). A map that merely resized — the Android keyboard opening shrinks the WebView —
- * or Google's first «idle» used to report the untouched default centre as if the customer had chosen it.
+ * after a drag or keyboard pan. GPS, saved points and search results already belong to the caller.
+ * Centering can look up their address without replacing them with the camera position.
  */
 export function MapView({ apiKey, center, markers = [], route = null, picker, onPick, onAddress, fit, refit, className = '' }: { refit?: number; apiKey?: string; center?: LatLng | null; markers?: MapMarker[]; route?: RouteLine | null; picker?: boolean; onPick?: (p: LatLng) => void; onAddress?: (address: string, precision?: Precision) => void; fit?: boolean; className?: string }) {
   const maps = useMapsConfig(); const independent = maps.engine === 'fayz' && !!maps.base;
   const box = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const callbacks = useRef({ onPick, onAddress }); callbacks.current = { onPick, onAddress };
-  const touched = useRef(false), panned = useRef(false);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [provider, setProvider] = useState<MapProvider>(independent ? 'fayz' : apiKey ? 'google' : 'openfreemap');
   const [retry, setRetry] = useState(0);
@@ -250,41 +276,31 @@ export function MapView({ apiKey, center, markers = [], route = null, picker, on
   useEffect(() => {
     let cancelled = false; setState('loading');
     const el = box.current; if (!el) return;
-    const touch = () => { touched.current = true; };
-    const opts = { capture: true, passive: true };
-    const kinds = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
-    kinds.forEach(k => el.addEventListener(k, touch, opts));
     let lookup: number | undefined;
-    const idle = (p: LatLng) => {
-      if (!touched.current && !panned.current) return false;
-      panned.current = false; callbacks.current.onPick?.(p);
+    const move: PickerMove = (p, source) => {
+      if (source === 'pan') callbacks.current.onPick?.(p);
       // Independent mode: the address guess comes from the on-device OSM index (no geocoding API), with its precision.
       if (independent && maps.search && callbacks.current.onAddress) {
         window.clearTimeout(lookup);
         lookup = window.setTimeout(() => { void loadManifest().then(m => reverseLookup(mapsBaseUrl()!, regionFor(m, p), p.lat, p.lng)).then(r => { if (!cancelled) callbacks.current.onAddress?.(r?.text || '', r?.precision); }).catch(() => undefined); }, 450);
       }
-      return true;
     };
     const start = async () => {
-      if (independent) { const e = await openFreeMapEngine(el, center, !!picker, idle, true); if (!cancelled) setProvider('fayz'); return e; }
+      if (independent) { const e = await openFreeMapEngine(el, center, !!picker, move, true); if (!cancelled) setProvider('fayz'); return e; }
       if (apiKey) {
-        try { const e = await googleEngine(el, apiKey, center, !!picker, idle, a => callbacks.current.onAddress?.(a)); if (!cancelled) setProvider('google'); return e; }
+        try { const e = await googleEngine(el, apiKey, center, !!picker, move, a => callbacks.current.onAddress?.(a)); if (!cancelled) setProvider('google'); return e; }
         catch { el.replaceChildren(); /* a broken/restricted key falls back to the free map */ }
       }
-      const e = await openFreeMapEngine(el, center, !!picker, idle); if (!cancelled) setProvider('openfreemap'); return e;
+      const e = await openFreeMapEngine(el, center, !!picker, move); if (!cancelled) setProvider('openfreemap'); return e;
     };
     start().then(e => { if (cancelled) { e.destroy(); return; } engine.current = e; setState('ready'); })
       .catch(() => { if (!cancelled) setState('failed'); });
-    return () => { cancelled = true; window.clearTimeout(lookup); kinds.forEach(k => el.removeEventListener(k, touch, opts)); engine.current?.destroy(); engine.current = null; };
+    return () => { cancelled = true; window.clearTimeout(lookup); engine.current?.destroy(); engine.current = null; };
   }, [apiKey, independent, maps.base, retry]);
 
-  // The move the app starts counts as a pick for ~2 s only: if the map was already there and reports no move, the flag
-  // must not survive until a later resize (keyboard) and turn that into a pick.
   useEffect(() => {
     if (!(state === 'ready' && center && picker)) return;
-    panned.current = true; engine.current?.panTo(center);
-    const t = window.setTimeout(() => { panned.current = false; }, 2000);
-    return () => window.clearTimeout(t);
+    engine.current?.panTo(center);
   }, [state, center?.lat, center?.lng]);
   // `refit` (optional counter): fit only on the first draw and when it changes (a «recenter» tap) — live markers then
   // move without pulling the camera away from where the user is looking. Without it the previous behaviour stays.

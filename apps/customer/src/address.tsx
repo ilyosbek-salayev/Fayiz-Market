@@ -117,6 +117,7 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
   const [source, setSource] = useState<SavedAddress['source']>(suggestion ? 'gps' : initial?.source ?? 'map');
   const [text, setText] = useState(initial?.text || ''); const [details, setDetails] = useState(initial?.details || '');
   const typed = useRef(!!initial?.text); // a written address is never overwritten by the map's guess
+  const fromSearch = useRef(false);
   const gpsFix = useRef<LocationFix | null>(suggestion ?? (source === 'gps' && hasPoint(initial) ? { lat: initial.lat, lng: initial.lng, accuracy: initial.accuracy ?? 0 } : null));
   const textInput = useRef<HTMLTextAreaElement>(null);
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -125,6 +126,7 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
   const [textOnly, setTextOnly] = useState(false);
   function useText() {
     ++attempt.current;
+    fromSearch.current = false;
     gpsFix.current = null;
     setLocating(false); setPoint(null); setCenter(null); setPrecision(undefined);
     setSource('text'); setTextOnly(true); setError('');
@@ -137,6 +139,8 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
       const p = usableFix(await currentPosition(20000, id > 1 || gpsFix.current ? 0 : 30000));
       if (id !== attempt.current) return;
       setTextOnly(false);
+      if (fromSearch.current && !typed.current) setText('');
+      fromSearch.current = false;
       gpsFix.current = p; setCenter({ lat: p.lat, lng: p.lng }); setPoint(p); setSource('gps');
     } catch (e) { if (id !== attempt.current) return; useText(); setError(t('{0} Xaritani surib nuqtani tanlang yoki manzilni yozing.', friendlyError(e))); }
     finally { if (id === attempt.current) setLocating(false); }
@@ -145,6 +149,8 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
   // The map reports its centre whenever it stops moving. Moving it away from the GPS fix makes it a map pick.
   const onPick = useCallback((p: LatLng) => {
     if (!validPoint(p)) return;
+    if (fromSearch.current && !typed.current) setText('');
+    fromSearch.current = false;
     ++attempt.current;
     setLocating(false); setError('');
     if (textOnly) setCenter(p);
@@ -153,7 +159,7 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
     if (fix && distanceMeters(fix, p) < 3) { setPoint(fix); setSource('gps'); return; }
     setPoint({ lat: p.lat, lng: p.lng }); setSource('map'); setPrecision(undefined);
   }, [textOnly]);
-  const onAddress = useCallback((guess: string, how?: Precision) => { if (!typed.current) { if (guess) setText(guess); setPrecision(guess ? how : undefined); } }, []);
+  const onAddress = useCallback((guess: string, how?: Precision) => { if (!typed.current && !fromSearch.current) { if (guess) setText(guess); setPrecision(guess ? how : undefined); } }, []);
   const outside = !!(area && point && distanceMeters(area.center, point) > area.km * 1000);
   const lowAccuracy = source === 'gps' && (point?.accuracy ?? 0) > MAX_GPS_ERROR;
   const textOk = !requireText || text.trim().length >= 5;
@@ -178,7 +184,7 @@ export function AddressSheet({ apiKey, title = t('Manzil'), saved, initial, sugg
       </section>}
       <button type="button" className="btn btn-secondary btn-block" onClick={locate} disabled={locating}>{locating ? <><span className="spinner" />{t('Aniqlanmoqda...')}</> : <><Icon name="target" size={18} />{t('Joylashuvimni aniqlash (GPS)')}</>}</button>
       {error && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
-      <MapSearchBox near={point || center} onSelect={r => { useText(); setTextOnly(false); setPoint({lat:r.lat,lng:r.lng}); setSource('map'); setCenter({ lat: r.lat, lng: r.lng }); if (!typed.current) setText(r.kind === 'locality' ? r.label : [r.label, r.detail].filter(Boolean).join(', ')); setPrecision(r.kind); }} />
+      <MapSearchBox near={point || center} onSelect={r => { useText(); fromSearch.current = true; setTextOnly(false); setPoint({lat:r.lat,lng:r.lng}); setSource('map'); setCenter({ lat: r.lat, lng: r.lng }); if (!typed.current) setText(r.kind === 'locality' ? r.label : [r.label, r.detail].filter(Boolean).join(', ')); setPrecision(r.kind); }} />
       <p className="t-caption">{t('Xaritani suring — pin yetkazish nuqtasini koʻrsatadi.')}</p>
       <div ref={mapContainer}><MapView key={textOnly ? "text" : "point"} apiKey={apiKey} center={center} picker onPick={onPick} onAddress={onAddress} className="tall" /></div>
       {outside && <div className="banner banner-warning" role="alert"><Icon name="alert" size={20} /><div>{t('Bu nuqta yetkazib berish hududidan tashqarida (doʻkondan {0} km radius). Doʻkondan olib ketishni tanlang yoki doʻkon bilan bogʻlaning.', area!.km)}</div></div>}

@@ -265,8 +265,8 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
   const [data, setData] = useState<Tracking | null>(null); const [error, setError] = useState('');
   const poll = useRef(0);
   const stageRef = useRef(order.stage);
-  const stage = data?.stage || order.stage;
-  const finished = ['delivered', 'cancelled', 'disputed', 'delivered_pending_confirmation'].includes(stage);
+  const polledStage = data?.stage || order.stage;
+  const finished = ['delivered', 'cancelled', 'disputed', 'delivered_pending_confirmation'].includes(polledStage);
   const load = useCallback(async () => {
     const sequence = ++poll.current;
     try { const tr = await api<Tracking>(`/orders/${order.id}/tracking`, { headers }); if (sequence !== poll.current) return; setData(tr); setError(''); if (tr.stage !== stageRef.current) { stageRef.current = tr.stage; onChanged(); } }
@@ -277,10 +277,15 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
   // it is the fallback whenever the socket is not connected, and stops when the delivery is finished.
   const maps = useMapsConfig(), liveOn = !!maps.live?.enabled;
   const lw = useLiveWatch(maps.origin, `/orders/${order.id}/live-ticket`, (p, init) => api(p, { ...init, headers }), liveOn && !finished);
+  // The socket carries delivery statuses between polls. Terminal order stages come from /tracking.
+  const liveStage = lw.status === 'accepted' ? 'courier_accepted' : lw.status;
+  const stage = !finished && lw.connected && !lw.revoked && !lw.ended && liveStage &&
+    ['assigned', 'courier_accepted', 'picked_up', 'on_the_way', 'arrived'].includes(liveStage) ? liveStage : polledStage;
   const [refit, setRefit] = useState(0);
-  // Fit once when the courier's first position arrives (later updates never move the camera by themselves).
+  // Fit the first fix and the first route, which may arrive separately. Later fixes preserve the user's camera.
   const seenPos = useRef(false);
   useEffect(() => { if (lw.position && !seenPos.current) { seenPos.current = true; setRefit(n => n + 1); } }, [!!lw.position]);
+  useEffect(() => { if (lw.route) setRefit(n => n + 1); }, [!!lw.route]);
   useEffect(() => { if (lw.ended) void load(); }, [lw.ended]);
   useEffect(() => { if (finished) return; const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, liveOn && lw.connected ? 60000 : 10000); return () => clearInterval(timer); }, [load, finished, liveOn && lw.connected]);
   const markers: MapMarker[] = [];
@@ -303,7 +308,7 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
     : lw.waitingOtherStop ? [t('Kuryer avval boshqa buyurtmani yetkazmoqda'), t('Navbat sizga kelganda kuryer joylashuvi va vaqt koʻrinadi.'), 'clock']
     : !lw.position ? [t('Joylashuv kutilmoqda'), lw.status === 'accepted' || lw.status === 'assigned' ? t('Kuryer mahsulotni olgach, joylashuvi koʻrinadi.') : t('Kuryerdan signal kutilmoqda.'), 'alert']
     : lw.freshness === 'STALE' || lw.freshness === 'OFFLINE' ? [t('Signal vaqtincha yoʻq'), t('Oxirgi maʼlum joy: {0}. Kuryer hozir boshqa joyda boʻlishi mumkin.', formatClock(Date.now() - (lw.ageS ?? 0) * 1000)), 'clock']
-    : [lw.status === 'arrived' ? t('Kuryer manzilga yetib keldi') : t('Kuryer yoʻlda'), (lw.freshness === 'DELAYED' ? t('Signal kechikmoqda. ') : '') + t('Joylashuv {0} soniya oldin yangilandi', lw.ageS ?? 0) + (lw.freshness === 'LOW_ACCURACY' ? t(' (aniqlik ±{0} m)', lw.position.acc) : ''), 'courier'];
+    : [stage === 'arrived' ? t('Kuryer manzilga yetib keldi') : stage === 'picked_up' ? stageNames.picked_up : t('Kuryer yoʻlda'), (lw.freshness === 'DELAYED' ? t('Signal kechikmoqda. ') : '') + t('Joylashuv {0} soniya oldin yangilandi', lw.ageS ?? 0) + (lw.freshness === 'LOW_ACCURACY' ? t(' (aniqlik ±{0} m)', lw.position.acc) : ''), 'courier'];
   const liveEta = liveActive && lp && !lw.waitingOtherStop && lp.etaAt ? (fresh && lp.etaLowS != null && lp.etaHighS != null
     ? t('Taxminan {0}–{1} daqiqa', Math.max(1, Math.round(lp.etaLowS / 60)), Math.max(2, Math.round(lp.etaHighS / 60))) : t('ETA yangilanmayapti')) : null;
   const etaLine = rv ? (rv.stale ? t('ETA yangilanmayapti (oxirgi: {0})', formatDateTime(rv.updatedAt)) : rv.status === 'ARRIVED' ? t('Kuryer manzil yonida') : t('Taxminan {0}–{1} daqiqada · kelish ≈ {2}', Math.max(1, Math.round(rv.etaLowS / 60)), Math.max(2, Math.round(rv.etaHighS / 60)), formatClock(Date.parse(rv.etaAt)))) : '';
@@ -325,10 +330,10 @@ export function TrackingSheet({ api, order, headers, apiKey, onClose, onChanged,
       {liveCard && <div className={`status-card live-card${fresh ? '' : ' warn'}`} role="status" aria-live="polite"><span className="row-chip"><Icon name={liveCard[2]} size={20} /></span><div><strong>{liveCard[0]}</strong><span className="t-caption">{liveCard[1]}</span>
         {liveEta && <span className="live-eta"><b>{liveEta}</b>{lp?.remainingM != null && <span>{t('Qolgan masofa: {0}', formatDistance(lp.remainingM))}</span>}{fresh && lp?.etaAt && <span>{t('Taxminiy kelish: {0}', formatClock(lp.etaAt))}</span>}</span>}
         {lp?.routeStatus === 'RECALCULATING' && <span className="t-caption">{t('Marshrut qayta hisoblanmoqda')}</span>}
-        <span className="t-caption">{t('Kuryer marshrutidan hisoblangan taxmin, tirbandlik maʼlumotisiz.')}</span></div></div>}
+        {liveEta && <span className="t-caption">{t('Kuryer marshrutidan hisoblangan taxmin, tirbandlik maʼlumotisiz.')}</span>}</div></div>}
       {rv && !liveActive && <div className={`status-card eta-card${rv.stale ? ' warn' : ''}`} role="status"><span className="row-chip"><Icon name="clock" size={20} /></span><div><strong>{etaLine}</strong><span className="t-caption">{t('Kuryer marshrutidan hisoblangan taxmin, tirbandlik maʼlumotisiz. Yangilandi: {0}', formatDateTime(rv.updatedAt))}</span></div></div>}
       {!liveActive && <div className={`status-card${stale ? ' warn' : ''}`}><span className="row-chip"><Icon name={card[2]} size={20} /></span><div><strong>{card[0]}</strong><span className="t-caption">{card[1]}</span></div></div>}
-      {markers.length > 0 && <div className="legend"><span><i className="dot-destination" />{t('Manzil belgisi')}</span>{(livePos || data?.courier) && <span><i className="dot-courier" />{(livePos ? fresh : live) ? t('Kuryer joylashuvi') : t('Oxirgi maʼlum joy')}</span>}{data?.store && !data.courier && !livePos && <span><i className="dot-store" />{t('Doʻkon')}</span>}</div>}
+      {markers.length > 0 && <div className="legend">{data?.destination && <span><i className="dot-destination" />{t('Manzil belgisi')}</span>}{(livePos || data?.courier) && <span><i className="dot-courier" />{(livePos ? fresh : live) ? t('Kuryer joylashuvi') : t('Oxirgi maʼlum joy')}</span>}{data?.store && !data.courier && !livePos && <span><i className="dot-store" />{t('Doʻkon')}</span>}</div>}
       {courier && <div className="courier-card"><span className="avatar-sm"><Icon name="courier" size={20} /></span><div><span className="t-caption">{t('Kuryer')}</span><strong>{courier.name}</strong></div>{courier.phone && <button className="btn btn-sm btn-secondary" onClick={() => openExternal(`tel:${courier.phone}`)}><Icon name="phone" size={16} />{t('Qoʻngʻiroq')}</button>}</div>}
       <ol className="timeline">{stageSteps.map(([key, label], i) => <li key={key} className={i < at || stage === 'delivered' ? 'done' : i === at ? 'current' : ''}>{label}</li>)}</ol>
     </div>

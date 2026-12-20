@@ -3,6 +3,104 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-20 — V2 qabul regressiyasi, lokal 1A/1B/1C
+
+`main` `cceb12a` + ishchi o‘zgarishlar, 1.2.4 / Android QA 17. Ochiq kuzatuvdagi kechikkan holat, asossiz ETA izohi va manzil belgisi tuzatildi. Typecheck, ikkala PWA va Android debug, Vitest 314/314, integration 38/38, jonli kuzatuv UI 37/37 PASS. [Hisobot va loglar](../artifacts/v2-accept-x6I75F/HISOBOT.md) faqat lokal.
+
+iPhone 17e Simulator, Chrome Owner/Manager va Pixel 7 AVD. Yakuniy uchta buyurtma PASS, 86,394 s uzilishdan so‘ng signal tiklandi. Dublikat, HTTP 409, topshirilgach GPS so‘rovi va Android qulashlari kuzatilmadi. Ikki haqiqiy telefon, yopiq push, SMS, to‘lov va fiskal tasdiq ochiq. [Qabul](v2/ACCEPTANCE.md) imzolanmagan.
+
+Push va reliz NO-GO. Jonli `9c6d6b4` / 0018. Lokal himoya 0019 ni yozishdan oldin to‘xtatdi. [D1](DATABASE_POLICY.md) va [reliz](DEPLOYMENT.md) uchun alohida ruxsat kerak. Commit, push va deploy bajarilmadi.
+
+## 2026-12-20 — 1C, mahalliy topshiruv tekshiruvi
+
+`main`, `cceb12a67a09` + saqlangan 1A/1B va lokal 1C, 1.2.4 (Android QA debug, versionCode 17). Toshkent vaqti 05:50–06:17 va 13:31–14:00. Dalillar `artifacts/qa-1c-i3hSw9/` ichida, qurilma loglari UTC, `exits.txt` vaqtlari UTC+5. Quyidagi PASS faqat yozilgan lokal muhitga tegishli. [Qabul roʻyxati](v2/ACCEPTANCE.md) imzolanmagan.
+
+**21-dekabr uchun xulosa.** Asosiy oqim lokal namoyishdan o‘tdi. Ikki virtual qurilma va vaqtinchalik serverlar sinovdan so‘ng to‘xtatildi. Kelishilgan hajmni topshirish va to‘liq V2 uchun ruxsat berishga dalil yetarli emas. A1, A6 va qurilma sinovlari ochiq. Hech bir talab yozma roziliksiz keyinga qoldirilmadi.
+
+- Joriy manba bilan `npm run typecheck`, `node scripts/build-pwa.mjs` (ikkala PWA), ikkala Android web build va Gradle `--offline :customer:assembleDebug :admin:assembleDebug` PASS. Vaqtinchalik debug nusxada faqat loopback TLS sertifikati va `.qa` paketlari ishlatildi. `bash scripts/codex-audit/location-consent-test.sh` 30/30 + 9/9 (JVM).
+- `npm test -- --maxWorkers=1` vaqtinchalik nusxada asosiy `wrangler.toml` yetishmagani uchun FAIL. Shu buyruq asl ishchi nusxada 47 fayl, 314/314 PASS. `node scripts/integration.mjs` vaqtinchalik Worker bilan 38/38 PASS. Dalil `unit-final.log`, `integration.log`, `ts.log`, `pwa-1c.log`, `apk-final.log`.
+- A — iPhone 17e, iOS 27.3 Simulator, Safari 390×699, lokal PWA sahifasi ichki test oynasida. B — Pixel 7 AVD, Android 16 / API 36, 1080×2400, WebView 133, mahalliy admin QA. Owner va Manager alohida Chrome 158 sessiyalarida. Sintetik mehmon xaridor va alohida kuryer, lokal Worker/D1/R2, Xorazm yoʻl paketi. Tashqi xarita havolasi ushlab qolindi.
+- `node scripts/v1/phaseNN-verify.mjs` (`api06.log`–`api13.log`, `api15.log`) PASS — 06 62/62, 07 71/71, 08 92/92, 09 93/93, 10 75/75, 11 44/44, 12 63/63, 13 75/75, 15 31/31.
+- `node scripts/ui-qa/checkout-location.mjs` 14/14 PASS. Zoom, o‘lcham, saqlangan nuqta, yozma manzil va GPS rad etilishi tekshirildi. Oflayn savat saqlandi. Server yozgandan so‘ng javobni uzish va qayta yuborish natijasida bitta buyurtma qoldi. `1a-final.log`.
+- Shu PWA buildda `node scripts/ui-qa/courier-navigation.mjs` 6/6 PASS. Lokal sinovda HTTP aloqasi uzildi (`1b-final.log`, ECONNRESET). Har bir test API soʻrovi yangi ulanishda oʻtdi (`1b-recheck.log`). Tayinlangan va qabul qilingan holatda doʻkon, olingach mijoz, holat oʻzgarmadi. Yozma manzil, oʻchiq navigatsiya sababi va alohida tashqi tugma ham tekshirildi.
+- `node scripts/ui-qa/phase05-ui.mjs` 43/43 va `node scripts/ui-qa/phase06-ui.mjs` 32/32 PASS (`phase05-ui-1c.log`, `phase06-strict.log`). Qidirilgan joy nomi saqlanishi, tirbandlik izohi, keshlangan buyurtma ogohlantirishi va tashqi havola manzili tekshirildi. 06 da oldingi ikkita shartsiz muvaffaqiyat olib tashlandi.
+- `node scripts/v1/storefront-verify.mjs` 154/154, `node scripts/v1/real-device-fixes-verify.mjs` 85/85 PASS. `customer-pwa-ui` 11/11 va `admin-pwa-ui` 15/15 PASS — Chrome, 390 px, lokal xavfsizlik sarlavhalari va service worker. [Oqim skrinshotlari](../artifacts/qa-1c-i3hSw9/E2E.md) lokal, Git’ga kiritilmagan.
+- `node scripts/ui-qa/real-device-fixes-ui.mjs` Chrome’da 109/109 PASS. `node scripts/ui-qa/v1-storefront-ui.mjs` tashqi xarita uslubi yopiq muhitda 77/78. `QA_LOCAL_MAP_STYLE=1 node scripts/ui-qa/v1-storefront-ui.mjs` lokal uslub va haqiqiy MapLibre bilan 78/78 PASS. Canvas ko‘rinishi ham tekshirildi. Internetdagi OpenFreeMap NOT TESTED.
+- `checked.txt` — oxirgi 31 ta lokal API, integratsiya va UI sinov loglari. `exits.txt` dastlabki xatolarni ham saqlaydi. Asl papkada oxirgi TypeScript va Vitest 314/314 PASS (`ts-end.log`, `unit-end.log`). `working-tree.txt` — 1A/1B ham kirgan diff ro‘yxati. Sinovdagi o‘zgargan manbalar asl fayllar bilan bir xil. `git diff --check` PASS. Jonli versiya va sxema tekshirilmadi.
+
+### Ikki profil bilan yakuniy oqim
+
+13:34–13:40, bir xil PWA va QA manbasi. iOS Safari test sahifasi oddiy UI tugmalarini bosdi. Android WebView’da ham UI orqali bosildi. GPS nuqtalarini ADB orqali yo‘l bo‘ylab uzatdik. `resume.log` da oldingi Safari oynalari ham bor. Oxirgi marshrut uchun UTC 08:36:01 dan keyingi kuryer belgisi bor kuzatuvlar olindi.
+
+| Band | Holat | Dalil va cheklov |
+|---|---|---|
+| Katalog → savat → yetkazish, +/−, qidiruv, tasdiq | PASS | `resume.log`, `manager3.log`. Dastlab qidiruvdagi joy nomini yaqin uy almashtirgan. Tuzatishdan keyin nom va koordinata Owner va Manager’da mos. |
+| Tayinlash va ilova ochiqligida xabar | PASS | Manager HTTP 200, B’da yangi topshiriq xabari. `finals2.log`, `alertB3.png`. Bu ilova ichidagi xabar. |
+| Tayinlash → qabul → olish → yo‘lga chiqish | PASS | `finals2.log`, `finals2go.log`, `tls-resume.log` — 4/4 route-sync HTTP 200. Oldin qayta ochishda 409, endi serverdagi versiyadan davom etadi. Qayta ishga tushirish ham PASS (`bcold.log`, `restart2.log`). |
+| A’da xarita va ETA | PASS | Ilk nuqta marshrutdan oldin kelganda kuryer ekrandan tashqarida qolgan. Birinchi yo‘l ham sig‘dirilgach 69/69 kuzatuvda belgi xarita ichida. 2,2 km, 4–8 daqiqadan qayta ulangach 680 m, 1–3 daqiqaga. `final-a-foreground.png`, `final-a-reconnected.png`. Olishdan oldin do‘kon ETA’si yashirildi (`api07.log`). |
+| B fonda va ekran o‘chiq | PASS | Dastlab HTTP QA muhitida Android xizmatni ishga tushirishda qulagan (`android-crash-before.txt`). Oldindan ruxsat va HTTPS tekshiruvidan keyin HTTP’da xizmat ishga tushmadi, ilova qoldi (`bafter.log`). Lokal TLS’da Home va Dozing holatlarida live-fix 200 (`ride3.log`, `tls-resume.log`). |
+| Aloqa uzilishi va qaytishi | PASS | B ilovasining lokal TLS ulanishi 81 soniyaga uzildi. A’da «Signal vaqtincha yoʻq», «ETA yangilanmayapti», keyin WebSocket 101 va yangi nuqta. `final-a-outage.png`. Qurilmaning butun radiosi o‘chirilmadi. |
+| Topshirish va tasdiq | PASS | `finalend2.log` — handed_over, xizmat o‘chiq. `final-a-handover.png` — kuryer va ETA yo‘q. `resume.log` — A tasdiqladi. `check3.log` — Manager delivered, xizmat o‘chiq. |
+| Himoyalangan ekran qulfi, haqiqiy fon GPS | NOT TESTED | Ekranni o‘chirish Dozing holatini berdi. PIN/biometriya bilan qulflangan ikkita haqiqiy telefonda takrorlash kerak. |
+| Fon bildirishnomasi | NOT TESTED | GPS xizmati ilova xabari o‘rnini bosmaydi. Ruxsatli push bilan qurilmada tekshirish kerak. |
+| Ilova yopiq paytda bildirishnoma | NOT TESTED | FCM, Web Push qurilmaga kelishi va xabardan to‘g‘ri buyurtma ochilishi tekshirilishi kerak. |
+
+Mahalliy push taqlidi PASS. `node scripts/v1/webpush-verify.mjs` 22/22. `node scripts/v1/customer-web-push-verify.mjs` avval 23 PASS, 1 FAIL — brauzer va Android bir sessiyaga ulangan, logout ikkalasini ham uzgan. Bitta hisobning ikki mustaqil sessiyasi bilan 25/25 PASS (`customer-web-push-recheck.log`). `node scripts/v1/customer-push-session-verify.mjs` 11/11 — chiqilgan sessiya xabar olmadi, boshqa faol sessiya oldi. Serverning logout qoidasi o‘zgarmadi.
+
+### Qabul mezonlari
+
+`node scripts/ui-qa/<nom>.mjs` nomlari va dalillar quyida. 08/09/10/14 uchun eski umumiy profil va savat kalitlari o‘rniga hisobga tegishli yozuvlar va tasdiqlangan manzil ishlatildi. 08’da Chrome 768 px kontekstini ochishda boshqaruv sessiyasini yo‘qotdi. Puppeteer pipe rejimida barcha o‘lchamlar o‘tdi. `pipe08.log` sinov nusxasi `phase08-ui.mjs` bilan baytma-bayt solishtirildi.
+
+| Band | Holat | Muhit, dalil, qolgan ish |
+|---|---|---|
+| A1 Telefon va kod | BLOCKED | API 13 mock SMS PASS. Haqiqiy Eskiz shartnomasi, kalit va ruxsatli SMS qabul sinovi kerak. |
+| A2 GPS yoki xarita | PASS | Chrome 1A 14/14, Safari Simulator qidiruvdan aniq nuqta. Haqiqiy GPS va brauzer ruxsatlari dala sinovida qoladi. |
+| A3 Kuryerga telefon | PASS | B’da avval faqat qo‘ng‘iroq tugmasi edi. Raqam faol topshiriqda ko‘rinadi (`bassign.log`, `bafter.log`, 1B). |
+| A4 Olib ketish, naqd, o‘tkazma, kuryer | PASS | `pickup-ui` 4/4, API 15 naqd, `storefront.log` o‘tkazma rekvizitlari va qayta bildirish nazorati, ikki profilli kuryer. Haqiqiy pul ishlatilmadi. |
+| A5 Alohida yetkazish haqi | PASS | `phase10-ui-after.log` — 100 000 − 20 000 − 10 000 + 15 000 = 85 000. Olib ketishda haq yo‘q. |
+| A6 Onlayn to‘lov | BLOCKED | API 13, 15 Payme va Click mock. Haqiqiy shartnoma, fiskal talablar va provayder tasdig‘i kerak. |
+| A7 Admin va narx formati | PASS | Chrome, `v1-storefront-ui.log`. «1 000 000» kiritildi va 1000000 bo‘lib saqlandi, 390 px sozlamalar oynasida gorizontal toshish yo‘q. Qulaylikni mijoz qabul qilishi qoladi. |
+| A8 Rang va xususiyat | PASS | API 85/85, `real-device-fixes-ui.log` Chrome. Rang va xotira tanlanganda narx, surat, qoldiq yangilandi. Variant va jami buyurtmaga yozildi. |
+| A9 Aksiya | PASS | API 08 va `phase08-ui` 48/48, faqat lokal. Tashqi yoqish va qoidalar bo‘yicha qaror alohida. |
+| A10 Manzil, banner, brend | PASS | Chrome `phase05-ui-1c.log`, `v1-storefront-ui.log`, lokal R2. Admin sozlamalari, manzil, bannerlar va yuklangan belgi xaridorda ko‘rindi. Tashqi xarita xizmati sinalmagan. |
+| A11 Bitta xodim hisobi | NOT TESTED | Bir Manager bilan macOS Chrome va Android PASS (`manager3.log`, `manager-android.log`). Windows va macOS uchun o‘rnatiladigan ilovalar qolgan. |
+| A12 Android yangilanishi | NOT TESTED | `qa-install.log` — ikki debug imzo tekshirildi, 17→17 qayta o‘rnatish PASS. META-INF haqida apksigner ogohlantirishlari bor. Avvalgi release ustidan versiya ortishi va ma’lumotlar saqlanishi sinalmagan. |
+| A13 iPhone PWA | NOT TESTED | Safari Simulator xaridor oqimi PASS. Haqiqiy iPhone’da ikkala PWA’ni bosh ekranga qo‘shish, ochish va yangilash qolgan. |
+| B1 Aksiya, promo, ball | PASS | API 08, 15, Chrome 08. Tarif, chegirma va ball qoidalarini tasdiqlash kerak. |
+| B2 CRM, rozilik | PASS | API 09 va `phase09-ui-after.log` 54/54. Ruxsat va matnlarni kelishish kerak. |
+| B3 Ombor | PASS | API 10 oxirgi dona uchun 10 raund, har safar bitta g‘olib. `phase10-ui-after.log` 51/51 — parallel ikki xaridor, qayta bekor qilish va ball qaytishi. Sanoq va rezerv muddatini tasdiqlash kerak. |
+| B4 Savdo va tushum | PASS | API 11. Filtrlar, eksport qatorlari, jami va rollar tekshirildi. Kimga ko‘rsatishni kelishish kerak. |
+| B5 Qidiruv, xabarlar, murojaatlar | PASS | API 12, Chrome `customer-v2-ui` 39/39. Mas’ul va maxfiylik matni kerak. |
+| B6 Ikki bosqichli kirish | PASS | API 13 va tiklash kodlari. `staff-reset` 5, `staff-isolation` 3 sinov PASS. Yoqishdan oldin admin ilovalarining kod ekranini tekshirish kerak. |
+| B7 SMS, Payme, Click | BLOCKED | Mock PASS, haqiqiy provayder uchun A1/A6 ochiq. |
+| B8 Navigatsiya va kuzatuv | PASS | Faqat yuqoridagi ikkita virtual profil va Worker. Haqiqiy ikki telefon, 20–30 yo‘nalish, fon GPS roziligi va huquqiy tekshiruv qolgan. |
+
+### C. Reliz to‘siqlari
+
+| Band | Holat | Dalil va qolgan ish |
+|---|---|---|
+| Buyurtma yo‘qolishi yoki ikkilanishi | PASS | Chrome 1A, `customer-v2-ui`, `phase14-ui-final.log` 29/29. Oflayn, ikki bosish, yo‘qolgan javob va vaqtincha rad etgan sintetik D1 tekshirildi. |
+| Summa, qoldiq va ball | PASS | API 08, 10, 11, 15. Takroriy to‘lov taqlidi, rezerv, qaytarish va yakuniy hisoblar mos. |
+| Begona mijoz ma’lumoti | PASS | Lokal API 07, 09, 15, `staff-isolation`. Boshqa buyurtma, bir xil ism, qayta tayinlash va umumiy ekranda sessiya almashishi sinovlari. |
+| Android imzo, ID, versionCode | NOT TESTED | Faqat `uz.fayzmarket.customer.qa` va `uz.fayzmarket.admin.qa` 1.2.4 / 17. Reliz imzosi va oldingi tarqatilgan paketlar bilan moslikni alohida tekshirish kerak. |
+| OPS-003 | NOT TESTED | [Qabul ro‘yxati](v2/ACCEPTANCE.md)dagi 18/18 avvalgi dalil. Bu ishda deploy buyruqlarini sinaydigan gate-check qayta bajarilmadi. Himoya o‘zgartirilmadi. |
+| Jonli migratsiyalar | BLOCKED | Haqiqiy joriy ro‘yxat tekshirilmadi. 0019 triggeridagi `DELETE FROM` oldingi predeploy tekshiruvini to‘xtatgan. SQL, himoya va migratsiya tarixi o‘zgartirilmadi. |
+| Samsung A17 | NOT TESTED | Eski sinov shu build uchun dalil emas. Alohida ruxsatli telefonda takrorlash kerak. |
+| iPhone, Windows, push, GPS, ikki telefon | NOT TESTED | Virtual A+B oqimi yuqorida. Haqiqiy qurilmalar va xizmatlar bo‘yicha dalil kerak. |
+| A1 va A6 | BLOCKED | SMS va to‘lov shartnomalari, fiskal talablar, haqiqiy sinov yoki mijoz bilan yozma doira qarori kerak. Kechiktirish tasdiqlanmagan. |
+
+**Reliz bajarilmadi.** Avval ochiq talablar va egasi bilan doirani tasdiqlash kerak. Alohida ruxsatdan so‘ng [ishlab chiqarish qoidalari](PRODUCTION_RULES.md), [baza siyosati](DATABASE_POLICY.md) va [deploy tartibi](DEPLOYMENT.md) bo‘yicha jonli SHA, D1 bog‘lanishi va kutilayotgan migratsiyalarni qayta tekshirish kerak. 0019 kutilayotgan bo‘lsa, aynan shu SQL uchun rozilik, Time Travel nuqtasi, tekshirilgan zaxira va oldingi nazorat sonlari talab etiladi. Faqat tasdiqlangan migratsiyalardan so‘ng sonlar, sxema va health tekshiriladi. Farq, xato yoki noma’lum holatda reliz to‘xtaydi. Keyin alohida ruxsat bilan himoyalangan deploy va tekshiruv. Zarur bo‘lsa mos avvalgi Worker’ga qaytish, bazani tiklash uchun yangi eksport va alohida rozilik olish kerak.
+
+## 2026-12-20 — 1B courier navigation (local cceb12a + edits)
+
+- `courier-navigation.mjs` reproduced the assigned external handoff, then a 409 on reopening. After both fixes, all four route stages passed with unchanged order and delivery status, explicit external links, written address and navigation disabled. PWA build, focused typecheck and 23 navigation tests passed.
+- Separate local Chrome checks covered GPS denial, customer markers and ETA, and tracking removal at handover. Simulated GPS, isolated D1/R2. Physical phones, lock screen, real external apps and production untested.
+
+## 2026-12-20 — 1A address picker (local cceb12a + edits)
+
+- Chrome 158, isolated HTTPS Worker and synthetic data. `checkout-location.mjs` failed after zoom-in selected the default centre. After the fix 13/13 passed, plus 4/4 camera tests and a map-only typecheck.
+- Separate local checks passed for arrow pan, wheel zoom, cancelling a changed pin and synthetic POI selection. Google Maps used a test double. No physical device, live provider or deployment checks.
+
 ## 2026-12-18 — Staff recovery (local only)
 
 Local 9c6d6b4 + edits. Typecheck, 314 unit checks, staff recovery race, APK signature/update and isolated biometric component checks passed. Expansion 129/130 (phone normalization). Admin upload signing and Play verification blocked. See artifacts/reports/owner-9c6d6b4/HISOBOT.md.

@@ -2,6 +2,7 @@
 // bundles against an ISOLATED local Worker with synthetic data. Temporary browser profile; production is never contacted.
 //   node scripts/build-pwa.mjs && node scripts/ui-qa/phase08-ui.mjs      Screenshots: artifacts/reports/phase08/ui
 import puppeteer from 'puppeteer-core';
+import { customerKey, customerSession } from './customer-fixture.mjs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer, request as proxyRequest } from 'node:http';
@@ -51,7 +52,7 @@ try {
   await call('/admin/payment-settings', 'PUT', { cash: true, cardTerminal: false, bankTransfer: false, bankTransferDetails: '', pickup: false, deliveryFeeMode: 'fixed', deliveryFee: 15000 }, owner);
   const phone = '+998901230008', otp = await call('/auth/otp', 'POST', { phone, purpose: 'register' }), reg = (await call('/auth/register', 'POST', { phone, code: otp.data.devCode, password: 'Mijoz-parol-2026', name: 'Dilnoza Sinov' })).data;
   check(buds && cable && bag && reg?.token, 'seed: staff, customer, three products');
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || [`${process.env.HOME}/Desktop/Google Chrome.app`, '/Applications/Google Chrome.app'].find(existsSync) + '/Contents/MacOS/Google Chrome', headless: true, args: ['--no-first-run'] });
+  browser = await puppeteer.launch({ pipe: true, executablePath: process.env.CHROME_PATH || [`${process.env.HOME}/Desktop/Google Chrome.app`, '/Applications/Google Chrome.app'].find(existsSync) + '/Contents/MacOS/Google Chrome', headless: true, args: ['--no-first-run'] });
   const errors = [];
   const open = async (url, width, { height = 844, store = {}, ctx: given } = {}) => {
     const ctx = given || await browser.createBrowserContext(), page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${url} ${width}: ${e.message}`));
@@ -61,7 +62,7 @@ try {
   };
   const signIn = async (page, who) => { await page.type('input[type=email]', who.email); await page.type('input[type=password]', who.password); await tap(page, 'Kirish'); await until(page, async () => (await page.$('.shell, .courier-app, .side-nav')) !== null); await pause(1500); };
   const section = async (page, label) => { const ok = await page.evaluate(l => { const b = [...document.querySelectorAll('.side-nav button')].find(x => x.getAttribute('aria-label')?.startsWith(l)); b?.click(); return !!b; }, label); await pause(900); return ok; };
-  const session = { fayz_customer_token: reg.token, fayz_profile: JSON.stringify({ customerName: 'Dilnoza Sinov', phone, address: 'Toshkent, Chilonzor 9-mavze, 12-uy' }) };
+  const session = customerSession({ id: reg.customer.id, token: reg.token, name: 'Dilnoza Sinov', phone });
 
   // ================= Flags off: nothing new anywhere =================
   { const { page, ctx } = await open('/app/', 390, { store: session }); const t = await text(page);
@@ -122,7 +123,7 @@ try {
   await tap(cus, 'Profil', '.tabbar button'); await tap(cus, 'Bonus ballar', '.info-row'); check(await sees(cus, 'Buyurtmada ishlatildi', '.sheet') && await sees(cus, 'pulga almashtirilmaydi', '.sheet'), 'points page: balance, history and the rule'); await shot(cus, 'customer-390-points'); await C.ctx.close();
 
   // ================= Guest, Russian, dark, all widths =================
-  const product = (await call('/products/buds')).data.product, cart = { fayz_cart: JSON.stringify({ [buds]: 2 }), fayz_cart_products: JSON.stringify({ [buds]: product }) };
+  const product = (await call('/products/buds')).data.product, cart = { [customerKey(reg.customer.id, 'fayz_cart')]: JSON.stringify({ [buds]: 2 }), [customerKey(reg.customer.id, 'fayz_cart_products')]: JSON.stringify({ [buds]: product }) };
   await call(`/admin/promotions/${cheap.id}/state`, 'POST', { action: 'enable', version: cheap.version + 1 }, owner);
   for (const [width, height, theme, lang] of [[320, 640, 'black', 'ru'], [360, 740, 'yellow', 'uz'], [390, 844, 'black', 'uz'], [412, 915, 'yellow', 'ru'], [768, 1024, 'yellow', 'uz'], [1280, 900, 'black', 'ru']]) {
     const { page, ctx } = await open('/app/', width, { height, store: { ...session, ...cart, fayz_theme: theme, fayz_theme_chosen: '1', fayz_lang: lang } });

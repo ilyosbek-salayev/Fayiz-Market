@@ -68,6 +68,13 @@ async function updateJson<T>(env: Bindings, key: string, fallback: () => T, chan
 
 const transportOf = (s: Record<string, string>, courierId: number) => { const v = s[`courier_transport_${courierId}`]; return (PROFILES as readonly string[]).includes(v) ? v as typeof PROFILES[number] : 'moto'; };
 
+/** Resume sync after a restart. A different courier's version must not follow a reassignment. */
+export async function courierRouteVersion(env: Bindings, orderId: number, courierId: number) {
+  if (!(await flagOn(env, 'route_sync'))) return 0;
+  const { data } = await readJson<StoredRoute | null>(env, NAV_KEYS.route(orderId), () => null);
+  return data?.orderId === orderId && data.courierId === courierId ? data.version : 0;
+}
+
 /** Customer-facing route summary (no courier identity, no raw positions). Null when off, absent, finished or stale-ended. */
 export async function customerRouteView(env: Bindings, orderId: number, deliveryStatus: string | undefined) {
   if (!deliveryStatus || !TRACKABLE.includes(deliveryStatus as never) || !(await flagOn(env, 'route_sync'))) return null;

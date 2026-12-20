@@ -48,7 +48,10 @@ try {
   // ---------- Customer registration (phone + OTP) ----------
   r = await call('/auth/config'); check('auth config reports phone + email (dev) and telegram availability', r.data.phone?.enabled === true && r.data.phone?.devEcho === true && r.data.email?.enabled === true && r.data.email?.devEcho === true && r.data.telegram?.enabled === false);
   const phone = '+99890' + String(Date.now()).slice(-7);
-  r = await call('/auth/otp', { method: 'POST', body: { phone: '998901234567', purpose: 'register' } }); check('invalid phone format → 400', r.status === 400);
+  r = await call('/auth/otp', { method: 'POST', body: { phone: '99890123456', purpose: 'register' } }); check('invalid phone format → 400', r.status === 400);
+  // The country code without a plus is valid. Both spellings must share the same resend limit.
+  r = await call('/auth/otp', { method: 'POST', body: { phone: '998901234567', purpose: 'register' } }); check('country code without plus accepted', r.status === 200 && r.data.ok === true);
+  r = await call('/auth/otp', { method: 'POST', body: { phone: '+998901234567', purpose: 'register' } }); check('canonical phone shares OTP cooldown', r.status === 429 && r.data.error?.code === 'RESEND_TOO_SOON');
   r = await call('/auth/otp', { method: 'POST', body: { phone, purpose: 'register' } }); const code1 = r.data.devCode; check('OTP requested (dev echo only in development)', r.status === 200 && /^\d{6}$/.test(code1 || ''));
   r = await call('/auth/otp', { method: 'POST', body: { phone, purpose: 'register' } }); check('resend within 60 s → 429', r.status === 429 && r.data.error?.code === 'RESEND_TOO_SOON');
   const wrong = code1 === '000000' ? '111111' : '000000';

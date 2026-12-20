@@ -2,6 +2,7 @@
 // local Worker with synthetic data. Temporary browser profile; production is never contacted.
 //   node scripts/build-pwa.mjs && node scripts/ui-qa/phase09-ui.mjs      Screenshots: artifacts/reports/phase09/ui
 import puppeteer from 'puppeteer-core';
+import { customerKey, customerSession } from './customer-fixture.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer, request as proxyRequest } from 'node:http';
@@ -64,7 +65,7 @@ try {
   };
   const signIn = async (page, who) => { await page.type('input[type=email]', who.email); await page.type('input[type=password]', who.password); await tap(page, 'Kirish'); await until(page, async () => (await page.$('.shell, .courier-app, .side-nav')) !== null); await pause(1500); };
   const section = async (page, label) => { const ok = await page.evaluate(l => { const b = [...document.querySelectorAll('.side-nav button')].find(x => x.getAttribute('aria-label')?.startsWith(l)); b?.click(); return !!b; }, label); await pause(900); return ok; };
-  const store = who => ({ fayz_customer_token: who.token, fayz_profile: JSON.stringify({ customerName: who.name, phone: who.phone, address: 'Toshkent, Chilonzor 9-mavze, 12-uy' }) });
+  const store = customerSession;
   const find = async (page, q) => { await closeAll(page); await fill(page, 'Mijozni qidirish', q); await pause(900); };
   const openCard = async (page, phoneEnd) => { await page.evaluate(e => [...document.querySelectorAll('.crm-row')].find(x => x.innerText.replace(/\s/g, '').includes(e))?.click(), phoneEnd); await sees(page, 'Xaridlar tarixi', '.modal'); await pause(700); };
   const card = page => text(page, '.crm-card');
@@ -100,7 +101,10 @@ try {
 
   // ================= Promo order in the history =================
   await finish((await place(dil)).id);
-  const product = (await call('/products/buds')).data.product; await cus.evaluate((id, p) => { localStorage.setItem('fayz_cart', JSON.stringify({ [id]: 1 })); localStorage.setItem('fayz_cart_products', JSON.stringify({ [id]: p })); }, buds, product); await cus.reload({ waitUntil: 'networkidle2' }); await tap(cus, 'Savat', '.tabbar button'); await cus.waitForSelector('.promo-code input');
+  const product = (await call('/products/buds')).data.product; await cus.evaluate(cart => Object.assign(localStorage, cart), {
+    [customerKey(dil.id, 'fayz_cart')]: JSON.stringify({ [buds]: 1 }),
+    [customerKey(dil.id, 'fayz_cart_products')]: JSON.stringify({ [buds]: product }),
+  }); await cus.reload({ waitUntil: 'networkidle2' }); await tap(cus, 'Savat', '.tabbar button'); await cus.waitForSelector('.promo-code input');
   await cus.type('.promo-code input', 'crm20'); await tap(cus, 'Qoʻllash'); await sees(cus, 'Promokod qoʻllandi', '.promo-code'); await tap(cus, 'Hammasi', '.bonus-box button'); const sum = await until(cus, async () => (await text(cus, '.action-bar .action-meta')).includes('183 000')); await tap(cus, 'Buyurtma berish', '.action-bar button'); await sees(cus, 'Yakuniy jami', '.sheet'); await tap(cus, 'Buyurtmani yuborish', '.sheet button');
   const placed = await sees(cus, 'Buyurtma qabul qilindi'); check(sum && placed, 'customer: order with code and points for 183 000 (200 000 − 20 000 − 12 000 points + 15 000)', await text(cus, '.action-bar .action-meta'));
   const promo = (await call('/admin/orders', 'GET', undefined, owner)).data.orders[0];

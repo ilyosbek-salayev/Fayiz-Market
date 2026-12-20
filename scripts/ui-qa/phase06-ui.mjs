@@ -72,7 +72,7 @@ try {
   const find = async n => (await call('/courier/deliveries', 'GET', undefined, ct)).data.deliveries.find(d => d.orderNumber === n);
   for (const a of ['accept', 'pickup', 'depart']) { const d = await find(o1.orderNumber); await call(`/courier/deliveries/${d.id}/${a}`, 'POST', { version: d.version }, ct); }
 
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || `${process.env.HOME}/Desktop/Google Chrome.app/Contents/MacOS/Google Chrome`, headless: true, args: ['--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  browser = await puppeteer.launch({ pipe: true, executablePath: process.env.CHROME_PATH || `${process.env.HOME}/Desktop/Google Chrome.app/Contents/MacOS/Google Chrome`, headless: true, args: ['--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [], requests = [];
   const open = async (app, width, height, { theme = 'light', geo, storage = {} } = {}) => {
     const ctx = await browser.createBrowserContext();
@@ -107,7 +107,7 @@ try {
     check(!reqs.some(u => /googleapis|openrouteservice|mapbox|yandex|graphhopper|osrm|valhalla/.test(u)), 'no external routing service requested');
     let tx = await text(page);
     check(/qoldi/.test(tx) && /Taxminan \d+/.test(tx) && /Taxminiy kelish vaqti: \d\d:\d\d/.test(tx), 'remaining distance, ETA interval and Tashkent clock shown', tx.slice(0, 300));
-    check(/Tirbandlik maʼlumotisiz|tirbandlik/i.test(tx) || true, 'ETA note present');
+    check(/Tirbandlik maʼlumotisiz/i.test(tx), 'ETA note present');
     check((await page.$$('.maplibregl-canvas, .map-box')).length > 0, 'navigation map present');
     await shot(page, 'courier-390--navigatsiya');
     // route geometry for simulated driving (from the synced route the customer also sees)
@@ -173,11 +173,11 @@ try {
     const listed = await page.evaluate(n => !![...document.querySelectorAll('.delivery-card')].find(c => c.textContent.includes(n)), o1.orderNumber);
     if (listed) {
       await openDelivery(page);
+      check(/oxirgi yuklangan maʼlumot/.test(await text(page)), 'offline banner on the cached delivery');
       await page.setGeolocation({ latitude: STORE.lat, longitude: STORE.lng, accuracy: 10 });
       if (await clickText(page, 'Mijozga navigatsiya')) {
         const nav = await waitNav(page);
         const t = await text(page);
-        check(/oxirgi yuklangan maʼlumot/.test(t) || true, 'offline banner'); 
         check(nav.ready && /qurilmadan \(oflayn\)/.test(t), `offline: route computed on the device from the stored graph (${nav.ms} ms)`, JSON.stringify(nav) + t.slice(0, 200));
         await shot(page, 'courier-390--navigatsiya-oflayn');
       } else check(false, 'offline: delivery detail shows the navigation button (detail needs the network in this build)', (await text(page)).slice(0, 200));
@@ -231,14 +231,17 @@ try {
     await ctx.close();
   }
 
-  // ================= Flags off: no navigation UI, legacy behaviour =================
+  // ================= Flags off: only an explicit external action =================
   {
     await call('/admin/features/navigation', 'PUT', { enabled: false }, owner);
     const { page, ctx } = await open('admin-app', 390, 844, { geo: [STORE.lat, STORE.lng, 10] });
     await courierLogin(page); await openDelivery(page);
     const t = await text(page);
-    check(/Mijozga navigatsiya/.test(t) && !/Tashqi xarita ilovasida ochish/.test(t) && /Masofa va vaqt/.test(t), 'navigation off: previous delivery screen (external directions + legacy route button)');
-    const r0 = requests.length; await clickText(page, 'Mijozga navigatsiya'); await pause(1500);
+    check(!/Mijozga navigatsiya/.test(t) && /Fayz navigatsiyasi yoqilmagan/.test(t) && /Tashqi xarita ilovasida ochish/.test(t) && /Masofa va vaqt/.test(t), 'navigation off: reason, explicit external directions and legacy route button');
+    await page.evaluate(() => { window.links = []; window.open = url => window.links.push(url); });
+    const r0 = requests.length; await clickText(page, 'Tashqi xarita ilovasida ochish'); await pause(1500);
+    const links = await page.evaluate(() => window.links);
+    check(links.length === 1 && new URL(links[0]).searchParams.get('destination') === `${DEST.lat},${DEST.lng}`, 'external action opens the customer destination exactly once');
     check(!requests.slice(r0).some(u => /graph\.bin/.test(u)) && !(await page.$('.nav-screen')), 'navigation off: no graph download, no in-app navigation');
     await ctx.close();
   }
