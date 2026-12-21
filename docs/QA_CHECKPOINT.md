@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-21 — INV-001, lokal
+
+`47da736` ustida 0019 bilan 409 PAID_ORDER takrorlandi. 0020 bilan 200, rezerv bir marta boʻshadi. Parallel 200/409, qisman refund va dalilsiz holat himoyasi PASS. `node scripts/v1/inv-001-verify.mjs`, typecheck va 62 test PASS. [Dalil](../artifacts/inv-001-lICGyD/HISOBOT.md). Qurilma, brauzer, provayder va production NOT TESTED.
+
 ## 2026-12-21 — A17 QA kuryer va Mac xaridor xaritasi, lokal
 
 `main` `7668891`, A17 QA 1.2.4 (17), Chrome, ajratilgan 0019. `FM-MXWV05GC-1CB4D5` xaritasida 18 yangilanish, jumladan tuzatishdan oldin qulfda ikkita. HTTP orqali kelgan oxirgi nuqta va uning yangiligini qayta ulanishda aniqlash tuzatildi. Yakuniy kodda 22 soniyalik nuqta qayta ochilganda to‘g‘ri ko‘rindi. Topshirilgach 102 soniya yangi nuqta yo‘q. Typecheck, unit 76/76, API 75/75, Chrome 37/37 PASS.

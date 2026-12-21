@@ -3,6 +3,10 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-21 — INV-001 (local only)
+
+Migration 0020 allows cancellation of an eligible reserved order after a documented full manual refund. Payment history stays intact. The existing cancellation triggers release stock once. Updated the reconciliation hint and added a local Worker regression for retries, parallel requests, incomplete evidence and physical returns.
+
 ## 2026-12-21 — Background delivery tracking (local only)
 
 When the courier sends positions over HTTP without an open publisher socket, reopening the map now uses the same moving and stationary freshness rules as the open map. The live session checks delayed updates and reconnects against its newest observation. Added Phase 07 regressions for both cases. GPS filters and the Android app are unchanged.

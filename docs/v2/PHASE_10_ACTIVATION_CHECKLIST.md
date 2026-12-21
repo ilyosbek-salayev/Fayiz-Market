@@ -12,7 +12,7 @@
 | 8 | Which manager: see, receive, post, change, purchase price | none by default | **open** |
 | 9 | Does one person write and post a receipt | right `post` is separate | **open** |
 | 10 | First stock count and the date from which the journal counts | — | **open** |
-| 11 | INV-001: cancel an order whose manual payment was refunded before hand-over | forbidden, as now | **open** |
+| 11 | INV-001: cancel an order whose manual payment was refunded before hand-over | [0020 safeguards](STOCK_CONTRACT.md), local PASS | release pending |
 
 | # | Prerequisite | Status |
 |---|---|---|

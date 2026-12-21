@@ -32,7 +32,9 @@ returned to a supplier ≤ received.
 - **Cancel** (before hand-over) gives the units back once, with the promo use and the points (Phase 08 triggers).
 - **Refund** moves money only. After delivery somebody must take the goods in: for sale or damaged, unit by unit.
 - **Refund before hand-over** keeps the units reserved; «Tekshiruv» lists the order. Online payment: cancel it and the goods are free.
-  Manual payment: the existing rule `PAID_ORDER` forbids the cancellation — open decision INV-001.
+  With migration 0020 (INV-001), a manual payment permits cancellation only in new, confirmed or preparing with an active reservation, before courier pickup.
+  The full manual ledger must match the final price, with paid time, refunded status and one admin refund event. Provider transactions, partial returns or missing evidence keep the guard in place.
+  Cancellation preserves the payment, refund and audit history. The existing stock triggers release the reservation once.
 - Partial money return (`order_returns`) and returned goods are two records on purpose; the order shows both.
 
 ## Stock count

@@ -19,6 +19,7 @@
     "0016_security_payments.sql": "c1d6b3fbb8f5ff8c03056bff4a95fe4980e61e5c48c50620636f19a400e56683",
     "0017_read_paths.sql": "15ecd1904e8939feeabdc6bbff7834d06a75b05c16cd2fa72ff73244084a3343",
     "0018_customer_web_push.sql": "7fcf7e0381e8ce9700c3bec945ba23671189fc24978ecca20e34c11a975b43ac",
-    "0019_staff_reset.sql": "c73c4a8cf731f57879315bf345b901696e25d380ea279b770922ec4f03c3739a"
+    "0019_staff_reset.sql": "c73c4a8cf731f57879315bf345b901696e25d380ea279b770922ec4f03c3739a",
+    "0020_manual_refund_cancel.sql": "4f3af4f0392a4abf3d13723656b25ff07fc2a953d6393ae00816a6c5a33b6761"
   }
 }
