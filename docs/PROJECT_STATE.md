@@ -40,6 +40,7 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 
 | Item | Status | Needs |
 |---|---|---|
+| 2026-12-21 live delivery | Physical A17 QA 17 to Mac Chrome on isolated local API. Background snapshot and ordering fix is local only. | [QA checkpoint](QA_CHECKPOINT.md) for locked updates and the remaining movement check |
 | 2026-12-20 handoff (1A/1B/1C) | Three local handoffs on the corrected working tree, no release | [QA checkpoint](QA_CHECKPOINT.md), physical devices, provider approvals, signed scope and separate database/release authorization |
 | Staff recovery and Android 17 (versionCode) | On main, migration 0019 pending in production | Confirm upload history, Admin signing and Play policy before distribution |
 | Web delivery location | Local review only, based on 7203e71 | Windows, physical browsers and live tile checks pending. See [QA checkpoint](QA_CHECKPOINT.md). |

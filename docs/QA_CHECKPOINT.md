@@ -3,6 +3,12 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-21 — A17 QA kuryer va Mac xaridor xaritasi, lokal
+
+`main` `7668891`, A17 QA 1.2.4 (17), Chrome, ajratilgan 0019. `FM-MXWV05GC-1CB4D5` xaritasida 18 yangilanish, jumladan tuzatishdan oldin qulfda ikkita. HTTP orqali kelgan oxirgi nuqta va uning yangiligini qayta ulanishda aniqlash tuzatildi. Yakuniy kodda 22 soniyalik nuqta qayta ochilganda to‘g‘ri ko‘rindi. Topshirilgach 102 soniya yangi nuqta yo‘q. Typecheck, unit 76/76, API 75/75, Chrome 37/37 PASS.
+
+Qulfdagi ikki nuqta oralig‘i 7 m, aniqligi 24 va 14 m. Yakuniy kodda qulf bilan aniqlik chegarasidan katta jismoniy siljish ochiq. [Lokal dalillar](../artifacts/a17-map-BR4nLa/HISOBOT.md). Push va deploy qilinmadi.
+
 ## 2026-12-20 — V2 qabul regressiyasi, lokal 1A/1B/1C
 
 `main` `cceb12a` + ishchi o‘zgarishlar, 1.2.4 / Android QA 17. Ochiq kuzatuvdagi kechikkan holat, asossiz ETA izohi va manzil belgisi tuzatildi. Typecheck, ikkala PWA va Android debug, Vitest 314/314, integration 38/38, jonli kuzatuv UI 37/37 PASS. [Hisobot va loglar](../artifacts/v2-accept-x6I75F/HISOBOT.md) faqat lokal.

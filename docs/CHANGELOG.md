@@ -3,6 +3,10 @@
 User-facing version stays **1.2.4** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-21 — Background delivery tracking (local only)
+
+When the courier sends positions over HTTP without an open publisher socket, reopening the map now uses the same moving and stationary freshness rules as the open map. The live session checks delayed updates and reconnects against its newest observation. Added Phase 07 regressions for both cases. GPS filters and the Android app are unchanged.
+
 ## 2026-12-20 — Customer tracking regression (local only)
 
 An open tracking sheet now follows courier status changes between polls. It shows the estimate explanation only with an ETA and the destination legend only with a destination. Added live-transition checks, enabled navigation in the local role fixture and tested OTP phone normalization and cooldown. No version or production changes.

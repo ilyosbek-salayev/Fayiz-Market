@@ -14,6 +14,8 @@ export type LiveMeta = { orderId: number; session: string; epoch: string; courie
 export type LiveRoute = NonNullable<LiveEvent['route']>;
 type CourierAttachment = { live: true; role: 'courier'; courierId: number; sid: string; epoch: string; seq: number; last: CourierFix | null; window: number; count: number };
 type WatchAttachment = { live: true; role: 'customer' | 'staff'; exp: number };
+// Internal only. A hibernated session must distinguish an HTTP fix from a disconnected socket's last fix.
+type LastFix = CourierFix & { background?: true };
 type Attachment = CourierAttachment | WatchAttachment;
 /** Statuses in which the customer may see the courier's position (same rule as Phase 04 `TRACKABLE`). */
 const CUSTOMER_TRACKABLE = ['picked_up', 'on_the_way', 'arrived'];
@@ -48,14 +50,19 @@ export class LiveSession {
   /** The open publisher socket (a socket that is closing still appears in getWebSockets for a moment — staging showed
    *  a reconnecting customer getting LIVE right after the courier dropped). */
   private courier(): WebSocket | null { return this.ctx.getWebSockets('courier').find(w => w.readyState === 1) ?? null; }
-  /** Same rule as the courier_offline event: no open publisher socket and no recent background fix → OFFLINE, even if
-   *  the last position is only seconds old (a reconnecting customer must see what an already connected one sees). */
-  private liveness(last: CourierFix | null): LiveEvent['freshness'] {
-    const now = Date.now(), bgRecent = !!this.bgLast && now - this.bgLast.at < LIVE_RULES.delayedMs;
-    if (this.courier() || bgRecent) return freshness(last, now, { courierConnected: true });
-    return last ? 'OFFLINE' : freshness(null, now, { courierConnected: false });
+  /** A closed socket is offline. HTTP observations have no socket heartbeat, so use the same
+   *  moving/standing age thresholds as an already connected subscriber. */
+  private liveness(last: LastFix | null): LiveEvent['freshness'] {
+    const courierConnected = !!this.courier();
+    if (!courierConnected && !last?.background) return 'OFFLINE';
+    return freshness(last, Date.now(), { courierConnected });
   }
-  private lastFix(): CourierFix | null { const ws = this.courier(); return ws ? (ws.deserializeAttachment() as CourierAttachment)?.last ?? null : this.bgLast; }
+  private bgLast: LastFix | null = null;
+  private bgSavedAt = 0;
+  private async lastFix(attachment?: CourierAttachment | null): Promise<LastFix | null> {
+    return attachment?.last ?? this.bgLast ?? (await this.ctx.storage.get<LastFix>('last')) ?? null;
+  }
+  private clearBackground() { this.bgLast = null; this.bgSavedAt = 0; }
 
   /** Opens (or re-keys after a reassignment) the session. Idempotent for the same epoch. */
   async open(m: Omit<LiveMeta, 'session' | 'key' | 'openedAt'>): Promise<{ session: string; epoch: string; revoked: boolean }> {
@@ -65,6 +72,7 @@ export class LiveSession {
       return { session: cur.session, epoch: cur.epoch, revoked: false };
     }
     let revoked = false;
+    this.clearBackground();
     if (cur) { // reassignment: the old courier's socket and position must not reach anyone any more
       revoked = true;
       for (const ws of this.ctx.getWebSockets('courier')) { closeWith(ws, 4409, 'reassigned'); }
@@ -99,6 +107,7 @@ export class LiveSession {
     for (const ws of this.ctx.getWebSockets('courier')) { closeWith(ws, 4409, reason); }
     this.broadcast({ type: 'SESSION_REVOKED', reason, position: null, progress: null, route: null }, meta);
     meta.epoch = `revoked-${Date.now()}`; meta.courierId = 0;
+    this.clearBackground();
     await this.ctx.storage.delete(['route', 'last']);
     await this.ctx.storage.put('meta', meta);
   }
@@ -113,6 +122,7 @@ export class LiveSession {
     if (meta) this.broadcast({ type: 'DELIVERY_ENDED', reason, position: null, progress: null, route: null, freshness: 'DELIVERY_ENDED' }, meta);
     for (const ws of this.ctx.getWebSockets()) { closeWith(ws, 4410, 'delivery ended'); }
     this.meta = null;
+    this.clearBackground();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
@@ -138,7 +148,7 @@ export class LiveSession {
   async snapshot(role: 'customer' | 'staff'): Promise<LiveEvent | null> {
     const meta = await this.getMeta(); if (!meta) return null;
     const route = (await this.ctx.storage.get<LiveRoute>('route')) ?? null;
-    const last = this.lastFix() ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
+    const last = await this.lastFix(this.courier()?.deserializeAttachment());
     const e = this.event('SNAPSHOT', meta, { route, freshness: this.liveness(last) });
     return this.view({ ...e, ...this.payloadOf(last) }, role, meta);
   }
@@ -179,7 +189,8 @@ export class LiveSession {
       // One publisher: a newer connection (reconnect, second tab) replaces the old one; the last position is kept.
       let carry: CourierAttachment | null = null;
       for (const old of this.ctx.getWebSockets('courier')) { carry = old.deserializeAttachment() as CourierAttachment; closeWith(old, 4408, 'replaced'); }
-      const last = carry?.last ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
+      const last = await this.lastFix(carry);
+      this.bgLast = null; // the socket attachment now owns the latest observation
       this.ctx.acceptWebSocket(server, ['courier']);
       server.serializeAttachment({ live: true, role: 'courier', courierId: meta.courierId, sid: who[3], epoch: meta.epoch, seq: carry?.seq ?? last?.seq ?? 0, last, window: 0, count: 0 } satisfies CourierAttachment);
       server.send(JSON.stringify({ v: 1, type: 'ACK', epoch: meta.epoch, lastSeq: carry?.seq ?? last?.seq ?? 0, routeVersion: ((await this.ctx.storage.get<LiveRoute>('route')) ?? null)?.version ?? 0 }));
@@ -237,12 +248,11 @@ export class LiveSession {
    * not recomputed by the native service, so remaining distance / ETA minutes are cleared (only the absolute arrival
    * clock of the last foreground fix is kept). Storage copy at most once a minute (Free plan row-write budget).
    */
-  private bgSavedAt = 0;
   async ingest(courierId: number, epoch: string, body: { at: number; lat: number; lng: number; acc: number; speed: number | null; heading: number | null }): Promise<{ ok: boolean; code?: string }> {
     const meta = await this.getMeta();
     if (!meta || meta.epoch !== epoch || meta.courierId !== courierId) return { ok: false, code: 'EPOCH' };
     const sock = this.courier(), a = sock ? sock.deserializeAttachment() as CourierAttachment : null;
-    const prior = a?.last ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
+    const prior = await this.lastFix(a);
     const lastSeq = Math.max(a?.seq ?? 0, prior?.seq ?? 0);
     const msg = { v: 1, t: 'fix', seq: Math.max(lastSeq + 1, Date.now()), epoch, at: body.at, lat: body.lat, lng: body.lng, acc: body.acc, speed: body.speed, heading: body.heading,
       moving: (body.speed ?? 0) > 0.8, matched: null, routeVersion: prior?.routeVersion ?? 0, remainingM: null, etaAt: prior?.etaAt ?? null, etaLowS: null, etaHighS: null,
@@ -251,17 +261,18 @@ export class LiveSession {
     if (!r.ok) return { ok: false, code: r.code };
     const fix = r.msg as CourierFix;
     if (sock && a) { a.last = fix; a.seq = fix.seq; sock.serializeAttachment(a); }
-    else if (Date.now() - this.bgSavedAt > 60_000) { this.bgSavedAt = Date.now(); await this.ctx.storage.put('last', fix); }
-    else this.bgLast = fix;
+    else {
+      this.bgLast = { ...fix, background: true };
+      if (Date.now() - this.bgSavedAt > 60_000) { this.bgSavedAt = Date.now(); await this.ctx.storage.put('last', this.bgLast); }
+    }
     this.broadcast({ type: 'LOCATION_UPDATE', ...this.payloadOf(fix), freshness: freshness(fix, Date.now(), { courierConnected: true }) }, meta);
     return { ok: true };
   }
-  private bgLast: CourierFix | null = null;
 
   /** Dispatcher summary (staff view). */
   async summary() {
     const meta = await this.getMeta(); if (!meta) return null;
-    const last = this.lastFix() ?? (await this.ctx.storage.get<CourierFix>('last')) ?? null;
+    const last = await this.lastFix(this.courier()?.deserializeAttachment());
     const connected = !!this.courier();
     return { orderId: meta.orderId, courierId: meta.courierId, status: meta.status, connected, freshness: this.liveness(last),
       position: last ? { lat: last.lat, lng: last.lng, acc: Math.round(last.acc), observedAt: last.at } : null,

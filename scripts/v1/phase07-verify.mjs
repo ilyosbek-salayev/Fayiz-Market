@@ -270,6 +270,40 @@ try {
   check(confirm.status === 200 && confirm.data.stage === 'delivered', 'customer confirmation still works after tracking ended (existing flow)');
   const hist = await json(`/admin/orders/${A.id}`, { auth: owner });
   check(hist.status === 200 && hist.data.order?.status === 'delivered', 'order history correct (delivered)', hist.data?.order?.status);
+  // No courier WebSocket while Android publishes over HTTP. Reopening either end must keep the newest fix.
+  const bgOrder = await place('+998900000094');
+  await json(`/admin/orders/${bgOrder.id}/status`, { method: 'PATCH', auth: owner, body: { status: 'confirmed' } });
+  await json(`/admin/orders/${bgOrder.id}/assign`, { method: 'POST', auth: owner, body: { courierId: c1id } });
+  for (const step of ['accept', 'pickup', 'depart']) await act(bgOrder.id, step);
+  const watchBg = async () => {
+    const ticket = (await json(`/orders/${bgOrder.id}/live-ticket`, { method: 'POST', headers: { Authorization: `Order ${bgOrder.accessToken}` } })).data;
+    return client(ticket.socket, [ticket.protocol, ticket.ticket]);
+  };
+  const bgViewer = await watchBg();
+  await waitFor(bgViewer, m => m.type === 'SNAPSHOT');
+  // 20 s is still live while standing, but delayed while moving. Use observation times, not a wall-clock sleep.
+  const firstAt = Date.now() - 20_000;
+  const firstBg = await bgFix(courier1, bgOrder.id, { at: firstAt, speed: 0 });
+  const liveBg = await waitFor(bgViewer, m => m.type === 'LOCATION_UPDATE');
+  const reopened = await watchBg();
+  const firstSnap = await waitFor(reopened, m => m.type === 'SNAPSHOT');
+  check(firstBg.status === 200 && liveBg?.position?.observedAt === firstAt && liveBg.freshness === 'LIVE' && firstSnap?.position?.observedAt === firstAt && firstSnap.freshness === 'LIVE', 'background-only first fix is live on customer reconnect', JSON.stringify({ event: liveBg?.freshness, snapshot: firstSnap?.freshness }));
+  const movingAt = firstAt + 1000;
+  const movingBg = await bgFix(courier1, bgOrder.id, { at: movingAt });
+  const movingViewer = await watchBg();
+  const movingSnap = await waitFor(movingViewer, m => m.type === 'SNAPSHOT');
+  check(movingBg.status === 200 && movingSnap?.position?.observedAt === movingAt && movingSnap.freshness === 'DELAYED', 'background reconnect uses the moving delay threshold', movingSnap?.freshness);
+  const nextAt = Date.now();
+  const nextBg = await bgFix(courier1, bgOrder.id, { at: nextAt });
+  const olderBg = await bgFix(courier1, bgOrder.id, { at: firstAt });
+  check(olderBg.status === 400 && olderBg.data?.error?.code === 'OUT_OF_ORDER', 'delayed background fix cannot replace a newer unsaved observation', olderBg.status);
+  const restart = await client(`/live/courier/${bgOrder.id}`, ['fayz.live.v1', tokenOf(courier1)]);
+  const resumed = await waitFor(restart, m => m.type === 'ACK');
+  const afterReconnect = await watchBg();
+  const nextSnap = await waitFor(afterReconnect, m => m.type === 'SNAPSHOT');
+  check(nextBg.status === 200 && resumed?.lastSeq >= nextAt && nextSnap?.position?.observedAt === nextAt, 'courier reconnect preserves the newest background fix and sequence', JSON.stringify({ observed: nextSnap?.position?.observedAt, expected: nextAt, seq: resumed?.lastSeq }));
+  for (const c of [bgViewer, reopened, movingViewer, restart, afterReconnect]) c.ws.close();
+
 } catch (e) {
   check(false, 'script completed', e?.stack || e);
 } finally {
