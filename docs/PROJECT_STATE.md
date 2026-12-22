@@ -6,9 +6,9 @@ Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 
 
 | Item | State |
 |---|---|
-| User-facing version | Live **1.2.4**. Local target **2.0.0** (Android 19, iOS 145). |
-| Git | 2026-12-22 local HEAD and origin refs/heads/main at `f24b536`. V2 candidates include uncommitted changes. |
-| Production Worker | 2026-12-22 public GET /health healthy at `f24b536`. No V2 deployment. |
+| User-facing version | Live Worker and PWA **2.0.0**. Native candidates Android 19, iOS 145. |
+| Git | 2026-12-22 V2 baseline `343fedf` on main, native RC based on f24b536 plus candidate diff. |
+| Production Worker | 2026-12-22 baseline Worker 58 healthy at `343fedf` before staged rollout. |
 | Production D1 | 2026-12-22 GET /health required and applied `0020_manual_refund_cancel.sql`. |
 | R2 | `fayz-market-images` — untouched |
 | Durable Object | `OrderHub` live since Worker `4f030d8e` (2026-11-30) |

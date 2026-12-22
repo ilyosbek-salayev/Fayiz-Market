@@ -175,6 +175,10 @@ Navigation map, not a task list. Update only the rows you change. Line counts ar
 (and `--win nsis --x64`; building inside the iCloud-synced repo breaks codesign), then `env -u VITE_API_URL npm run build:admin`
 to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Feature rollout
+
+`node scripts/v1/activation-verify.mjs` uses a fresh local D1 to test independent search, internal notifications and dispatcher without feature preview.
+
 ## Release artifacts
 
 V2 candidate evidence is under `artifacts/rc/2.0.0-rc1-f24b536/`. Check both download generations with `npx vitest run apps/api/src/releases.test.ts`.

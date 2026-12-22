@@ -3,6 +3,10 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-22 — Owner-controlled rollout
+
+Owner can stage smart_search, notification_center and courier_management individually. Defaults remain off. No additional delivery push events, tracking, chat or provider activation.
+
 ## 2026-12-22 — V2.0.0 RC1 (local only)
 
 Aligned native, web and API versions. Preserved 1.2.4 downloads and added 2.0.0 with a regression test. No live activation.

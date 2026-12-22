@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-22 — Owner-controlled rollout
+
+Isolated D1 without preview. Four products, two visible. Search, internal notices and dispatch enabled independently, manager/courier writes denied, rollback passed. Phase 12 63/63, gate 324/324. See `artifacts/rc/2.0.0-rc1-f24b536/activation-20261222/` for actual live state.
+
 ## 2026-12-22 — V2.0.0 RC1 (local only)
 
 HEAD f24b536 plus local diff. Android 19, iOS 145. Typecheck, 322 unit tests, local API phases and 18→19 emulator installation passed. Public release NO-GO. See `artifacts/rc/2.0.0-rc1-f24b536/HISOBOT.md`.

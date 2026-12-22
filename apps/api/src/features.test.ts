@@ -17,7 +17,7 @@ describe('feature flag engine', () => {
   });
   it('only exposes reviewed switches to production and rolls each stage back independently', () => {
     // A later activation must add its reviewed key here and keep the default off.
-    const reviewed = ['analytics'];
+    const reviewed = ['analytics', 'courier_management', 'smart_search', 'notification_center'];
     const all = Object.fromEntries(FEATURE_KEYS.map(k => [`feature_${k}`, '1']));
     expect(FEATURE_KEYS.filter(k => FEATURES[k].ready)).toEqual(reviewed);
     expect(FEATURE_KEYS.filter(k => isFeatureEnabled(all, k))).toEqual(reviewed);
@@ -31,6 +31,20 @@ describe('feature flag engine', () => {
       rows[`feature_${key}`] = '0';
       expect(featureState(rows, preview)).toEqual(before);
       rows[`feature_${key}`] = '1';
+    }
+  });
+  it('stages search, internal notices and dispatcher without GPS, chat, payment or new push triggers', () => {
+    const rows: Record<string, string> = {};
+    const enabled = () => FEATURE_KEYS.filter(k => isFeatureEnabled(rows, k)).sort();
+    const expected = ['analytics'];
+    for (const key of ['smart_search', 'notification_center', 'courier_management']) {
+      expect(enabled()).toEqual([...expected].sort());
+      rows[`feature_${key}`] = '1';
+      expect(enabled()).toEqual([...expected, key].sort());
+      rows[`feature_${key}`] = '0';
+      expect(enabled()).toEqual([...expected].sort());
+      rows[`feature_${key}`] = '1';
+      expected.push(key);
     }
   });
   it('navigation flags respect their dependencies (preview environments only) and stay off in production', () => {
