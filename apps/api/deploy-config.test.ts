@@ -39,6 +39,7 @@ describe('Cloudflare Workers Builds root config', () => {
 
   it('targets the production Worker with production-only settings', () => {
     expect(root.name).toBe('fayz-market-api');
+    expect(root.vars).not.toHaveProperty('FEATURE_PREVIEW');
     expect(root.vars).toMatchObject({ ENVIRONMENT: 'production' });
     expect(String(root.vars.PUBLIC_BASE_URL)).toMatch(/^https:\/\//);
     expect(root.d1_databases[0]?.database_id).toMatch(/^[0-9a-f-]{36}$/);

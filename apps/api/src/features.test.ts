@@ -15,6 +15,24 @@ describe('feature flag engine', () => {
     }
     expect(Object.values(featureState({})).filter(Boolean)).toEqual([true]); // only analytics
   });
+  it('only exposes reviewed switches to production and rolls each stage back independently', () => {
+    // A later activation must add its reviewed key here and keep the default off.
+    const reviewed = ['analytics'];
+    const all = Object.fromEntries(FEATURE_KEYS.map(k => [`feature_${k}`, '1']));
+    expect(FEATURE_KEYS.filter(k => FEATURES[k].ready)).toEqual(reviewed);
+    expect(FEATURE_KEYS.filter(k => isFeatureEnabled(all, k))).toEqual(reviewed);
+    const baseline = featureState({});
+    const preview = { FEATURE_PREVIEW: FEATURE_KEYS.join(',') };
+    const rows: Record<string, string> = {};
+    for (const key of FEATURE_KEYS.filter(k => !baseline[k])) {
+      const before = featureState(rows, preview);
+      rows[`feature_${key}`] = '1';
+      expect(featureState(rows, preview)).toEqual({ ...before, [key]: true });
+      rows[`feature_${key}`] = '0';
+      expect(featureState(rows, preview)).toEqual(before);
+      rows[`feature_${key}`] = '1';
+    }
+  });
   it('navigation flags respect their dependencies (preview environments only) and stay off in production', () => {
     const preview = { FEATURE_PREVIEW: 'map_engine,map_offline,navigation,navigation_offline,navigation_eta,route_sync,road_closures,navigation_matching' };
     const on = (keys: string[]) => Object.fromEntries(keys.map(k => [`feature_${k}`, '1']));

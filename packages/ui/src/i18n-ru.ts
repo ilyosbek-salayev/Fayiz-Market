@@ -167,7 +167,7 @@ export const RU: Record<string, string | [string, string, string]> = {
   "Faqat sinov (debug) ilovasida koʻrinadi.": "Видно только в тестовой (debug) версии.",
   "Faqat sotuvda borlari": "Только в наличии",
   "Fayz Market": "Fayz Market",
-  "Fayz Market V1 · versiya": "Fayz Market V1 · версия",
+  "Fayz Market V2 · versiya": "Fayz Market V2 · версия",
   "Fayz Market · versiya": "Fayz Market · версия",
   "Fayz Market: {0} — {1}/p/{2}": "Fayz Market: {0} — {1}/p/{2}",
   "Fayz Market’ga kirish": "Вход в Fayz Market",

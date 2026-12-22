@@ -177,8 +177,10 @@ to restore the local bundle. Deploy: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Release artifacts
 
-`dist/` = installers only (rule: [PRODUCTION_RULES.md §10](PRODUCTION_RULES.md)): `dist/Android/FayzMarket-{Customer,Admin}-v1.2.4.apk`,
-`dist/iPhone/FayzMarket-{Customer,Admin}-v1.2.4.ipa` (only when signed), `dist/Windows/FayzMarket-Admin-v1.2.4.exe`,
-`dist/macOS/FayzMarket-Admin-v1.2.4.dmg`. Technical files (git-ignored `artifacts/`): `archives/ios/*.xcarchive`,
+V2 candidate evidence is under `artifacts/rc/2.0.0-rc1-f24b536/`. Check both download generations with `npx vitest run apps/api/src/releases.test.ts`.
+
+`dist/` = installers only (rule: [PRODUCTION_RULES.md §10](PRODUCTION_RULES.md)): `dist/Android/FayzMarket-{Customer,Admin}-v2.0.0.apk`,
+`dist/iPhone/FayzMarket-{Customer,Admin}-v2.0.0.ipa` (only when signed), `dist/Windows/FayzMarket-Admin-v2.0.0.exe`,
+`dist/macOS/FayzMarket-Admin-v2.0.0.dmg`. Technical files (git-ignored `artifacts/`): `archives/ios/*.xcarchive`,
 `archives/worker/`, `store/*.aab`, `metadata/BUILD_MANIFEST.json` + `SHA256SUMS.txt`, `reports/`. Private (outside the
 repo): `~/FayzMarket-Private/{backups,credentials}`.

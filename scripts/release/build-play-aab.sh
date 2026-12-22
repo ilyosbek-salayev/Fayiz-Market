@@ -5,6 +5,7 @@
 #   scripts/release/build-play-aab.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+VERSION=$(node -p "require('./package.json').version")
 KEYDIR="${FAYZ_SIGNING_DIR:-$HOME/FayzMarket-Private/signing}"
 STORE="$KEYDIR/fayz-customer-upload.jks"; PASSFILE="$KEYDIR/upload-store-password.txt"; CERT="$KEYDIR/upload_certificate.pem"
 for f in "$STORE" "$PASSFILE" "$CERT"; do [ -s "$f" ] || { echo "missing $f (see docs/GOOGLE_PLAY_RELEASE.md)" >&2; exit 2; }; done
@@ -22,5 +23,5 @@ got=$(keytool -printcert -jarfile "$AAB" 2>/dev/null | awk '/SHA256:/{print $2; 
 [ -n "$got" ] && [ "$got" = "$want" ] || { echo "AAB is not signed with the upload key" >&2; exit 1; }
 keytool -printcert -jarfile "$AAB" 2>/dev/null | grep -q "Android Debug" && { echo "debug certificate found — refusing" >&2; exit 1; }
 mkdir -p artifacts/store/google-play
-cp "$AAB" artifacts/store/google-play/.FayzMarket-Customer-v1.2.4.aab.tmp && mv -f artifacts/store/google-play/.FayzMarket-Customer-v1.2.4.aab.tmp artifacts/store/google-play/FayzMarket-Customer-v1.2.4.aab
-echo "signed with upload key ${want:0:16}… → artifacts/store/google-play/FayzMarket-Customer-v1.2.4.aab ($(shasum -a 256 artifacts/store/google-play/FayzMarket-Customer-v1.2.4.aab | cut -c1-16)…)"
+cp "$AAB" artifacts/store/google-play/.FayzMarket-Customer-v${VERSION}.aab.tmp && mv -f artifacts/store/google-play/.FayzMarket-Customer-v${VERSION}.aab.tmp artifacts/store/google-play/FayzMarket-Customer-v${VERSION}.aab
+echo "signed with upload key ${want:0:16}… → artifacts/store/google-play/FayzMarket-Customer-v${VERSION}.aab ($(shasum -a 256 artifacts/store/google-play/FayzMarket-Customer-v${VERSION}.aab | cut -c1-16)…)"

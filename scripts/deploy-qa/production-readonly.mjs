@@ -20,6 +20,11 @@ try {
   r = await call('/auth/config');
   check('production: no OTP echo for SMS or email', r.status === 200 && r.data.phone?.devEcho === false && r.data.email?.devEcho === false, JSON.stringify(r.data));
   check('production: SMS / email / Telegram honestly reported as not configured', r.data.phone?.enabled === false && r.data.email?.enabled === false && r.data.telegram?.enabled === false);
+  // Never probe a code endpoint if the corresponding service might send a real message.
+  if (r.status !== 200 || r.data.phone?.enabled !== false || r.data.email?.enabled !== false ||
+      r.data.telegram?.enabled !== false || r.data.phone?.devEcho !== false || r.data.email?.devEcho !== false) {
+    throw new Error('Provider isolation not confirmed. Stopping before any code request.');
+  }
   r = await call('/auth/otp', { method: 'POST', body: { phone: '+998900000000', purpose: 'register' } });
   check('SMS code request → 503 SMS_NOT_CONFIGURED (no code generated or returned)', r.status === 503 && r.data.error?.code === 'SMS_NOT_CONFIGURED' && !('devCode' in (r.data || {})));
   r = await call('/auth/email/otp', { method: 'POST', body: { email: 'probe@example.com', purpose: 'register' } });

@@ -4,7 +4,7 @@
 #   scripts/build-ios.sh <customer|admin|all> simulator   Debug build for the Simulator (no signing)   → build/ios/sim
 #   scripts/build-ios.sh <customer|admin|all> device      Release arm64, UNSIGNED compile check        → build/ios/device
 #   scripts/build-ios.sh <customer|admin|all> archive     Release .xcarchive → artifacts/archives/ios/ (signed only with DEVELOPMENT_TEAM)
-#   scripts/build-ios.sh <customer|admin|all> ipa         signed export → dist/iPhone/FayzMarket-<App>-v1.2.4.ipa
+#   scripts/build-ios.sh <customer|admin|all> ipa         signed export → dist/iPhone/FayzMarket-<App>-v<version>.ipa
 #       needs DEVELOPMENT_TEAM=<team id>; IOS_EXPORT_METHOD=debugging (development, devices registered in the team)
 #       | release-testing (Ad Hoc, registered UDIDs) | app-store-connect (TestFlight/App Store). Default release-testing.
 # dist/ only ever receives a finished, signed .ipa (docs/PRODUCTION_RULES.md §10); everything else stays outside dist.
@@ -14,6 +14,8 @@ WHICH="${1:-all}"; MODE="${2:-simulator}"
 case "$WHICH" in customer) APPS=(customer);; admin) APPS=(admin);; all) APPS=(customer admin);; *) echo "usage: $0 customer|admin|all simulator|device|archive|ipa"; exit 2;; esac
 VERSION=$(node -p "require('./package.json').version")
 BUILD_NUMBER="${IOS_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
+MIN_BUILD=$(awk '/CURRENT_PROJECT_VERSION =/ { sub(/;/, "", $3); print $3; exit }' apps/ios/FayzMarket.xcodeproj/project.pbxproj)
+if [ "$BUILD_NUMBER" -lt "$MIN_BUILD" ]; then BUILD_NUMBER="$MIN_BUILD"; fi
 PROJECT=apps/ios/FayzMarket.xcodeproj
 OUT=build/ios; ARCH=artifacts/archives/ios
 mkdir -p "$OUT" "$ARCH"

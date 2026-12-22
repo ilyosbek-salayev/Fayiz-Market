@@ -5,11 +5,11 @@ CLAUDE.md point here; other docs link here instead of repeating these rules.
 
 ## 1. Version lock
 
-- User-facing version is **V1.2.4** (`versionName 1.2.4`, root `package.json` `1.2.4`, `BUILD.version` in
+- Owner-approved V2 release target is **V2.0.0** (`versionName 2.0.0`, root `package.json` `2.0.0`, `BUILD.version` in
   `apps/api/src/build-info.ts`). Bug fixes, UI changes, features, API changes, migrations, security and performance
-  work do **not** change it. Moving to 1.2.5 / 1.3.0 / 2.0 needs the owner's explicit permission.
+  work do **not** change it. Changing the release target needs the owner's explicit permission.
 - Internal tracking uses the Git commit SHA, Worker deployment/version ID, build time (all in `GET /health`) and the
-  Android `versionCode`, which is raised for every distributed Android build (currently 14; customer targets API 36).
+  Android `versionCode`, which is raised for every distributed Android build (V2 candidate 19; customer targets API 36).
 
 ## 2. Production first
 
@@ -56,7 +56,7 @@ applied migration. Additive, backward-compatible migrations only, with a restore
 - Customer and Admin apps always talk to the production API; server-driven data (brand, banners, store, checkout
   rules, prices, delivery fees, feature flags, maintenance notice) comes from the API (`/storefront`, settings).
 - Remote configuration is **data only**. Never download executable code or bypass Google Play policy. Native changes
-  ship as a new APK/AAB (versionCode + 1, versionName stays 1.2.4).
+  ship as a new APK/AAB (versionCode + 1, versionName stays 2.0.0).
 - Backward compatibility: never remove an endpoint or break a response shape that a shipped APK uses; add fields.
 
 ## 7. Security and cost
@@ -79,9 +79,9 @@ working code; keep patches minimal; reuse existing scripts and tests.
 ## 10. Release folders (permanent)
 
 - `dist/` contains **only finished installers**, exactly:
-  `dist/Android/FayzMarket-Customer-v1.2.4.apk`, `dist/Android/FayzMarket-Admin-v1.2.4.apk`,
-  `dist/iPhone/FayzMarket-Customer-v1.2.4.ipa`, `dist/iPhone/FayzMarket-Admin-v1.2.4.ipa` (only signed, installable IPAs),
-  `dist/Windows/FayzMarket-Admin-v1.2.4.exe`, `dist/macOS/FayzMarket-Admin-v1.2.4.dmg`. One file per app and platform:
+  `dist/Android/FayzMarket-Customer-v2.0.0.apk`, `dist/Android/FayzMarket-Admin-v2.0.0.apk`,
+  `dist/iPhone/FayzMarket-Customer-v2.0.0.ipa`, `dist/iPhone/FayzMarket-Admin-v2.0.0.ipa` (only signed, installable IPAs),
+  `dist/Windows/FayzMarket-Admin-v2.0.0.exe`, `dist/macOS/FayzMarket-Admin-v2.0.0.dmg`. One file per app and platform:
   a successful new build replaces the old one; a failed build never removes the working installer.
 - Everything else goes to the git-ignored `artifacts/`: `archives/` (xcarchive, worker bundles), `store/` (AAB),
   `metadata/` (BUILD_MANIFEST.json, SHA256SUMS.txt), `reports/` (logs, test reports). Simulator/device builds and

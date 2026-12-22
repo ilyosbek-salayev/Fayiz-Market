@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-22 — V2.0.0 RC1 (local only)
+
+HEAD f24b536 plus local diff. Android 19, iOS 145. Typecheck, 322 unit tests, local API phases and 18→19 emulator installation passed. Public release NO-GO. See `artifacts/rc/2.0.0-rc1-f24b536/HISOBOT.md`.
+
 ## 2026-12-21 — INV-001, lokal
 
 `47da736` ustida 0019 bilan 409 PAID_ORDER takrorlandi. 0020 bilan 200, rezerv bir marta boʻshadi. Parallel 200/409, qisman refund va dalilsiz holat himoyasi PASS. `node scripts/v1/inv-001-verify.mjs`, typecheck va 62 test PASS. [Dalil](../artifacts/inv-001-lICGyD/HISOBOT.md). Qurilma, brauzer, provayder va production NOT TESTED.

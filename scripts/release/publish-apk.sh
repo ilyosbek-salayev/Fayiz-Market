@@ -5,12 +5,13 @@
 #   scripts/release/publish-apk.sh admin
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+VERSION=$(node -p "require('./package.json').version")
 APP="${1:-admin}"; NAME=$([ "$APP" = customer ] && echo Customer || echo Admin)
-SRC="dist/Android/FayzMarket-$NAME-v1.2.4.apk"; [ -s "$SRC" ] || { echo "missing $SRC" >&2; exit 2; }
+SRC="dist/Android/FayzMarket-$NAME-v${VERSION}.apk"; [ -s "$SRC" ] || { echo "missing $SRC" >&2; exit 2; }
 source "$HOME/.fayz-toolchain/env.sh"
 CODE=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$SRC" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$SRC" >/dev/null
-SHA=$(shasum -a 256 "$SRC" | cut -d' ' -f1); FILE="FayzMarket-$NAME-v1.2.4-$CODE.apk"
+SHA=$(shasum -a 256 "$SRC" | cut -d' ' -f1); FILE="FayzMarket-$NAME-v${VERSION}-$CODE.apk"
 (cd apps/api && npx wrangler r2 object put "fayz-market-images/releases/$FILE" --remote --env production --file "../../$SRC" \
   --content-type application/vnd.android.package-archive >/dev/null && printf '%s' "$SHA" > "$TMPDIR/fayz-apk.sha256" \
   && npx wrangler r2 object put "fayz-market-images/releases/$FILE.sha256" --remote --env production --file "$TMPDIR/fayz-apk.sha256" --content-type text/plain >/dev/null)

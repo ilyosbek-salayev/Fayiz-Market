@@ -11,7 +11,7 @@ const release = z.object({
   notes: z.string().trim().max(300).default(''),
 });
 /** Signed installers kept in R2 under releases/ (uploaded by scripts/release/publish-apk.sh). */
-const DOWNLOAD = /^FayzMarket-(Admin|Customer)-v1\.2\.4-(\d{1,9})\.apk$/;
+const DOWNLOAD = /^FayzMarket-(Admin|Customer)-v(?:1\.2\.4|2\.0\.0)-(\d{1,9})\.apk$/;
 export function registerReleases(app: App) {
   // Public HTTPS download of a signed APK. The SHA-256 recorded at upload travels in a header; Android itself refuses
   // to install it over the existing app unless the signing certificate matches, and always asks the user first.

@@ -408,7 +408,7 @@ function App({ signal, initialError }: { signal: AbortSignal; initialError: stri
       <button type="button" className="btn btn-quiet" onClick={()=>{setStaffRecovery(true);setError('');setPassword('');}}>Xodim parolini tiklash</button>
       {publicSettings.feature_owner_recovery === '1' && publicSettings.feature_admin_2fa === '1' && <button type="button" className="btn btn-quiet btn-block" onClick={() => { setRecovering(true); setError(''); }}>Ega parolini tiklash</button>}
     </form>
-    <p className="login-foot">Fayz Market V1 · versiya {import.meta.env.VITE_APP_VERSION || ''}</p>
+    <p className="login-foot">Fayz Market V2 · versiya {import.meta.env.VITE_APP_VERSION || ''}</p>
   </main>;
 
   const current = views.find(v => v[0] === view)!;
