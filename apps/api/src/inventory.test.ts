@@ -4,8 +4,12 @@ import { FEATURES, isFeatureEnabled } from './features';
 import type { Bindings } from './lib';
 
 describe('activation guards', () => {
-  it('the module stays off without the preview list, even with a stored «on»', () => { expect(FEATURES.inventory.ready).toBe(false); expect(isFeatureEnabled({ feature_inventory: '1' }, 'inventory', {})).toBe(false); });
-  const env = (row: unknown, ENVIRONMENT: string) => ({ ENVIRONMENT, FEATURE_PREVIEW: 'inventory', DB: { prepare: () => ({ first: async () => row }) } }) as unknown as Bindings, on = { feature_inventory: '1' };
+  it('requires an explicit switch, supports rollback and stays off for unknown values', () => {
+    expect(FEATURES.inventory).toMatchObject({ ready: true, default: false });
+    for (const value of ['', '0', 'false', 'unknown']) expect(isFeatureEnabled({ feature_inventory: value }, 'inventory', {})).toBe(false);
+    expect(isFeatureEnabled({ feature_inventory: '1' }, 'inventory', {})).toBe(true);
+  });
+  const env = (row: unknown, ENVIRONMENT: string) => ({ ENVIRONMENT, DB: { prepare: () => ({ first: async () => row }) } }) as unknown as Bindings, on = { feature_inventory: '1' };
   const row = (source: string) => ({ version: 1, source, created_at: '2026-12-16 10:00:00', config: JSON.stringify({ reserve: { minutes: 30, scope: 'online_unpaid' }, lowStock: null }) });
   it('no reservation time without the flag, without a policy, or in production without the owner’s approval', async () => {
     expect(await reservePolicy({ FEATURE_PREVIEW: 'inventory' } as Bindings, {})).toBe(null); // and no database read: DB is absent

@@ -3,7 +3,11 @@ import { periodOf, tashkentDay } from './finance';
 import { FEATURES, isFeatureEnabled } from './features';
 
 describe('money report', () => {
-  it('stays off without the preview list, even with a stored «on»', () => { expect(FEATURES.finance.ready).toBe(false); expect(isFeatureEnabled({ feature_finance: '1' }, 'finance', {})).toBe(false); });
+  it('requires an explicit switch, supports rollback and stays off for unknown values', () => {
+    expect(FEATURES.finance).toMatchObject({ ready: true, default: false });
+    for (const value of ['', '0', 'false', 'unknown']) expect(isFeatureEnabled({ feature_finance: value }, 'finance', {})).toBe(false);
+    expect(isFeatureEnabled({ feature_finance: '1' }, 'finance', {})).toBe(true);
+  });
   it('a day begins at midnight in Tashkent, wherever the server is', () => {
     expect(tashkentDay(Date.parse('2026-12-16T18:59:59Z'))).toBe('2026-12-16'); expect(tashkentDay(Date.parse('2026-12-16T19:00:00Z'))).toBe('2026-12-17');
     expect(periodOf('2026-12-16', '2026-12-16')).toMatchObject({ start: '2026-12-15 19:00:00', end: '2026-12-16 19:00:00', days: 1 });

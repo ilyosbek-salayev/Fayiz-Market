@@ -1,7 +1,7 @@
 // Fayz Commerce Engine — server side (V2.0 Phase 08): policy, live promotions, price quote, order snapshot and points.
 // The arithmetic is packages/shared/src/pricing.ts; this file only decides WHAT enters it (from D1, with server time).
 //
-//  • Flags `promotions` and `loyalty` are off and not ready: without them nothing here changes a price.
+//  • Flags `promotions` and `loyalty` default to off. While off, without them nothing here changes a price.
 //  • No policy → no promotion and no points. Production accepts only a policy the owner approved (source 'owner').
 //  • An app that does not send `pricing` (every APK shipped so far) is charged exactly what it shows: no promotion.
 //  • A new app sends the signature of the quote it displayed. Anything that changed since → 409 QUOTE_CHANGED with the new

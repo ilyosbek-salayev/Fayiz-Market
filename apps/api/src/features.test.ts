@@ -17,7 +17,7 @@ describe('feature flag engine', () => {
   });
   it('only exposes reviewed switches to production and rolls each stage back independently', () => {
     // A later activation must add its reviewed key here and keep the default off.
-    const reviewed = ['analytics', 'courier_management', 'smart_search', 'notification_center'];
+    const reviewed = ['analytics', 'courier_management', 'promotions', 'loyalty', 'inventory', 'finance', 'smart_search', 'notification_center'];
     const all = Object.fromEntries(FEATURE_KEYS.map(k => [`feature_${k}`, '1']));
     expect(FEATURE_KEYS.filter(k => FEATURES[k].ready)).toEqual(reviewed);
     expect(FEATURE_KEYS.filter(k => isFeatureEnabled(all, k))).toEqual(reviewed);

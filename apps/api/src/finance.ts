@@ -5,7 +5,7 @@
 //  • An order's value is never shown as money received; bonus points are never money.
 //  • What the records cannot answer is said (notices, undated refunds), never replaced by a zero or a guess.
 //  • No cost, margin or profit: the purchase price method is not chosen.
-//  • Owner only, flag `finance` (off, not ready). No other role has an approved right to these figures.
+//  • Owner only, flag `finance` (off by default). No other role has an approved right to these figures.
 import { z } from 'zod';
 import type { App } from './lib';
 import { audit, fail, idFrom, ownerOnly } from './lib';

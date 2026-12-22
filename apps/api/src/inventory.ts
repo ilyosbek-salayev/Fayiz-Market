@@ -5,7 +5,7 @@
 //    by a cancellation — triggers of migrations 0002/0009, untouched. Migration 0014 writes the journal next to them.
 //  • What this module changes itself goes through one door: a row in stock_movements with applied=1. The database refuses a
 //    negative result, a second use of the same key and more returned goods than were sold.
-//  • Flag `inventory` is off and not ready: every route here answers 404 and checkout behaves exactly as before.
+//  • Flag `inventory` defaults to off. While off, every route here answers 404 and checkout behaves exactly as before.
 //  • Rights: the owner everything; a manager what the owner granted (no row = nothing); couriers never.
 import { z } from 'zod';
 import { variantLabel, type ProductOption } from '@fayz/shared';
