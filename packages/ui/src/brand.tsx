@@ -56,7 +56,7 @@ export function useBrand(remote: Partial<Brand> | null | undefined): Cached {
 
 /** Symbol URL for the current theme: cached replacement → replacement URL → bundled logo. */
 export function markSource(brand: Cached, dark = isDarkTheme()) {
-  const url = dark ? brand.logoDark || brand.logoLight : brand.logoLight || brand.logoDark;
+  const url = dark ? brand.logoDark : brand.logoLight;
   if (!url) return dark ? markDark : markLight;
   return brand.files?.[url] || url;
 }

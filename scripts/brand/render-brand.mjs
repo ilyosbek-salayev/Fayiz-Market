@@ -79,10 +79,9 @@ for (const app of ['customer', 'admin']) {
 }
 
 // ---------- Android launcher ----------
-// Customer: dark symbol (yellow cart on black). Admin: light symbol (on white) — both approved variants; staff who
-// have both apps installed can tell them apart at a glance.
+// Both launchers always use the approved light artwork; only the in-app theme may switch the mark to dark.
 const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
-for (const [app, variant] of [['customer', 'dark'], ['admin', 'light']]) {
+for (const [app, variant] of [['customer', 'light'], ['admin', 'light']]) {
   const res = at('apps/android', app, 'src/main/res');
   const file = source(`fayz-mark-${variant}.png`);
   const { bg } = await square(file, 16, 0.86);
@@ -117,6 +116,25 @@ for (const [app, variant] of [['customer', 'dark'], ['admin', 'light']]) {
 
 // ---------- Desktop (macOS / Windows) ----------
 {
-  const tile = await roundedSquare(source('fayz-mark-dark.png'), 824, 0.86, 0.225);
+  const tile = await roundedSquare(source('fayz-mark-light.png'), 824, 0.86, 0.225);
   out(at('apps/desktop/build/icon.png'), await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: tile, left: 100, top: 100 }]).png({ compressionLevel: 9 }).toBuffer());
+}
+
+// ---------- PWA, Apple and store listing icons: same approved light master ----------
+{
+  const file = source('fayz-mark-light.png');
+  const standard = size => sharp(file).removeAlpha().resize(size, size, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+  for (const app of ['customer', 'admin']) {
+    for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
+      out(at('apps', app, 'public/pwa', name), await standard(size));
+    }
+    // Keep artwork wholly inside the maskable safe area.
+    out(at('apps', app, 'public/pwa/maskable-512.png'), await (await square(file, 512, 0.56)).image.png({ compressionLevel: 9 }).toBuffer());
+  }
+  for (const target of ['FayzCustomer', 'FayzAdmin']) {
+    out(at('apps/ios', target, 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png'), await standard(1024));
+    for (const [suffix, size] of [['', 160], ['@2x', 320], ['@3x', 480]]) {
+      out(at('apps/ios', target, 'Assets.xcassets/LaunchLogo.imageset', `LaunchLogo${suffix}.png`), await standard(size));
+    }
+  }
 }

@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — Unified launcher brand (local only)
+
+Approved light cart artwork is visually identical to the supplied reference. Both Android launchers, PWA icons, iOS app/launch icons, desktop and Play listing use the same light master. In-app dark mark only uses the active dark theme; no cross-theme logo fallback. 17/17 asset checks, typecheck, 328/328 unit tests and customer/admin PWA builds PASS. Final native rebuild, device checks, GitHub push and production deploy pending.
+
 ## 2026-12-24 — Owner account cutover and automatic build check
 
 Owner Worker live on new account, 20/20 D1 migrations, clean data, four encrypted secrets, owner login PASS. Android 21 signed AAB and two APKs: new endpoint and checksums PASS. `f129f24` main config and verification scripts moved to the owner account; typecheck, 325/325 unit tests, 18/18 deploy gate checks PASS. Old Worker auto-build disabled but old service/data unchanged. New Worker Git repository linked, production branch `main`, automatic builds enabled. This documentation checkpoint triggers and verifies the first owner-side automated deployment. Live result pending; do not infer from this commit alone. Real-device, push receipt, real SMS/payment, email recovery, desktop packaging and Play review remain open.

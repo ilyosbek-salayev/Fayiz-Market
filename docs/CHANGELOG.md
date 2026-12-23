@@ -3,6 +3,10 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-24 — Unified brand icons (local)
+
+Standard light artwork for every launcher and listing; dark artwork within the active dark theme only. Shared generator covers native apps, PWA and desktop, preserving monochrome Android notification requirements.
+
 ## 2026-12-24 — Owner production account and build 21
 
 Production configuration, release endpoints and CI verification moved to the new owner Cloudflare account; previous production preserved with automatic builds paused. Clean D1 schema 0020, new Worker and R2, owner login and secrets configured. Android build 21 signed AAB and APKs prepared. No test orders or source customer records imported. Main is the only production branch; automatic build verification follows this checkpoint.
