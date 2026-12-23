@@ -45,8 +45,8 @@ export const FEATURES = {
   notification_center: { default: false, ready: true, phase: 'V2 12', description: 'Bildirishnomalar markazi (oʻqilgan holat serverda)' },
   sms_otp: { default: false, ready: false, phase: 'V2 13', description: 'SMS orqali kirish kodi' },
   online_payments: { default: false, ready: false, phase: 'V2 13', description: 'Onlayn toʻlov (Payme/Click) yangi oqimi' },
-  admin_2fa: { default: false, ready: false, phase: 'V2 13', description: 'Xodimlar xavfsizligi: ikki bosqichli kirish, seanslar, qayta tasdiqlash' },
-  owner_recovery: { default: false, ready: false, phase: 'V2 13', description: 'Egasi parolini tiklash kodi bilan qayta qoʻyishi', requires: ['admin_2fa'] },
+  admin_2fa: { default: false, ready: true, phase: 'V2 13', description: 'Xodimlar xavfsizligi: ikki bosqichli kirish, seanslar, qayta tasdiqlash' },
+  owner_recovery: { default: false, ready: true, phase: 'V2 13', description: 'Egasi parolini tiklash kodi bilan qayta qoʻyishi', requires: ['admin_2fa'] },
   customer_web_push: { default: false, ready: false, phase: 'V2 16', description: 'Mijoz sayti: brauzerga bildirishnoma (Firebase Web Push), faqat «Buyurtma qabul qilindi»' },
 } as const satisfies Record<string, FeatureDef>;
 
@@ -93,6 +93,9 @@ export function registerFeatures(app: Hono<Env>) {
     if (!isFeatureKey(key)) fail(404, 'NOT_FOUND', 'Bunday funksiya yoʻq');
     const { enabled } = await parse(c, z.object({ enabled: z.boolean() }));
     if (enabled && !allowed(key as FeatureKey, c.env)) fail(409, 'FEATURE_NOT_READY', 'Bu funksiya hali tayyor emas va yoqib boʻlmaydi');
+    if (key === 'admin_2fa' && !enabled && await c.env.DB.prepare('SELECT 1 FROM admin_mfa WHERE enabled_at IS NOT NULL LIMIT 1').first()) {
+      fail(409, 'MFA_ENROLLED', 'Ikki bosqichli kirish faol. Hisob himoyasini umumiy tugma bilan oʻchirib boʻlmaydi');
+    }
     const current = await settingsMap(c.env.DB);
     const missing = enabled ? ((FEATURES[key as FeatureKey] as FeatureDef).requires ?? []).filter(r => !isFeatureKey(r) || !isFeatureEnabled(current, r, c.env)) : [];
     if (missing.length) fail(409, 'FEATURE_DEPENDENCY', `Avval yoqing: ${missing.join(', ')}`);

@@ -55,6 +55,7 @@ export function registerAdminAuth(app: Hono<Env>) {
     return c.json({ ok:true });
   });
   app.post('/admin/login', async c => {
+    c.header('Cache-Control','no-store');
     const input = await parse(c, adminLoginSchema);
     const normalizedEmail = input.email.toLowerCase();
     await limitOr429(c.env.DB, `admin-login-ip:${clientIp(c)}`, 30, 900);

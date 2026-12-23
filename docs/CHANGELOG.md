@@ -3,6 +3,10 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-24 — Owner authentication readiness (local)
+
+Default-off owner recovery and MFA switches reviewed in isolated D1, with no-cache authentication, atomic one-time reset and no enrolled-account downgrade. User enters and confirms their own password; email/SMS reset not activated.
+
 ## 2026-12-24 — Unified brand icons (local)
 
 Standard light artwork for every launcher and listing; dark artwork within the active dark theme only. Shared generator covers native apps, PWA and desktop, preserving monochrome Android notification requirements.

@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — Owner authentication and recovery (local)
+
+Owner-security regression against isolated D1: 22/22, 328/328 unit tests, typecheck, 18/18 deploy gate and targeted browser UI 25/25 PASS; both PWAs built. Broad phase13 UI ran 30 checks before an unrelated detached-frame failure in payment screens; no full payment QA claim. Auth endpoints no-store; enrolled MFA cannot be bypassed by a global flag; recovery code and password update atomic; concurrent reuse refused, sessions revoked; password confirmation required. Security flags reviewed but default off, no production changes. Actual owner enrollment/password and email provider remain pending.
+
 ## 2026-12-24 — Unified launcher brand (local only)
 
 Approved light cart artwork is visually identical to the supplied reference. Both Android launchers, PWA icons, iOS app/launch icons, desktop and Play listing use the same light master. In-app dark mark only uses the active dark theme; no cross-theme logo fallback. 17/17 asset checks, typecheck, 328/328 unit tests and customer/admin PWA builds PASS. Final native rebuild, device checks, GitHub push and production deploy pending.

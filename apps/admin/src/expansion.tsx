@@ -124,13 +124,14 @@ export function StaffPanel({ request, meId }: { request: Request; meId?: number 
 }
 
 export function PasswordPanel({ request }: { request: Request }) {
-  const [current, setCurrent] = useState(''); const [next, setNext] = useState(''); const [busy, setBusy] = useState(false); const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [current, setCurrent] = useState(''); const [next, setNext] = useState(''); const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false); const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   return <Panel title="Parolni oʻzgartirish" subtitle="Boshqa qurilmalardagi sessiyalaringiz yopiladi">
-    <form className="form-grid" onSubmit={async e => { e.preventDefault(); setBusy(true); setResult(null); try { await request('/admin/password', { method: 'POST', body: JSON.stringify({ currentPassword: current, password: next }) }); setCurrent(''); setNext(''); setResult({ ok: true, text: 'Parol yangilandi' }); } catch (err) { setResult({ ok: false, text: friendlyError(err) }); } finally { setBusy(false); } }}>
+    <form className="form-grid" onSubmit={async e => { e.preventDefault(); if (next !== confirm) { setResult({ ok: false, text: 'Yangi parollar mos kelmadi' }); return; } setBusy(true); setResult(null); try { await request('/admin/password', { method: 'POST', body: JSON.stringify({ currentPassword: current, password: next }) }); setCurrent(''); setNext(''); setConfirm(''); setResult({ ok: true, text: 'Parol yangilandi' }); } catch (err) { setResult({ ok: false, text: friendlyError(err) }); } finally { setBusy(false); } }}>
       <Field label="Joriy parol"><input className="input" type="password" value={current} onChange={e => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
       <Field label="Yangi parol" hint="Kamida 10 ta belgi"><input className="input" type="password" minLength={10} value={next} onChange={e => setNext(e.target.value)} required autoComplete="new-password" /></Field>
+      <Field label="Yangi parolni takrorlang"><input className="input" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required autoComplete="new-password" /></Field>
       {result && <div className={`banner ${result.ok ? 'banner-success' : 'banner-error'} wide`}><Icon name={result.ok ? 'check' : 'alert'} size={20} /><div>{result.text}</div></div>}
-      <div className="form-actions"><button className="btn btn-secondary" disabled={busy}>Parolni saqlash</button></div>
+      <div className="form-actions"><button className="btn btn-secondary" disabled={busy || next.length < 10 || next !== confirm}>Parolni saqlash</button></div>
     </form>
   </Panel>;
 }

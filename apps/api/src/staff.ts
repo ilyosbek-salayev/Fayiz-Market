@@ -166,6 +166,7 @@ export function registerStaff(app: App) {
   // ---------- Own account ----------
   app.post('/admin/password', async c => {
     const me = c.get('admin');
+    if (me.role === 'owner') await requireFresh(c);
     const input = await parse(c, z.object({ currentPassword: z.string().min(1).max(200), password: strongPassword }));
     await limitOr429(c.env.DB, `staff-pass:${me.id}`, 5, 900);
     const row = (await c.env.DB.prepare('SELECT password_hash FROM admins WHERE id=?').bind(me.id).first<{ password_hash: string }>())!;

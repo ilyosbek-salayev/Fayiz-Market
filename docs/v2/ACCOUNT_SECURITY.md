@@ -1,6 +1,6 @@
 # Account security (V2.0 Phase 13)
 
-Code: `otp.ts`, `customers.ts`, `security.ts`, `admin-auth.ts`; migration 0016. Flags `sms_otp`, `admin_2fa`, `owner_recovery`: off.
+Code: `otp.ts`, `customers.ts`, `security.ts`, `admin-auth.ts`; migration 0016. Flags `sms_otp`, `admin_2fa`, `owner_recovery`: default off. Owner security switches are reviewed locally; explicit owner opt-in is required.
 
 ## One-time codes (customers)
 
@@ -25,10 +25,10 @@ Code: `otp.ts`, `customers.ts`, `security.ts`, `admin-auth.ts`; migration 0016. 
 | Sensitive actions | keys, staff accounts, switches, 2FA itself: password (and code) again after 10 minutes |
 | Sessions | 7 days; own devices listed and closed one by one or all; a closed session loses its pushes at once |
 | Audit | every step by name, never a code, key or token |
-| Flag off | password only, as before; keys and recovery codes stay stored, so switching on again needs no new setup |
+| Flag off | unenrolled people sign in as before; enrolled accounts still require MFA; global off is refused while anyone is enrolled |
 
 `owner_recovery`: a forgotten owner password is replaced with a recovery code; all sessions end and the second step is still asked.
-It is a separate switch because who may recover the owner is **not decided**.
+It is a separate, default-off switch. The owner recovers using their personal one-time codes, not an emailed password or SMS. New password and code consumption are atomic. Enrolled owner must still supply a TOTP or a different saved code at next sign-in. Email delivery is not configured; this does not claim emailed reset works.
 
 Older admin apps have no field for the code: for an account with two-step sign-in they show a message and cannot enter.
 
@@ -36,7 +36,7 @@ Older admin apps have no field for the code: for an account with two-step sign-i
 
 | ID | State after Phase 13 | Proof |
 |---|---|---|
-| SEC-005 | built locally, policy open; the panel warns while there is one owner | `phase13-verify`, `phase13-ui` |
+| SEC-005 | local owner-code recovery verified; production opt-in and owner enrollment pending | `phase13-verify`, `phase13-ui` |
 | SEC-006 | decision recorded: the token stays in `localStorage`; scripts only from our own origin (CSP), sessions can be closed. `connect-src https:` is still wide because of maps | `build/pwa/_headers` |
 | SEC-013 | refused attempts no longer write to D1 for up to a minute **in one isolate**. This is not a global limit: a flood spread over many isolates still writes. CPU and a distributed attack: **NOT TESTED** | `phase13-verify` |
 
