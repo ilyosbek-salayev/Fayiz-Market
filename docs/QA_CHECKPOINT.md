@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — Owner account cutover and automatic build check
+
+Owner Worker live on new account, 20/20 D1 migrations, clean data, four encrypted secrets, owner login PASS. Android 21 signed AAB and two APKs: new endpoint and checksums PASS. `f129f24` main config and verification scripts moved to the owner account; typecheck, 325/325 unit tests, 18/18 deploy gate checks PASS. Old Worker auto-build disabled but old service/data unchanged. New Worker Git repository linked, production branch `main`, automatic builds enabled. This documentation checkpoint triggers and verifies the first owner-side automated deployment. Live result pending; do not infer from this commit alone. Real-device, push receipt, real SMS/payment, email recovery, desktop packaging and Play review remain open.
+
 ## 2026-12-23 — Cloudflare build failure regression
 
 Cloudflare and GitHub failed at 81772d2: commerce.test.ts:15 expected reviewed switches to remain not-ready. Corrected the test for explicit stored opt-in and added commerceState checks with no policy, test policy, owner policy and independent rollback. No runtime code, migrations, live flags or permissions changed. Local typecheck, 325/325 unit tests (48 files), 18/18 deploy gate checks PASS. Production health before push: 86adf70, schema 0020. New deployment verification pending.
