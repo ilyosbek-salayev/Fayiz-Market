@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-23 — Cloudflare build failure regression
+
+Cloudflare and GitHub failed at 81772d2: commerce.test.ts:15 expected reviewed switches to remain not-ready. Corrected the test for explicit stored opt-in and added commerceState checks with no policy, test policy, owner policy and independent rollback. No runtime code, migrations, live flags or permissions changed. Local typecheck, 325/325 unit tests (48 files), 18/18 deploy gate checks PASS. Production health before push: 86adf70, schema 0020. New deployment verification pending.
+
 ## 2026-12-22 — Owner-controlled rollout
 
 Isolated D1 without preview. Four products, two visible. Search, internal notices and dispatch enabled independently, manager/courier writes denied, rollback passed. Phase 12 63/63, gate 324/324. See `artifacts/rc/2.0.0-rc1-f24b536/activation-20261222/` for actual live state.

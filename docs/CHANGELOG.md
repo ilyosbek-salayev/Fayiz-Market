@@ -3,6 +3,10 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-23 — Repair V2 deployment gate
+
+Updated the stale promotions/loyalty readiness regression to match the reviewed, default-off registry. Added direct production commerceState coverage requiring an approved owner policy. No runtime feature or data change; deploy guard remains enabled.
+
 ## 2026-12-22 — Owner-controlled rollout
 
 Owner can stage smart_search, notification_center and courier_management individually. Defaults remain off. No additional delivery push events, tracking, chat or provider activation.

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Bindings } from './lib';
-import { isPricingRace, normalizeCode, policySchema, policyUsable, promotionState, type PolicyRow, type PromotionRow } from './commerce';
+import { commerceState, isPricingRace, normalizeCode, policySchema, policyUsable, promotionState, type PolicyRow, type PromotionRow } from './commerce';
 import { FEATURES, isFeatureEnabled } from './features';
 
 const production = { ENVIRONMENT: 'production' } as Bindings, local = { ENVIRONMENT: 'development' } as Bindings;
@@ -11,8 +11,33 @@ describe('activation guards', () => {
     const row = (source: 'test' | 'owner') => ({ version: 1, config, source, createdAt: '' }) as unknown as PolicyRow;
     expect([policyUsable(production, null), policyUsable(production, row('test')), policyUsable(production, row('owner')), policyUsable(local, row('test'))]).toEqual([false, false, true, true]);
   });
-  it('both modules stay off without the preview list, even with a stored «on»', () => {
-    for (const key of ['promotions', 'loyalty'] as const) { expect(FEATURES[key].ready).toBe(false); expect(isFeatureEnabled({ [`feature_${key}`]: '1' }, key, {})).toBe(false); }
+  it('reviewed commerce switches default to off and require an explicit stored on', () => {
+    for (const key of ['promotions', 'loyalty'] as const) {
+      expect(FEATURES[key].ready).toBe(true);
+      expect(FEATURES[key].default).toBe(false);
+      expect(isFeatureEnabled({}, key, production)).toBe(false);
+      expect(isFeatureEnabled({ [`feature_${key}`]: '0' }, key, production)).toBe(false);
+      expect(isFeatureEnabled({ [`feature_${key}`]: '1' }, key, production)).toBe(true);
+    }
+  });
+  it('production commerce remains inactive until a persisted owner-approved policy exists', async () => {
+    const first = vi.fn();
+    const prepare = vi.fn(() => ({ first }));
+    const env = { ...production, DB: { prepare } } as unknown as Bindings;
+    const on = { feature_promotions: '1', feature_loyalty: '1' };
+    expect(await commerceState(env, {})).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+    first.mockResolvedValueOnce(null);
+    expect(await commerceState(env, on)).toBeNull();
+    const row = { version: 1, config: JSON.stringify(config), created_at: '' };
+    first.mockResolvedValueOnce({ ...row, source: 'test' });
+    expect(await commerceState(env, on)).toBeNull();
+    first.mockResolvedValueOnce({ ...row, source: 'owner' });
+    expect(await commerceState(env, on)).toMatchObject({ promotions: true, loyalty: true, policy: { source: 'owner' } });
+    first.mockResolvedValueOnce({ ...row, source: 'owner' });
+    expect(await commerceState(env, { ...on, feature_loyalty: '0' })).toMatchObject({ promotions: true, loyalty: false });
+    first.mockResolvedValueOnce({ ...row, source: 'owner' });
+    expect(await commerceState(env, { ...on, feature_promotions: '0' })).toMatchObject({ promotions: false, loyalty: true });
   });
   it('a policy has no silent defaults: every value must be given, whole numbers only', () => {
     expect(policySchema.safeParse(config).success).toBe(true);
