@@ -14,7 +14,7 @@ import { buildMapStyle } from '../../packages/ui/src/map-style.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const BUILD = process.env.MAP_BUILD || path.join(process.env.HOME, 'FayzMarket-MapBuild');
-const ACCOUNT = '8c9b943ebbbb7bcff4386e624c4482ca';
+const STAGING_ACCOUNT = '8c9b943ebbbb7bcff4386e624c4482ca', PRODUCTION_ACCOUNT = 'c5feddd1ca5f488f0ccff820f837ecae';
 const args = process.argv.slice(2), has = f => args.includes(f), after = f => args[args.indexOf(f) + 1];
 const target = has('--production') ? 'production' : has('--staging') ? 'staging' : has('--local') ? 'local' : 'dry-run';
 const REGIONS = [{ id: 'khorezm', name: { uz: 'Xorazm viloyati', ru: 'Хорезмская область' }, center: [60.6335, 41.5506], cities: ['Urganch', 'Xiva'] }];
@@ -79,7 +79,8 @@ if (target === 'dry-run') process.exit(0);
 
 // Upload: wrangler r2 object put, one object per file, under maps/v1/ only.
 const bucket = target === 'staging' ? 'fayz-market-images-staging' : 'fayz-market-images';
-const cwd = path.join(ROOT, 'apps/api'), config = target === 'staging' ? ['--config', 'wrangler.staging.toml'] : [];
+const cwd = path.join(ROOT, 'apps/api'), config = target === 'staging' ? ['--config', 'wrangler.staging.toml'] : target === 'production' ? ['--env', 'production'] : [];
+const ACCOUNT = target === 'staging' ? STAGING_ACCOUNT : PRODUCTION_ACCOUNT;
 if (target !== 'local') {
   const who = execFileSync('npx', ['wrangler', 'whoami'], { cwd, encoding: 'utf8' });
   if (!who.includes(ACCOUNT)) throw new Error('wrong Cloudflare account — refusing to upload');

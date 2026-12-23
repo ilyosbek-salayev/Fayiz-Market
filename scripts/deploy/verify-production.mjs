@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const API = (process.env.QA_API || 'https://fayz-market-api.ilyosbeksalayev240.workers.dev').replace(/\/+$/, '');
+const API = (process.env.QA_API || 'https://fayz-market-api.marketfayz821.workers.dev').replace(/\/+$/, '');
 const expect = (process.env.EXPECT_COMMIT || '').trim();
 const deadline = Date.now() + Number(process.env.WAIT_MINUTES || 15) * 60_000;
 const health = async () => { try { const r = await fetch(`${API}/health`, { cache: 'no-store' }); return { status: r.status, body: await r.json() }; } catch (e) { return { status: 0, body: { error: String(e) } }; } };

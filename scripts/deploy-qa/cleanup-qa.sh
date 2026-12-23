@@ -3,7 +3,8 @@
 # from the production D1, after a full export to ~/FayzMarket-Private/backups/. Optional args: R2 object keys to delete.
 set -euo pipefail
 cd "$(dirname "$0")/../../apps/api"
-export CLOUDFLARE_ACCOUNT_ID=8c9b943ebbbb7bcff4386e624c4482ca
+test "${FAYZ_APPROVED_QA_CLEANUP:-}" = "fayz-market" || { echo "Owner approval is required; refusing QA cleanup" >&2; exit 2; }
+export CLOUDFLARE_ACCOUNT_ID=c5feddd1ca5f488f0ccff820f837ecae
 mkdir -p "$HOME/FayzMarket-Private/backups"
 npx wrangler d1 export fayz-market --env production --remote --output "$HOME/FayzMarket-Private/backups/fayz-market-before-qa-cleanup-$(date +%Y%m%d-%H%M%S).sql" >/dev/null
 npx wrangler d1 execute fayz-market --env production --remote --json --command "$(cat <<'SQL'

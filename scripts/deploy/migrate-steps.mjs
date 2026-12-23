@@ -15,8 +15,8 @@ import { checkIsolation } from './staging.mjs';
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), api = path.join(ROOT, 'apps/api'), [target, ...rest] = process.argv.slice(2), LOOK = rest.includes('--look');
 const die = m => { console.error(`[migrate] STOP: ${m}`); process.exit(1); }, log = m => console.log(`[migrate] ${new Date().toTimeString().slice(0, 8)} ${m}`);
 if (!['staging', 'production'].includes(target)) die('name the target: staging or production');
-const { staging, production, problems } = checkIsolation(readFileSync(path.join(api, 'wrangler.staging.toml'), 'utf8'), readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8')); if (problems.length) die(problems.join('; '));
-const at = target === 'staging' ? staging : production, LIVE = `https://${at.name}.ilyosbeksalayev240.workers.dev`;
+const { staging, production, problems } = checkIsolation(readFileSync(path.join(api, 'wrangler.staging.toml'), 'utf8'), readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8')); const targetProblems = target === 'production' ? problems.filter(p => p !== 'staging account differs from the project account') : problems; if (targetProblems.length) die(targetProblems.join('; '));
+const at = target === 'staging' ? staging : production, LIVE = target === 'production' ? 'https://fayz-market-api.marketfayz821.workers.dev' : `https://${at.name}.ilyosbeksalayev240.workers.dev`;
 if (target === 'production' && !LOOK) {
   if (process.env.FAYZ_PRODUCTION_MIGRATE !== 'fayz-market') die('production: the owner approves this step in the conversation, then FAYZ_PRODUCTION_MIGRATE=fayz-market');
   const b = rest[rest.indexOf('--backup') + 1], dump = b && path.join(b, 'd1.sql'); if (!rest.includes('--backup') || !existsSync(dump || '')) die('production: --backup <folder with d1.sql>');

@@ -4,7 +4,7 @@
 # Output goes OUTSIDE the repository (private data):  scripts/migrate/export-source.sh [~/FayzMarket-Private/migration/<ts>]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-SRC_URL="${SRC_URL:-https://fayz-market-api.ilyosbeksalayev240.workers.dev}"
+SRC_URL="${SRC_URL:-https://fayz-market-api.marketfayz821.workers.dev}"
 OUT="${1:-$HOME/FayzMarket-Private/migration/$(date -u +%Y%m%d-%H%M%S)}"
 case "$OUT" in "$PWD"*) echo "refusing to write private data inside the repository" >&2; exit 2;; esac
 mkdir -p "$OUT/r2"; chmod 700 "$OUT"

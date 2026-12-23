@@ -30,7 +30,7 @@ new_sqlite_classes = ["OrderHub"]
 
 [env.production]
 name = "fayz-market-api"
-account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
+account_id = "c5feddd1ca5f488f0ccff820f837ecae"
 workers_dev = true
 preview_urls = false
 # Runtime deployment identity for GET /health (no secrets).
@@ -44,13 +44,13 @@ build = { command = "node ../../scripts/deploy/predeploy.mjs" }
 # Disables every development-only shortcut (OTP echo) regardless of other variables.
 ENVIRONMENT = "production"
 # The Android WebViews load the UI from <this origin>/__app/, so their API calls are same-origin.
-APP_ORIGIN = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
-PUBLIC_BASE_URL = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+APP_ORIGIN = "https://fayz-market-api.marketfayz821.workers.dev"
+PUBLIC_BASE_URL = "https://fayz-market-api.marketfayz821.workers.dev"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "fayz-market"
-database_id = "89f6ea76-65dd-43ea-a574-6dc17aed1ddd"
+database_id = "ff57fe78-dede-46eb-93b5-07d6aff1c21f"
 migrations_dir = "migrations"
 
 # R2 bucket (created 2026-11-22 after R2 was enabled on the account). Images are served through the

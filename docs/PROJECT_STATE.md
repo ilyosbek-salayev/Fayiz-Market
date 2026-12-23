@@ -1,3 +1,12 @@
+# Owner account cutover checkpoint — 2026-12-24
+
+- Owner Worker: https://fayz-market-api.marketfayz821.workers.dev; D1 `ff57fe78-dede-46eb-93b5-07d6aff1c21f`, R2 `fayz-market-images`. Clean migration 20/20, owner login verified, Android build 21 AAB/APKs. No old data was imported.
+- Historical developer Worker remains live and untouched; old automatic builds paused. Staging stays on the developer account; its deploy gate refuses cross-account deployment from this checkout.
+- This change moves the main production configuration and release endpoints to the owner account. GitHub Builds must select main and use only owner-scoped credentials. Rollback secret name changed; never reuse the old account token.
+- Owner security: admin login ready; 2FA/recovery activation, email verification/reset, FCM receipt, product/order and real device acceptance remain outstanding.
+
+---
+
 # Project state
 
 Update only the lines that change. Last verified: **2026-12-13** (V2.0 Phase 01 audit — [docs/v2/PHASE_01_REPORT.md](v2/PHASE_01_REPORT.md)).

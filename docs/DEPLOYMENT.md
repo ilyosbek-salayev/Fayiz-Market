@@ -29,7 +29,7 @@ push to main ──► Cloudflare Workers Builds (Git integration, root dir "/",
 
 | Purpose | Command (repository root) |
 |---|---|
-| What is live | `curl -s https://fayz-market-api.ilyosbeksalayev240.workers.dev/health` |
+| What is live | `curl -s https://fayz-market-api.marketfayz821.workers.dev/health` |
 | Verify production (read-only) | `node scripts/deploy/verify-production.mjs` (`EXPECT_COMMIT=<sha>` to wait for a build) |
 | Check the gate itself | `node scripts/deploy/gate-check.mjs` (offline, test config). The gate refuses every local command that picks the production config, dry runs included (`scripts/deploy/gate.mjs`, OPS-003) |
 | Manual deploy (fallback, owner's approval) | `cd apps/api && FAYZ_PRODUCTION_DEPLOY=fayz-market-api npx wrangler deploy --env production` (same gate; a pending migration stops it, nothing is migrated on the way) |
@@ -58,7 +58,7 @@ Code only (`wrangler rollback`); the database stays as it is because migrations 
 refuses targets older than `4f030d8e` (first version with the OrderHub Durable Object) unless
 `--allow-pre-durable-object` is given after reading the Cloudflare DO migration notes in
 docs/v1/RELEASE_CANDIDATE-1.2.4.md. Automatic rollback in GitHub Actions runs only if the owner adds the optional
-repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit, Account:Read); without it the job fails loudly and a
+repository secret `FAYZ_OWNER_CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit, Account:Read); without it the job fails loudly and a
 human runs `rollback.mjs`. It rolls back only when *this* commit is live and unhealthy (`--only-if-live-commit`), so a
 stale job never touches a newer deploy, and a rollback never pushes code, so no deploy/rollback loop is possible.
 

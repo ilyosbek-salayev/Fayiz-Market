@@ -19,7 +19,7 @@ for (const app of ['admin','customer']) cpSync(path.join(ROOT,'apps',app,'dist')
 for (const app of ['admin', 'customer']) {
  const files = await import('node:fs').then(fs => fs.readdirSync(path.join(webRoot, app, 'assets')));
  for (const file of files.filter(f => f.endsWith('.js'))) {
-  if (readFileSync(path.join(webRoot, app, 'assets', file), 'utf8').includes('https://fayz-market-api.ilyosbeksalayev240.workers.dev'))
+  if (readFileSync(path.join(webRoot, app, 'assets', file), 'utf8').includes('https://fayz-market-api.marketfayz821.workers.dev'))
    throw new Error('QA requires local web bundles: rebuild both apps with VITE_API_URL=http://127.0.0.1:8841 before running');
  }
 }

@@ -39,7 +39,7 @@ if (FIRST_DO && targetAt && targetAt < FIRST_DO.at && !args.includes('--allow-pr
 // (a newer push deployed meanwhile), do nothing.
 const onlyIf = args[args.indexOf('--only-if-live-commit') + 1];
 if (args.includes('--only-if-live-commit')) {
-  const live = await fetch('https://fayz-market-api.ilyosbeksalayev240.workers.dev/health', { cache: 'no-store' }).then(r => r.json()).catch(() => ({}));
+  const live = await fetch('https://fayz-market-api.marketfayz821.workers.dev/health', { cache: 'no-store' }).then(r => r.json()).catch(() => ({}));
   if (live.commit !== onlyIf) { console.log(`live commit ${live.commit ?? '(unknown)'} ≠ ${onlyIf}: a newer build is live — no rollback`); process.exit(0); }
 }
 if (!args.includes('--yes')) { console.log(`\nwould roll back ${current} → ${target}; re-run with --yes`); process.exit(0); }

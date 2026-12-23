@@ -17,7 +17,7 @@ requireDevice(import.meta.url.split('/').pop());
 
 const PHASE = process.argv[2] || 'preflight';
 const PORT = Number(process.env.QA_PORT || 8791), API = `http://127.0.0.1:${PORT}`;
-const PROD = 'https://fayz-market-api.ilyosbeksalayev240.workers.dev';
+const PROD = 'https://fayz-market-api.marketfayz821.workers.dev';
 const DIST = process.env.REAL_QA_APK_DIR || 'dist/apk/v1.1.1';
 const C = 'uz.fayzmarket.customer', A = 'uz.fayzmarket.admin', PKGS = [C, A];
 const PERMS = ['android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.POST_NOTIFICATIONS'];

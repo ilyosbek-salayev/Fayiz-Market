@@ -18,7 +18,7 @@
 name = "fayz-market-api"
 main = "apps/api/src/index.ts"
 compatibility_date = "2025-06-01"
-account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
+account_id = "c5feddd1ca5f488f0ccff820f837ecae"
 workers_dev = true
 preview_urls = false
 # Deploy gate (docs/DEPLOYMENT.md): typecheck + unit tests + migration safety check and apply BEFORE the upload.
@@ -31,13 +31,13 @@ assets = { directory = "build/pwa", html_handling = "auto-trailing-slash", not_f
 
 [vars]
 ENVIRONMENT = "production"
-APP_ORIGIN = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
-PUBLIC_BASE_URL = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+APP_ORIGIN = "https://fayz-market-api.marketfayz821.workers.dev"
+PUBLIC_BASE_URL = "https://fayz-market-api.marketfayz821.workers.dev"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "fayz-market"
-database_id = "89f6ea76-65dd-43ea-a574-6dc17aed1ddd"
+database_id = "ff57fe78-dede-46eb-93b5-07d6aff1c21f"
 migrations_dir = "apps/api/migrations"
 
 [[r2_buckets]]
@@ -69,7 +69,7 @@ simple = { limit = 60, period = 60 }
 
 [env.production]
 name = "fayz-market-api"
-account_id = "8c9b943ebbbb7bcff4386e624c4482ca"
+account_id = "c5feddd1ca5f488f0ccff820f837ecae"
 workers_dev = true
 preview_urls = false
 # Deploy gate (docs/DEPLOYMENT.md): typecheck + unit tests + migration safety check and apply BEFORE the upload.
@@ -82,13 +82,13 @@ assets = { directory = "build/pwa", html_handling = "auto-trailing-slash", not_f
 
 [env.production.vars]
 ENVIRONMENT = "production"
-APP_ORIGIN = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
-PUBLIC_BASE_URL = "https://fayz-market-api.ilyosbeksalayev240.workers.dev"
+APP_ORIGIN = "https://fayz-market-api.marketfayz821.workers.dev"
+PUBLIC_BASE_URL = "https://fayz-market-api.marketfayz821.workers.dev"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "fayz-market"
-database_id = "89f6ea76-65dd-43ea-a574-6dc17aed1ddd"
+database_id = "ff57fe78-dede-46eb-93b5-07d6aff1c21f"
 migrations_dir = "apps/api/migrations"
 
 [[env.production.r2_buckets]]

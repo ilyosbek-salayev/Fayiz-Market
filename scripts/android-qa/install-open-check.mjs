@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { ADB, adb, launch, pause, sh, versionOf, webview, requireDevice } from './lib.mjs';
 requireDevice(import.meta.url.split('/').pop());
 const dir = process.argv[2] || 'dist/apk/v1.1.1';
-const PROD = 'https://fayz-market-api.ilyosbeksalayev240.workers.dev';
+const PROD = 'https://fayz-market-api.marketfayz821.workers.dev';
 const results = []; const check = (ok, name, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 const device = adb('shell', 'getprop ro.product.model') + ' / Android ' + adb('shell', 'getprop ro.build.version.release') + (adb('shell', 'getprop ro.kernel.qemu') === '1' ? ' (EMULATOR)' : ' (physical device)');
 console.log('device:', device);

@@ -5,7 +5,7 @@
 //  • optional owner login (QA_OWNER_EMAIL + QA_OWNER_PASSWORD) to read the integrations list, then logout —
 //    the only write is the session row that logout deletes again.
 //   node scripts/deploy-qa/production-readonly.mjs
-const API = (process.env.QA_API || 'https://fayz-market-api.ilyosbeksalayev240.workers.dev').replace(/\/+$/, '');
+const API = (process.env.QA_API || 'https://fayz-market-api.marketfayz821.workers.dev').replace(/\/+$/, '');
 const results = []; const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 async function call(path, { method = 'GET', auth, body, headers = {} } = {}) {
   const res = await fetch(API + path, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(auth ? { Authorization: auth } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });

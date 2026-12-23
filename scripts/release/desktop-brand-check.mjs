@@ -27,7 +27,7 @@ try {
   const mark = await page.$eval('.login-brand img.brand-mark', el => ({ src: el.getAttribute('src'), w: el.naturalWidth }));
   // Admin-managed branding: when the owner has uploaded a logo in production, the login shows THAT logo
   // (cached as a data URI for offline start); otherwise the bundled approved symbol. Read-only GET /settings.
-  const remote = (await (await fetch('https://fayz-market-api.ilyosbeksalayev240.workers.dev/settings')).json()).settings;
+  const remote = (await (await fetch('https://fayz-market-api.marketfayz821.workers.dev/settings')).json()).settings;
   const custom = remote.brand_logo_light || remote.brand_logo_dark;
   const ok = mark.w > 0 && (custom ? (mark.src === custom || /^data:image\//.test(mark.src)) : /mark-light/.test(mark.src));
   check(ok, custom ? 'packaged login screen shows the logo the owner uploaded in production (admin-managed branding)' : 'packaged login screen shows the new brand symbol', JSON.stringify({ ...mark, src: mark.src.slice(0, 60) }));

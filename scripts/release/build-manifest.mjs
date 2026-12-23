@@ -53,6 +53,6 @@ function describe(path) {
 const dirs = ['dist/Android', 'dist/iPhone', 'dist/Windows', 'dist/macOS', 'artifacts/archives/ios', 'artifacts/store'].map(d => join(root, d)).filter(existsSync);
 const artifacts = dirs.flatMap(d => readdirSync(d).filter(n => /\.(apk|aab|ipa|xcarchive|exe|dmg)$/.test(n)).map(n => describe(join(d, n))));
 mkdirSync(meta, { recursive: true });
-writeFileSync(join(meta, 'BUILD_MANIFEST.json'), JSON.stringify({ product: 'Fayz Market', version, generatedAt: new Date().toISOString(), gitCommit: commit, productionApi: 'https://fayz-market-api.ilyosbeksalayev240.workers.dev', artifacts }, null, 2) + '\n');
+writeFileSync(join(meta, 'BUILD_MANIFEST.json'), JSON.stringify({ product: 'Fayz Market', version, generatedAt: new Date().toISOString(), gitCommit: commit, productionApi: 'https://fayz-market-api.marketfayz821.workers.dev', artifacts }, null, 2) + '\n');
 writeFileSync(join(meta, 'SHA256SUMS.txt'), artifacts.map(a => `${a.sha256}  ${a.path}${a.path.endsWith('.xcarchive') ? '  (directory: sha256 over relative paths + contents)' : ''}`).join('\n') + '\n');
 for (const a of artifacts) console.log(`${a.platform.padEnd(8)} ${a.application.padEnd(9)} build ${String(a.buildNumber).padEnd(4)} ${(a.sizeBytes / 1e6).toFixed(1).padStart(6)} MB  ${a.sha256.slice(0, 12)}  ${a.path}`);

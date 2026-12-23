@@ -22,9 +22,15 @@ it('staging deploy script refuses any overlap with production resources', async 
   // @ts-expect-error plain ESM script without types
   const { checkIsolation } = await import('../../scripts/deploy/staging.mjs');
   const production = readFileSync(resolve('wrangler.toml'), 'utf8'), staging = readFileSync(resolve('apps/api/wrangler.staging.toml'), 'utf8');
-  expect(checkIsolation(staging, production).problems).toEqual([]);
+  // The owner's production account is separate from the developer's old staging account.
+  // Keep the guard unchanged: a real staging deploy from this checkout MUST be refused.
+  const actual = checkIsolation(staging, production);
+  expect(actual.problems).toEqual(['staging account differs from the project account']);
+  expect(actual.staging.account).not.toBe(actual.production.account);
+  const sameAccountFixture = staging.replace(/account_id = "[^"]+"/, `account_id = "${actual.production.account}"`);
+  expect(checkIsolation(sameAccountFixture, production).problems).toEqual([]);
   expect(checkIsolation(production, production).problems.length).toBeGreaterThan(0);
-  const sharedDb = staging.replace(/database_id = "[^"]+"/, 'database_id = "89f6ea76-65dd-43ea-a574-6dc17aed1ddd"');
+  const sharedDb = sameAccountFixture.replace(/database_id = "[^"]+"/, `database_id = "${actual.production.db}"`);
   expect(checkIsolation(sharedDb, production).problems.join()).toContain('D1');
 });
 

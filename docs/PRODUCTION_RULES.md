@@ -25,9 +25,9 @@ CLAUDE.md point here; other docs link here instead of repeating these rules.
 
 | Resource | Value |
 |---|---|
-| Cloudflare account | `8c9b943ebbbb7bcff4386e624c4482ca` (the only authorized account — check `wrangler whoami`) |
-| Worker | `fayz-market-api` → https://fayz-market-api.ilyosbeksalayev240.workers.dev |
-| D1 | `fayz-market` `89f6ea76-65dd-43ea-a574-6dc17aed1ddd` |
+| Cloudflare account | `c5feddd1ca5f488f0ccff820f837ecae` (the only authorized account — check `wrangler whoami`) |
+| Worker | `fayz-market-api` → https://fayz-market-api.marketfayz821.workers.dev |
+| D1 | `fayz-market` `ff57fe78-dede-46eb-93b5-07d6aff1c21f` |
 | R2 | `fayz-market-images` |
 | Durable Object | `OrderHub` (binding `HUB`, migration tag `v1-order-hub`) |
 | Secrets (names only) | `BOOTSTRAP_SECRET`, `INTEGRATIONS_MASTER_KEY`, `FCM_SERVICE_ACCOUNT`, `WEB_PUSH_VAPID_JWK` (never printed, never on disk) |

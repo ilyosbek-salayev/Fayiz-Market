@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 WHICH="${1:-all}"; VERSION=$(node -p "require('./package.json').version")
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/fayz-desktop.XXXXXX"); trap 'rm -rf "$OUT"' EXIT
-export VITE_API_URL=https://fayz-market-api.ilyosbeksalayev240.workers.dev
+export VITE_API_URL=https://fayz-market-api.marketfayz821.workers.dev
 (cd apps/desktop && npm run prepare:web --silent)
 if [ "$WHICH" = mac ] || [ "$WHICH" = all ]; then
   (cd apps/desktop && npx electron-builder --mac dmg --arm64 -c.directories.output="$OUT")

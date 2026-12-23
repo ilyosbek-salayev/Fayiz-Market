@@ -10,7 +10,7 @@ const require = createRequire(new URL('../ui-qa/package.json', import.meta.url))
 const puppeteer = require('puppeteer-core');
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const APP = path.join(ROOT, 'apps/desktop/release/mac-arm64/Fayz Market Admin.app/Contents/MacOS/Fayz Market Admin');
-const API = 'https://fayz-market-api.ilyosbeksalayev240.workers.dev';
+const API = 'https://fayz-market-api.marketfayz821.workers.dev';
 const SHOTS = process.env.QA_SHOTS || path.join(ROOT, 'scripts/deploy-qa/shots');
 const results = []; const check = (ok, name, d = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${d ? ' — ' + d : ''}`); };
 const wait = ms => new Promise(r => setTimeout(r, ms));

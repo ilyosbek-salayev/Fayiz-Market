@@ -4,7 +4,7 @@ import Foundation
 enum AppConfig {
     static let isAdmin = true
     /// The single production API (Cloudflare Worker `fayz-market-api`). Same backend, D1 and R2 as every other app.
-    static let apiBase = URL(string: "https://fayz-market-api.ilyosbeksalayev240.workers.dev")!
+    static let apiBase = URL(string: "https://fayz-market-api.marketfayz821.workers.dev")!
     /// Custom scheme that serves the bundled web app; the page origin is fayzapp://app.
     static let scheme = "fayzapp"
     static let host = "app"

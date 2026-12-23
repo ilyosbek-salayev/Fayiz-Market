@@ -47,7 +47,7 @@ const wrangler = args => capture('npx', ['wrangler', ...args, '--config', CONFIG
 const sqlBody = sql => sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const DESTRUCTIVE = /\b(DROP\s+TABLE|DROP\s+COLUMN|DELETE\s+FROM|TRUNCATE|UPDATE\s+[A-Za-z_"]+\s+SET|REPLACE\s+INTO)\b/i;
 
-const PROD_HEALTH = 'https://fayz-market-api.ilyosbeksalayev240.workers.dev/health';
+const PROD_HEALTH = 'https://fayz-market-api.marketfayz821.workers.dev/health';
 
 /** Applied migrations read straight from production D1 (needs a token with D1 access), or null when refused. */
 function appliedFromD1() {

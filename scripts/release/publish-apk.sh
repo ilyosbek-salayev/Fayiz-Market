@@ -15,7 +15,7 @@ SHA=$(shasum -a 256 "$SRC" | cut -d' ' -f1); FILE="FayzMarket-$NAME-v${VERSION}-
 (cd apps/api && npx wrangler r2 object put "fayz-market-images/releases/$FILE" --remote --env production --file "../../$SRC" \
   --content-type application/vnd.android.package-archive >/dev/null && printf '%s' "$SHA" > "$TMPDIR/fayz-apk.sha256" \
   && npx wrangler r2 object put "fayz-market-images/releases/$FILE.sha256" --remote --env production --file "$TMPDIR/fayz-apk.sha256" --content-type text/plain >/dev/null)
-URL="https://fayz-market-api.ilyosbeksalayev240.workers.dev/downloads/$FILE"
+URL="https://fayz-market-api.marketfayz821.workers.dev/downloads/$FILE"
 got=$(curl -fsS "$URL" | shasum -a 256 | cut -d' ' -f1); hdr=$(curl -fsSI "$URL" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-content-sha256"{print $2}')
 [ "$got" = "$SHA" ] && [ "$hdr" = "$SHA" ] || { echo "download checksum mismatch" >&2; exit 1; }
 echo "versionCode $CODE"; echo "URL         $URL"; echo "SHA-256     $SHA"
