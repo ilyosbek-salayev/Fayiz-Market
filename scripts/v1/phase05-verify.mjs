@@ -50,7 +50,15 @@ try {
   check(off.status === 404 && off.data?.error?.code === 'FEATURE_DISABLED', '/maps/* answers 404 FEATURE_DISABLED while the flag is off');
   check((await json('/admin/features/map_engine', { method: 'PUT', auth: manager, body: { enabled: true } })).status === 403, 'manager cannot switch the map on → 403');
   check((await json('/admin/features/map_engine', { method: 'PUT', auth: courier, body: { enabled: true } })).status === 403, 'courier cannot switch the map on → 403');
-  check((await json('/admin/features/promotions', { method: 'PUT', auth: owner, body: { enabled: true } })).status === 409, 'a module outside FEATURE_PREVIEW stays not-ready (409)');
+  // Promotions is now reviewed for independent production opt-in; it is no longer an unfinished module.
+  const registry = await json('/admin/features', { auth: owner });
+  const blocked = registry.data?.features?.find(f => f.key === 'sms_otp' && !f.ready);
+  const refused = await json('/admin/features/sms_otp', { method: 'PUT', auth: owner, body: { enabled: true } });
+  check(registry.status === 200 && !!blocked && refused.status === 409 && refused.data?.error?.code === 'FEATURE_NOT_READY', 'unfinished SMS outside FEATURE_PREVIEW stays not-ready (409)', JSON.stringify({ status: refused.status, error: refused.data?.error?.code }));
+  const reviewed = await json('/admin/features/promotions', { method: 'PUT', auth: owner, body: { enabled: true } });
+  check(reviewed.status === 200 && reviewed.data?.enabled === true, 'reviewed promotion module accepts owner opt-in outside map preview');
+  const reviewedOff = await json('/admin/features/promotions', { method: 'PUT', auth: owner, body: { enabled: false } });
+  check(reviewedOff.status === 200 && reviewedOff.data?.enabled === false, 'reviewed promotion module rolls back to off');
   const on = await json('/admin/features/map_engine', { method: 'PUT', auth: owner, body: { enabled: true } });
   check(on.status === 200 && on.data.enabled === true, 'owner switches map_engine on (preview in QA/staging only)', JSON.stringify(on.data));
   for (const k of ['map_offline', 'map_search']) await json(`/admin/features/${k}`, { method: 'PUT', auth: owner, body: { enabled: true } });

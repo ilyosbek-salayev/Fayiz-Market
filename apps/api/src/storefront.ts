@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { App, Bindings } from './lib';
 import { audit, clientIp, coordinates, fail, haversine, idFrom, imageInfo, limitOr429, ownImageUrl, ownerOnly, parse, putSettings, settingsMap, sha256, staffOnly, storeLocation } from './lib';
 import { checkoutOptions } from './payments';
-import { isFeatureEnabled } from './features';
+import { isFeatureEnabled, isFeatureKey } from './features';
 import { aboutPublicView } from './about';
 import { computeRoute, routingProvider } from './routing';
 
@@ -24,10 +24,14 @@ async function liveBanners(db: D1Database) {
   catch { return []; } // table not migrated yet
 }
 
-/** Server-driven feature flags: settings rows named `feature_<name>` with value '1'/'true' (on) or anything else (off). */
-export function featureFlags(s: Record<string, string>) {
+/** Preserve the stored-key response shape, but never advertise a known module that the API gate would refuse. */
+export function featureFlags(s: Record<string, string>, env?: Pick<Bindings, 'FEATURE_PREVIEW'>) {
   const flags: Record<string, boolean> = {};
-  for (const [key, value] of Object.entries(s)) if (key.startsWith('feature_')) flags[key.slice(8)] = value === '1' || value === 'true';
+  for (const [key, value] of Object.entries(s)) {
+    if (!key.startsWith('feature_')) continue;
+    const feature = key.slice(8);
+    flags[feature] = (value === '1' || value === 'true') && (!isFeatureKey(feature) || isFeatureEnabled(s, feature, env));
+  }
   return flags;
 }
 
@@ -43,7 +47,7 @@ async function storefrontPayload(env: Bindings) {
     checkout: checkoutOptions(env, s, store),
     routing: { available: !!routingProvider(env) },
     // Added in 1.2.4 (older apps ignore unknown fields). Data only — never executable code.
-    features: featureFlags(s),
+    features: featureFlags(s, env),
     // Only when the module really runs here (readiness rules): the customer site then offers notifications in the browser.
     ...(isFeatureEnabled(s, 'customer_web_push', env) ? { webPush: true } : {}),
     // V2.0 Phase 05 (additive): independent map engine settings, computed with the readiness rules (features.ts).

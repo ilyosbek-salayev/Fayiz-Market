@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — V2 activation audit and storefront gate (local)
+
+Baseline local/main/live 3a7a37f: schema 0020 healthy; owner storefront has only admin_2fa and owner_recovery active, 9/30 V2 flags ready for opt-in. Public catalogue has zero products/categories; privacy and account deletion HTTP 200. No production writes. Baseline typecheck, 335/335 unit, 18/18 gate, phase15 synthetic combined commerce 31/31 PASS. Map manifest and graph 25/25 hashes match. Phase 05 first run 40/41: stale test assumed promotions not ready; corrected test separately verifies a genuine blocked module (SMS 409), reviewed promo opt-in and rollback; rerun 43/43 PASS. Phase 06 navigation 62/62, Phase 07 synthetic live delivery 75/75, Phase 12 search/chat/notices 63/63, Phase 13 mock SMS/payments 75/75, owner security 22/22, local mock Brevo 17/17 PASS. New test reproduced storefront falsely advertising known blocked stale rows; fixed effective projection, shape preserved. Typecheck, 336/336 unit and isolated API stale rows / ETag 304 PASS; final patched deploy gate 18/18 and phase15 synthetic combined commerce 31/31 rerun PASS. Not deployed. Real provider contracts, catalog, business policies, real devices/field routes, production opt-in and Play review remain open.
+
 ## 2026-12-24 — Brevo restricted-key connection check (local)
 
 Owner confirmed actual registration email arrived in Gmail at 05:21 Tashkent; recipient/OTP not recorded here. Prior admin /senders check returned HTTP 403 because separate Account scope may be denied. Use aggregate transactional statistics (no recipient or messages exposed) instead; connection is not delivery proof. Unit 335/335, typecheck, gate 18/18 and isolated mock integration 17/17 PASS (Account /senders explicitly returns 403). Updated production smoke preserves no OTP echo, no real test delivery or fake customer creation when email is enabled; owner live config and invalid-address probe 17/17 PASS. No expanded credentials, IP changes or native client changes. Owner authorized deployment.

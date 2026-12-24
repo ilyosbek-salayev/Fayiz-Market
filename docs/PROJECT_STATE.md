@@ -5,7 +5,7 @@
 - This change moves the main production configuration and release endpoints to the owner account. GitHub Builds must select main and use only owner-scoped credentials. Rollback secret name changed; never reuse the old account token.
 - Brand: standard light icon across platforms and Play listing; in-app dark variant only for active dark theme. Local QA passed; new native packages and deployment pending.
 - Closed-test preparation: signed candidate 23 supports email-only customer access via Brevo/Resend and guest checkout; provider onboarding, real delivery, legal contact settings, Play review and production deployment remain pending.
-- Owner security: initial admin login verified. Local TOTP and recovery code hardening 22/22 passes; default-off reviewed switches. Production opt-in, owner-chosen password and enrollment, email verification/reset, FCM receipt, product/order and real device acceptance remain outstanding.
+- Owner security: owner password updated, TOTP enrolled and 10 recovery codes verified on 2026-12-24. Owner server 3a7a37f healthy, admin_2fa and owner_recovery active; 9/30 V2 registry entries ready for opt-in. Brevo genuine OTP arrived; email is on, SMS off. Real account registration/reset, FCM receipt, empty catalogue (zero products/categories), product/order and real device acceptance remain outstanding. Local storefront readiness projection fix pending production approval; see QA_CHECKPOINT.
 
 ---
 

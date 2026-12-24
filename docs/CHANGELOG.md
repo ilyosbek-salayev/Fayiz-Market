@@ -3,6 +3,10 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-24 — Storefront effective feature state (local)
+
+Public storefront preserves the stored-key shape and legacy values while applying known module readiness and dependency gates. Stale CRM/chat/SMS rows cannot advertise unavailable controls. Phase 05 regression no longer treats reviewed promotions as unfinished; verifies the still-blocked SMS guard plus promotion opt-in and rollback.
+
 ## 2026-12-24 — Email-only customer access (local)
 
 Brevo HTTP transport and sealed owner-managed API key added; Resend retained. Sender verification check, daily email guard, provider-aware customer UI, and account-deletion instructions. SMS remains off until separately approved; signed build 23 candidate. No production activation yet.

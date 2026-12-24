@@ -63,6 +63,12 @@ describe('feature flag engine', () => {
     expect(featureFlags({ feature_analytics: '0', store_name: 'x' })).toEqual({ analytics: false });
     expect(featureFlags({})).toEqual({});
   });
+  it('does not advertise blocked or dependency-disabled modules to installed clients', () => {
+    const stored = { feature_crm: '1', feature_chat: 'true', feature_sms_otp: '1', feature_smart_search: '1', feature_analytics: '0', feature_legacy_setting: '1' };
+    expect(featureFlags(stored)).toEqual({ crm: false, chat: false, sms_otp: false, smart_search: true, analytics: false, legacy_setting: true });
+    expect(featureFlags({ feature_chat: '1' }, { FEATURE_PREVIEW: 'chat' })).toEqual({ chat: false });
+    expect(featureFlags({ feature_crm: '1', feature_chat: '1' }, { FEATURE_PREVIEW: 'crm,chat' })).toEqual({ crm: true, chat: true });
+  });
   it('requireFeature answers 404 FEATURE_DISABLED for a module that is off', async () => {
     const app = new Hono<any>();
     app.onError((e: any, c) => c.json({ error: JSON.parse(e.message) }, e.status));
