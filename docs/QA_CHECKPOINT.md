@@ -3,6 +3,10 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — Brevo restricted-key connection check (local)
+
+Owner confirmed actual registration email arrived in Gmail at 05:21 Tashkent; recipient/OTP not recorded here. Prior admin /senders check returned HTTP 403 because separate Account scope may be denied. Use aggregate transactional statistics (no recipient or messages exposed) instead; connection is not delivery proof. Unit 335/335, typecheck, gate 18/18 and isolated mock integration 17/17 PASS (Account /senders explicitly returns 403). Updated production smoke preserves no OTP echo, no real test delivery or fake customer creation when email is enabled; owner live config and invalid-address probe 17/17 PASS. No expanded credentials, IP changes or native client changes. Owner authorized deployment.
+
 ## 2026-12-24 — Email-only (Brevo / Resend) candidate (local)
 
 335/335 unit tests, typecheck, 4/4 compiled UI configurations, 17/17 isolated Worker/Brevo mock checks (owner-managed encrypted credential, no echo, SMS unavailable, register, one-time code, login, reset, session revocation and deletion). Both PWAs compiled; signed Android candidate 23 validated via bundletool, all compiled assets byte-matched. Old build 22 retained. Provider signup, active sender and real email delivery remain NOT TESTED; no production changes. Resend sending-only key handling corrected without demanding full access. OTP quota below free provider limits. Read-only connection test is not delivery proof.

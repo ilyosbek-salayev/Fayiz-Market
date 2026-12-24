@@ -12,7 +12,8 @@ const delivered=[];
 const mock=createServer(async(req,res)=>{
   const json=(status,result)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(result));};
   if(req.headers['api-key']!==KEY)return json(401,{});
-  if(req.url==='/brevo/senders')return json(200,{senders:[{name:'Fayz Market',email:FROM,active:true}]});
+  if(req.url==='/brevo/senders')return json(403,{code:'permission_denied'});
+  if(req.url==='/brevo/smtp/statistics/aggregatedReport?days=1')return json(200,{requests:delivered.length,delivered:delivered.length});
   if(req.url==='/brevo/smtp/email'&&req.method==='POST'){
     let raw='';for await(const chunk of req)raw+=chunk;
     const body=JSON.parse(raw);
@@ -42,7 +43,7 @@ try{
   const auth='Bearer '+r.data.token;
   r=await call('/admin/integrations/email/secrets','PUT',{EMAIL_PROVIDER:'brevo',BREVO_API_KEY:KEY,EMAIL_FROM:'Fayz Market <'+FROM+'>'},auth);ok(r.status===200,'owner saves write-only managed Brevo credentials');
   r=await call('/admin/integrations','GET',undefined,auth);ok(!JSON.stringify(r.data).includes(KEY)&&r.data.integrations.find(i=>i.key==='email')?.configured,'integration status does not expose API key');
-  r=await call('/admin/integrations/email/test','POST',undefined,auth);ok(r.status===200&&r.data.ok&&delivered.length===0,'read-only sender check sends no message');
+  r=await call('/admin/integrations/email/test','POST',undefined,auth);ok(r.status===200&&r.data.ok&&delivered.length===0,'transactional-scope connection check sends no message even with Account /senders forbidden');
   r=await call('/auth/config');ok(r.data.email.enabled&&!r.data.phone.enabled&&!r.data.email.devEcho,'email-only configuration; SMS and echo disabled');
   r=await call('/auth/otp','POST',{phone:'+998901234567',purpose:'register'});ok(r.status===503,'SMS remains unavailable on server');
   const accounts=['first@example.invalid','second@example.invalid'];

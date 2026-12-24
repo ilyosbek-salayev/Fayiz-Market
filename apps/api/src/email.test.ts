@@ -23,13 +23,13 @@ describe('Brevo email transport', () => {
     vi.stubGlobal('fetch',vi.fn(async()=>new Response('{}',{status:429})));
     await expect(sendEmail(env,'tester@example.invalid',message)).rejects.toThrow('429');
   });
-  it('requires a matching active sender in the read-only connection check', async () => {
-    const f=vi.fn(async()=>new Response(JSON.stringify({senders:[{email:'OWNER@example.invalid',active:true}]}),{status:200}));vi.stubGlobal('fetch',f);
+  it('checks transactional statistics without requiring Account /senders or sending a message', async () => {
+    const f=vi.fn(async()=>new Response(JSON.stringify({requests:1,delivered:1}),{status:200}));vi.stubGlobal('fetch',f);
     await expect(testEmail(env)).resolves.toContain('alohida sinov');
-    expect(f).toHaveBeenCalledWith('https://api.brevo.com/v3/senders',{headers:{'api-key':'fake-test-key'}});
+    expect(f).toHaveBeenCalledExactlyOnceWith('https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1',{headers:{'api-key':'fake-test-key'}});
   });
-  it('refuses inactive or wrong sender and invalid credentials', async () => {
-    for(const [body,status] of [[{senders:[{email:'owner@example.invalid',active:false}]},200],[{senders:[{email:'other@example.invalid',active:true}]},200],[{},401]] as const) {
+  it('does not claim success for invalid response or blocked API credentials', async () => {
+    for(const [body,status] of [[{},200],[{},403],[{},401],[{},429]] as const) {
       vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify(body),{status})));
       await expect(testEmail(env)).rejects.toThrow();
     }

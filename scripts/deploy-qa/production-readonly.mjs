@@ -19,16 +19,24 @@ try {
   r = await call('/products'); check('products readable', r.status === 200 && Array.isArray(r.data.products));
   r = await call('/auth/config');
   check('production: no OTP echo for SMS or email', r.status === 200 && r.data.phone?.devEcho === false && r.data.email?.devEcho === false, JSON.stringify(r.data));
-  check('production: SMS / email / Telegram honestly reported as not configured', r.data.phone?.enabled === false && r.data.email?.enabled === false && r.data.telegram?.enabled === false);
-  // Never probe a code endpoint if the corresponding service might send a real message.
-  if (r.status !== 200 || r.data.phone?.enabled !== false || r.data.email?.enabled !== false ||
+  // Email is now deliberately live on the owner's account. Assert correct capability types and preserve
+  // SMS and Telegram release constraints. Never send a synthetic OTP to a real address in production.
+  const emailEnabled = r.data.email?.enabled;
+  check('production: SMS and Telegram disabled, email capability reported', r.status === 200 && r.data.phone?.enabled === false && typeof emailEnabled === 'boolean' && r.data.telegram?.enabled === false);
+  if (process.env.EXPECT_EMAIL_ENABLED === '1') check('owner email provider remains configured', emailEnabled === true);
+  if (r.status !== 200 || r.data.phone?.enabled !== false || typeof emailEnabled !== 'boolean' ||
       r.data.telegram?.enabled !== false || r.data.phone?.devEcho !== false || r.data.email?.devEcho !== false) {
     throw new Error('Provider isolation not confirmed. Stopping before any code request.');
   }
   r = await call('/auth/otp', { method: 'POST', body: { phone: '+998900000000', purpose: 'register' } });
   check('SMS code request → 503 SMS_NOT_CONFIGURED (no code generated or returned)', r.status === 503 && r.data.error?.code === 'SMS_NOT_CONFIGURED' && !('devCode' in (r.data || {})));
-  r = await call('/auth/email/otp', { method: 'POST', body: { email: 'probe@example.com', purpose: 'register' } });
-  check('email code request → 503 EMAIL_NOT_CONFIGURED (no code generated or returned)', r.status === 503 && r.data.error?.code === 'EMAIL_NOT_CONFIGURED' && !('devCode' in (r.data || {})));
+  if (emailEnabled) {
+    r = await call('/auth/email/otp', { method: 'POST', body: { email: 'not-an-email', purpose: 'register' } });
+    check('enabled email: malformed address rejected before any delivery; no code returned', r.status === 400 && !('devCode' in (r.data || {})));
+  } else {
+    r = await call('/auth/email/otp', { method: 'POST', body: { email: 'probe@example.invalid', purpose: 'register' } });
+    check('email code request → 503 EMAIL_NOT_CONFIGURED (no code generated or returned)', r.status === 503 && r.data.error?.code === 'EMAIL_NOT_CONFIGURED' && !('devCode' in (r.data || {})));
+  }
   r = await call('/auth/telegram', { method: 'POST', body: { auth: { id: '1', auth_date: '1', hash: 'x' } } }); check('Telegram login → 503 until a bot is configured', r.status === 503);
   r = await call('/admin/bootstrap', { method: 'POST', headers: { 'X-Bootstrap-Secret': 'qa-bootstrap' }, body: { email: 'x@example.com', password: 'Whatever-12345' } });
   check('QA bootstrap secret is not accepted in production', r.status === 403);
@@ -44,7 +52,7 @@ try {
     const owner = 'Bearer ' + r.data.token;
     r = await call('/admin/integrations', { auth: owner });
     const list = r.data.integrations || [];
-    check('integrations: 8 entries incl. OpenFreeMap (configured) and Email (not configured)', list.length === 8 && list.find(i => i.key === 'openfreemap')?.configured === true && list.find(i => i.key === 'email')?.configured === false, list.map(i => `${i.key}:${i.configured ? 'on' : 'off'}`).join(' '));
+    check('integrations: 8 entries incl. OpenFreeMap (configured) and Email (matches advertised capability)', list.length === 8 && list.find(i => i.key === 'openfreemap')?.configured === true && list.find(i => i.key === 'email')?.configured === emailEnabled, list.map(i => `${i.key}:${i.configured ? 'on' : 'off'}`).join(' '));
     check('integrations never return secret values', !/\bre_[A-Za-z0-9]{8,}|AAH-|PRIVATE KEY/.test(JSON.stringify(r.data)));
     r = await call('/admin/logout', { method: 'POST', auth: owner }); check('owner logout (session removed)', r.status === 200);
   } else console.log('SKIP owner checks (QA_OWNER_EMAIL / QA_OWNER_PASSWORD not set)');

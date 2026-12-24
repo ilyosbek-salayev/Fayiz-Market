@@ -49,16 +49,18 @@ export async function sendEmail(env: Bindings, to: string, message: { subject: s
   if (!res.ok) throw new Error(`Email provider refused (${res.status})`);
 }
 
-/** Connection test for the integrations screen: checks the sender domain is verified; sends nothing. */
+/** Read-only provider connectivity test; does not claim delivery or request broader provider access. */
 export async function testEmail(env: Bindings): Promise<string> {
   if (!emailStatus(env).configured) return 'Sozlanmagan';
   if (emailStatus(env).provider === 'brevo') {
-    const res = await fetch(`${brevoBase(env)}/senders`, { headers: { 'api-key': env.BREVO_API_KEY! } });
-    if (!res.ok) throw new Error(`Brevo yuboruvchi tekshiruvi: HTTP ${res.status}`);
-    const data = await res.json<{ senders?: { email: string; active: boolean }[] }>().catch(() => ({} as { senders?: { email: string; active: boolean }[] }));
-    const from = sender(env.EMAIL_FROM!)!;
-    if (!data.senders?.some(s => s.email.toLowerCase() === from.email.toLowerCase() && s.active === true)) throw new Error('Brevo yuboruvchi manzili tasdiqlanmagan');
-    return 'Brevo kaliti va faol yuboruvchi tasdiqlandi; haqiqiy xat yetib borishi alohida sinov qilinadi.';
+    // A transactional-only key may send but cannot read Account /senders. Use aggregate statistics
+    // from the same transactional scope. No message body, addresses, or event records are read.
+    const res = await fetch(`${brevoBase(env)}/smtp/statistics/aggregatedReport?days=1`, { headers: { 'api-key': env.BREVO_API_KEY! } });
+    if (res.status === 401 || res.status === 403) throw new Error(`Brevo transactional API: HTTP ${res.status}. Kalit ruxsati va IP himoyasini tekshiring.`);
+    if (!res.ok) throw new Error(`Brevo transactional API: HTTP ${res.status}`);
+    const data = await res.json<{ requests?: number; delivered?: number; range?: string }>().catch(() => null);
+    if (!data || (typeof data.requests !== 'number' && typeof data.delivered !== 'number' && typeof data.range !== 'string')) throw new Error('Brevo statistik API javobi kutilgan shaklda emas');
+    return 'Brevo transactional API ulanadi. Yuboruvchi tasdigʻi va haqiqiy xat yetib borishi alohida sinov qilinadi.';
   }
   const domain = sender(env.EMAIL_FROM!)!.email.split('@').at(-1)!.toLowerCase();
   const res = await fetch(`${base(env)}/domains`, { headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` } });
