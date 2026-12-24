@@ -4,6 +4,7 @@
 - Historical developer Worker remains live and untouched; old automatic builds paused. Staging stays on the developer account; its deploy gate refuses cross-account deployment from this checkout.
 - This change moves the main production configuration and release endpoints to the owner account. GitHub Builds must select main and use only owner-scoped credentials. Rollback secret name changed; never reuse the old account token.
 - Brand: standard light icon across platforms and Play listing; in-app dark variant only for active dark theme. Local QA passed; new native packages and deployment pending.
+- Closed-test preparation: signed candidate 23 supports email-only customer access via Brevo/Resend and guest checkout; provider onboarding, real delivery, legal contact settings, Play review and production deployment remain pending.
 - Owner security: initial admin login verified. Local TOTP and recovery code hardening 22/22 passes; default-off reviewed switches. Production opt-in, owner-chosen password and enrollment, email verification/reset, FCM receipt, product/order and real device acceptance remain outstanding.
 
 ---

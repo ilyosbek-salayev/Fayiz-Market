@@ -5,7 +5,7 @@ import { audit, fail, idFrom, limitOr429, parse, providerBase, putSettings, sett
 import { clickSelfTest, paymeKey, paymeSelfTest } from './payments';
 import { computeRoute } from './routing';
 import { invalidateSecrets, isManagedSecret, keyId, loadSecrets, masterKey, seal, type ManagedSecret } from './secrets';
-import { emailStatus, testEmail } from './email';
+import { emailStatus, sender, testEmail } from './email';
 import { passwordHash, verifyPassword } from './password';
 import { smsStatus, testSms } from './otp';
 import { googleAccessToken } from './push';
@@ -105,13 +105,14 @@ export const integrations: IntegrationDef[] = [
     test: async e => testSms(e),
   },
   {
-    key: 'email', group: 'auth', name: 'Email tasdiqlash (Resend)', purpose: 'Email orqali roʻyxatdan oʻtish, parolsiz kirish kodi va parolni tiklash', billing: 'Resend bepul tarifida oyiga 3 000 ta xat; oʻz domeningiz (DNS yozuvlari) talab qilinadi.',
+    key: 'email', group: 'auth', name: 'Email tasdiqlash (Brevo / Resend)', purpose: 'Email orqali roʻyxatdan oʻtish, parolsiz kirish kodi va parolni tiklash', billing: 'Brevo Free: kuniga 300 ta xat (ilova limiti 250). Resend Free: kuniga 100 ta, oyiga 3 000 ta; tasdiqlangan domen talab etiladi.',
     publicFields: [], secrets: [
-      { name: 'EMAIL_PROVIDER', label: 'Provayder', hint: 'Qiymati: resend', validate: pattern(/^resend$/, 'Hozircha faqat «resend»') },
+      { name: 'EMAIL_PROVIDER', label: 'Provayder', hint: 'Qiymati: brevo yoki resend', validate: pattern(/^(brevo|resend)$/, '«brevo» yoki «resend» kiriting') },
       { name: 'RESEND_API_KEY', label: 'Resend API kaliti', validate: pattern(/^re_[A-Za-z0-9_]{10,}$/, 'Resend kaliti re_ bilan boshlanadi') },
-      { name: 'EMAIL_FROM', label: 'Yuboruvchi', hint: 'Fayz Market <kod@sizning-domen.uz>' },
+      { name: 'BREVO_API_KEY', label: 'Brevo API kaliti (faqat Brevo uchun)', validate: pattern(/^[A-Za-z0-9_-]{20,1024}$/, 'Brevo API kaliti formati notoʻgʻri') },
+      { name: 'EMAIL_FROM', label: 'Yuboruvchi', hint: 'Fayz Market <tasdiqlangan@email.uz>', validate: v => sender(v) ? null : 'Tasdiqlangan email manzilini kiriting' },
     ],
-    setup: ['resend.com da hisob oching va oʻz domeningizni qoʻshing (SPF/DKIM DNS yozuvlari) — workers.dev domenidan xat yuborib boʻlmaydi.', 'API Keys → «Sending access» kalit yarating.', 'Uchala qiymatni shu yerga kiriting va «Ulanishni tekshirish»ni bosing.'],
+    setup: ['Brevo: Free hisob, Senders bo‘limida emailni tasdiqlang; API Keys’da alohida kalit yarating. EMAIL_PROVIDER=brevo, BREVO_API_KEY va EMAIL_FROM kiriting. Domen tasdiqlanmagan bo‘lsa, Brevo o‘z yuboruvchi manzilini ishlatishi mumkin.', 'Resend: tasdiqlangan domen (SPF/DKIM) va Sending access kaliti; EMAIL_PROVIDER=resend, RESEND_API_KEY va EMAIL_FROM kiriting.', 'Faqat tanlangan provayder kalitini saqlang. Ulanishni tekshiring, keyin haqiqiy mijoz email kodi bilan sinang; ulanish testi xat yubormaydi.'],
     configured: e => emailStatus(e).configured, testKind: 'live',
     test: async e => testEmail(e),
   },

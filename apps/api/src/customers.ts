@@ -113,6 +113,8 @@ export function registerCustomers(app: App) {
     await limitOr429(c.env.DB, `otp-email-hour:${email}`, 5, 3600, 'Bu emailga juda koʻp kod soʻraldi. 1 soatdan keyin urinib koʻring');
     // Login and reset for an unknown address look the same from outside (see the phone codes above).
     const send = purpose === 'register' || purpose === 'link' || !!existing, code = generateCode();
+    // Count all requests (including unknown reset/login addresses) before a send to avoid an existence side channel.
+    if (status.configured) await limitOr429(c.env.DB, 'email-day', status.provider === 'brevo' ? 250 : 90, 86_400, 'Bugun email kodi yuborib boʻlmaydi. Keyinroq urinib koʻring.');
     if (!await issueCode(c.env, EMAIL, email, purpose, code)) fail(429, 'RESEND_TOO_SOON', 'Yangi kodni 60 soniyadan keyin soʻrang');
     if (send && status.configured) {
       const job = sendEmail(c.env, email, codeEmail(code, purpose)).then(() => true, error => { console.error(JSON.stringify({ event: 'email_failed', error: String(error) })); return false; });

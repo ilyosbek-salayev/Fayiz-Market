@@ -3,6 +3,14 @@
 Release target **2.0.0** (see [PRODUCTION_RULES.md §1](PRODUCTION_RULES.md)); entries are tracked by
 date, commit and Worker version. Older detail: docs/v1/RELEASE_MANIFEST-*.md, docs/v1/V124_FINAL_REPORT.md.
 
+## 2026-12-24 — Email-only customer access (local)
+
+Brevo HTTP transport and sealed owner-managed API key added; Resend retained. Sender verification check, daily email guard, provider-aware customer UI, and account-deletion instructions. SMS remains off until separately approved; signed build 23 candidate. No production activation yet.
+
+## 2026-12-24 — Guest-first closed test (local)
+
+Availability-based customer sign-in/registration controls; guest checkout and existing password login retained; public deletion instructions explain available sign-in methods. Customer versionCode 23 candidate. No provider activation or production deploy.
+
 ## 2026-12-24 — Owner authentication readiness (local)
 
 Default-off owner recovery and MFA switches reviewed in isolated D1, with no-cache authentication, atomic one-time reset and no enrolled-account downgrade. User enters and confirms their own password; email/SMS reset not activated.

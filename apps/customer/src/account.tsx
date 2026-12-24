@@ -41,7 +41,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Session = { token: string; customer: Customer };
 export function AuthSheet({ api, config, initialMode = 'login', onDone, onClose }: { api: Api; config: AuthConfig | null; initialMode?: Mode; onDone: (token: string, customer: Customer) => void; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [channel, setChannel] = useState<Channel>('phone');
+  const [channel, setChannel] = useState<Channel>(() => !config?.phone.enabled && config?.email?.enabled ? 'email' : 'phone');
   const [codeLogin, setCodeLogin] = useState(false); // email: sign in with a one-time code instead of a password
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('+998'); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [name, setName] = useState(''); const [code, setCode] = useState('');
@@ -52,8 +52,9 @@ export function AuthSheet({ api, config, initialMode = 'login', onDone, onClose 
   const emailOffered = !!config?.email; // older Workers do not report email sign-in at all
   const codeReady = isEmail ? !!config?.email?.enabled : !!config?.phone.enabled;
   const usesCode = mode !== 'login' || (isEmail && codeLogin);
+  const registrationReady = !!(config?.phone.enabled || config?.email?.enabled);
   const reset = () => { setStep('phone'); setError(''); setInfo(''); setCode(''); setDevCode(''); };
-  const switchMode = (next: Mode) => { setMode(next); setCodeLogin(false); reset(); };
+  const switchMode = (next: Mode) => { if (next !== 'login' && !codeReady) { if (config?.email?.enabled) setChannel('email'); else if (config?.phone.enabled) setChannel('phone'); } setMode(next); setCodeLogin(false); reset(); };
   const switchChannel = (next: Channel) => { setChannel(next); setCodeLogin(false); reset(); };
   const run = async (task: () => Promise<void>) => { setBusy(true); setError(''); try { await task(); } catch (e) { setError(friendlyError(e)); } finally { setBusy(false); } };
   const checkIdentifier = () => {
@@ -94,10 +95,10 @@ export function AuthSheet({ api, config, initialMode = 'login', onDone, onClose 
     : <Field label={t('Telefon raqami')} hint={t('Masalan: +998901234567')}><input className="input num" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value.replace(/[^\d+]/g, ''))} onFocus={revealOnFocus} disabled={step === 'code'} /></Field>;
   return <Sheet title={title} onClose={onClose}>
     <div className="form-stack auth-form">
-      {mode !== 'reset' && <div className="segmented" role="tablist"><button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>{t('Kirish')}</button><button role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>{t('Roʻyxatdan oʻtish')}</button></div>}
+      {mode !== 'reset' && registrationReady && <div className="segmented" role="tablist"><button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>{t('Kirish')}</button><button role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>{t('Roʻyxatdan oʻtish')}</button></div>}
       {emailOffered && <div className="channel-switch" role="radiogroup" aria-label={t('Kirish usuli')}>
-        <button role="radio" aria-checked={!isEmail} className={!isEmail ? 'active' : ''} onClick={() => switchChannel('phone')}><Icon name="phone" size={16} />{t('Telefon')}</button>
-        <button role="radio" aria-checked={isEmail} className={isEmail ? 'active' : ''} onClick={() => switchChannel('email')}><Icon name="mail" size={16} />{t('Email')}</button>
+        {(config?.phone.enabled || (!usesCode && !config?.email?.enabled)) && <button role="radio" aria-checked={!isEmail} className={!isEmail ? 'active' : ''} onClick={() => switchChannel('phone')}><Icon name="phone" size={16} />{t('Telefon')}</button>}
+        {(!usesCode || config?.email?.enabled) && <button role="radio" aria-checked={isEmail} className={isEmail ? 'active' : ''} onClick={() => switchChannel('email')}><Icon name="mail" size={16} />{t('Email')}</button>}
       </div>}
       {error && <div className="banner banner-error" role="alert"><Icon name="alert" size={20} /><div>{error}</div></div>}
       {info && !error && <div className="banner banner-info" role="status"><Icon name={isEmail ? 'mail' : 'phone'} size={20} /><div>{info}</div></div>}
@@ -106,8 +107,8 @@ export function AuthSheet({ api, config, initialMode = 'login', onDone, onClose 
         {identifierField}
         <Field label={t('Parol')}><input className="input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} onFocus={revealOnFocus} /></Field>
         <button className="btn btn-primary btn-lg btn-block" onClick={login} disabled={busy}>{busy ? <><span className="spinner" />{t('Tekshirilmoqda...')}</> : t('Kirish')}</button>
-        {isEmail && <button className="btn btn-secondary btn-block" onClick={() => { setCodeLogin(true); reset(); }}><Icon name="key" size={18} />{t('Parolsiz — emailga kod olish')}</button>}
-        <button className="link-btn" onClick={() => switchMode('reset')}>{t('Parolni unutdingizmi?')}</button>
+        {isEmail && codeReady && <button className="btn btn-secondary btn-block" onClick={() => { setCodeLogin(true); reset(); }}><Icon name="key" size={18} />{t('Parolsiz — emailga kod olish')}</button>}
+        {codeReady && <button className="link-btn" onClick={() => switchMode('reset')}>{t('Parolni unutdingizmi?')}</button>}
       </>}
       {usesCode && !codeReady && <div className="banner banner-warning"><Icon name="alert" size={20} /><div><strong>{isEmail ? t('Email tasdiqlash hozircha ishlamaydi') : t('SMS tasdiqlash hozircha ishlamaydi')}</strong>{isEmail ? t('Doʻkon email xizmatini ulagach, email orqali kod olish mumkin boʻladi.') : t('Doʻkon SMS xizmatini ulagach, telefon orqali roʻyxatdan oʻtish mumkin boʻladi.')}{config?.telegram.enabled ? t(' Hozir Telegram orqali kirishingiz mumkin.') : ''}</div></div>}
       {usesCode && codeReady && step === 'phone' && <>

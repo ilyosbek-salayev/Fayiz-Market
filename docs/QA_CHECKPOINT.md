@@ -3,6 +3,14 @@
 Short, newest first. Each entry: what was verified, how, result, what was NOT verified. Detailed logs stay in the
 git-ignored `.local-qa/`.
 
+## 2026-12-24 — Email-only (Brevo / Resend) candidate (local)
+
+335/335 unit tests, typecheck, 4/4 compiled UI configurations, 17/17 isolated Worker/Brevo mock checks (owner-managed encrypted credential, no echo, SMS unavailable, register, one-time code, login, reset, session revocation and deletion). Both PWAs compiled; signed Android candidate 23 validated via bundletool, all compiled assets byte-matched. Old build 22 retained. Provider signup, active sender and real email delivery remain NOT TESTED; no production changes. Resend sending-only key handling corrected without demanding full access. OTP quota below free provider limits. Read-only connection test is not delivery proof.
+
+## 2026-12-24 — Guest-first closed-test readiness (local)
+
+Provider-dependent registration, code login, password reset and phone-link UI now follow the server's actual authentication availability; existing password login and guest checkout are preserved. The web deletion instructions no longer require unavailable SMS. Typecheck, 328/328 unit tests and 4/4 compiled customer UI provider-availability configurations PASS (local mock config, no provider send or production write). No real SMS/email, production deploy, Play upload or physical-device verification. Closed testing can use guest checkout; before public release verify real catalog, abuse guard, contact/support and account-deletion flow. Never attach guest orders by raw telephone number. Owner credentials and existing data unchanged.
+
 ## 2026-12-24 — Owner authentication and recovery (local)
 
 Owner-security regression against isolated D1: 22/22, 328/328 unit tests, typecheck, 18/18 deploy gate and targeted browser UI 25/25 PASS; both PWAs built. Broad phase13 UI ran 30 checks before an unrelated detached-frame failure in payment screens; no full payment QA claim. Auth endpoints no-store; enrolled MFA cannot be bypassed by a global flag; recovery code and password update atomic; concurrent reuse refused, sessions revoked; password confirmation required. Security flags reviewed but default off, no production changes. Actual owner enrollment/password and email provider remain pending.

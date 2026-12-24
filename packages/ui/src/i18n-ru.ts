@@ -377,6 +377,7 @@ export const RU: Record<string, string | [string, string, string]> = {
   "Raqamni oʻzgartirish": "Изменить номер",
   "Raqamni toʻliq kiriting: 9 ta raqam": "Введите номер полностью: 9 цифр",
   "Rasm mavjud emas": "Фото нет",
+  "Email orqali kirish": "Войти по email",
   "Roʻyxatdan oʻtish": "Регистрация",
   "Ruxsat yoʻq": "Нет доступа",
   "SMS": "SMS",

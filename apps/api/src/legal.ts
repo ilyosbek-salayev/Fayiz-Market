@@ -4,7 +4,7 @@
 import { settingsMap, type App } from './lib';
 
 const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
-const UPDATED = '2026-12-10';
+const UPDATED = '2026-12-24';
 
 function page(title: string, body: string) {
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
@@ -65,8 +65,8 @@ export function registerLegal(app: App) {
 <h2>Ilovada (eng tez yoʻl)</h2>
 <ol><li>${name} ilovasini oching va hisobingizga kiring.</li><li><b>Profil</b> boʻlimiga oʻting.</li><li><b>Hisobni oʻchirish</b> → <b>Ha, oʻchirish</b> tugmasini bosing.</li></ol>
 <h2>Ilova oʻrnatilmagan boʻlsa — brauzerda</h2>
-<ol><li><a href="${esc(base)}/app/">${esc(base)}/app/</a> sahifasini oching.</li><li>Profil → telefon raqamingiz bilan kiring (SMS kod).</li><li>Profil → <b>Hisobni oʻchirish</b>.</li></ol>
-<h2>Yordam kerak boʻlsa</h2><p>Quyidagi aloqa orqali murojaat qiling; hisob egasi ekaningiz tasdiqlangach, 30 kun ichida oʻchiriladi.</p>${contacts(s)}
+<ol><li><a href="${esc(base)}/app/">${esc(base)}/app/</a> sahifasini oching.</li><li>Profil → hisobingizga mavjud kirish usuli (masalan, telefon yoki email va parol) orqali kiring. SMS/email kodi faqat tasdiqlash xizmati faol boʻlsa ishlaydi.</li><li>Profil → <b>Hisobni oʻchirish</b>.</li></ol>
+<h2>Yordam kerak boʻlsa</h2><p>Quyidagi aloqa orqali murojaat qiling; hisob egasi ekaningiz tasdiqlangach, 30 kun ichida oʻchiriladi. Hisobsiz berilgan buyurtma boʻyicha ham shaxsiy maʼlumotlarni oʻchirishni soʻrashingiz mumkin. Qonuniy hisob-kitob va kafolat yozuvlari saqlanadi.</p>${contacts(s)}
 <div class="box"><b>Nima oʻchiriladi:</b> ism, telefon raqami, email, parol, Telegram bogʻlanishi, kirish sessiyalari, bildirishnoma tokenlari; sharhlaringizdagi ism olib tashlanadi.<br>
 <b>Nima saqlanadi:</b> berilgan buyurtmalar va toʻlov yozuvlari (hisob-kitob, soliq va kafolat talablari uchun) — ular hisobingizga bogʻlanmagan holda qoladi. Anonim statistika hech kimga bogʻlanmagan va 400 kundan soʻng oʻchadi.</div>`));
   });

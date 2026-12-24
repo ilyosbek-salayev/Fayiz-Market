@@ -20,7 +20,7 @@ export type Bindings = {
   FCM_SERVICE_ACCOUNT?: string;
   /** Web Push (Admin PWA): VAPID P-256 private key as a JWK JSON string. Secret only. */
   WEB_PUSH_VAPID_JWK?: string;
-  EMAIL_PROVIDER?: string; RESEND_API_KEY?: string; EMAIL_FROM?: string;
+  EMAIL_PROVIDER?: string; RESEND_API_KEY?: string; BREVO_API_KEY?: string; EMAIL_FROM?: string;
   /** OpenRouteService key (free tier) — real road routes for the store map and couriers. */
   ORS_API_KEY?: string;
   /** Workers Rate Limiting bindings (abuse.ts); optional — the in-memory guard works without them. */
@@ -57,7 +57,7 @@ export const isDevelopment = (env: Bindings) => {
   try { const url = new URL(env.PUBLIC_BASE_URL); return env.ENVIRONMENT === 'development' && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname); }
   catch { return false; }
 };
-export type Provider = 'eskiz' | 'resend' | 'google-oauth' | 'fcm' | 'telegram' | 'routes' | 'ors';
+export type Provider = 'eskiz' | 'resend' | 'brevo' | 'google-oauth' | 'fcm' | 'telegram' | 'routes' | 'ors';
 /** Real provider origin, or — in local test mode only — the local mock origin with a provider prefix. */
 export function providerBase(env: Bindings, provider: Provider, real: string): string {
   const mock = env.DEV_MOCK_PROVIDERS || '';
